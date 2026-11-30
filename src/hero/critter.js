@@ -136,10 +136,18 @@ export class CritterView {
     const c = this.c, r = c.r; this.age += dt;
     this.group.position.set(c.x, 0, c.y);
     if (c.state === 'warn') {                                                                // a pulsing marker on the ground where it will climb out
+      if (c.entrance === 'drop') {                                                           // a shadow that grows and darkens as it falls closer
+        const k = Math.min(1, 1 - c.t / Math.max(0.01, c.warnT)); this.mark.visible = true; this.mark.scale.setScalar(r * (0.5 + k * 1.1)); this.markMat.opacity = 0.25 + 0.55 * k; this.rig.visible = false; this.shadow.visible = false; return;
+      }
       const pulse = 1 + 0.1 * Math.sin(this.age * 14);
       this.mark.visible = true; this.mark.scale.setScalar(r * 1.5 * pulse); this.markMat.opacity = 0.45 + 0.4 * Math.abs(Math.sin(this.age * 10)); this.rig.visible = false; this.shadow.visible = false; return;
     }
     this.mark.visible = c.state === 'rise'; this.rig.visible = this.shadow.visible = c.state !== 'dead';
+    if (c.state === 'rise' && c.entrance === 'drop') {                                       // falls from above, faster and faster, and lands with a thump
+      const k = Math.min(1, 1 - c.t / Math.max(0.01, c.riseT)); this.mark.scale.setScalar(r * (1.6 + k * 0.4)); this.markMat.opacity = 0.8 * (1 - k * k); this.rig.scale.setScalar(r); this.rig.position.y = (1 - k * k) * 9;
+      this.shadow.scale.setScalar(r * 1.15 * (0.4 + 0.6 * k)); this.dropping = true; return;
+    }
+    if (this.dropping) { this.dropping = false; this.sqv -= 6; this.sq = 0; }                // the landing: a big squash that springs back
     if (c.state === 'rise') { const k = Math.min(1, 1 - c.t / Math.max(0.01, c.riseT)); this.mark.scale.setScalar(r * (1.5 + k * 0.8)); this.markMat.opacity = 0.8 * (1 - k); this.rig.scale.setScalar(r * Math.max(0.05, k)); this.rig.position.y = -(1 - k) * r * 1.2; this.shadow.scale.setScalar(r * 1.15 * k); return; }
     spring(this.tilt, 'x', 'vx', 150, 8, dt); spring(this.tilt, 'z', 'vz', 150, 8, dt);
     spring(this, 'sq', 'sqv', 210, 9, dt);

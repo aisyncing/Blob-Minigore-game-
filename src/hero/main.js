@@ -11,7 +11,7 @@ import { clamp } from '../engine/math.js';
 import { createFx } from '../engine/fx.js';
 import * as audio from '../engine/audio.js';
 import { createArena, SPAWN } from '../game/arena.js';
-import { LAYOUT, BOUNDS } from '../game/layout.js';
+import { LAYOUT } from '../game/layout.js';
 import { resolveWorld, circleVsCircle } from '../game/collide.js';
 import { stepVelocity } from '../game/movement.js';
 import { PelletSim, pelletPattern } from '../game/pellets.js';
@@ -19,9 +19,9 @@ import { createShotgun } from '../game/shotgun.js';
 import { chooseAim } from '../game/assist.js';
 import { launchBlast } from '../game/blast.js';
 import { Target } from '../game/targets.js';
-import { Critter } from '../game/critters.js';
 import { createDirector } from '../game/waves.js';
 import { createNav } from '../game/nav.js';
+import { createSpawner } from '../game/spawn.js';
 import { createHealth, createScore } from '../game/run.js';
 import { createTutorial } from '../game/tutorial.js';
 import { RULES } from '../game/rules.js';
@@ -56,6 +56,7 @@ const measure = () => { const r = canvas.getBoundingClientRect(); view.left = r.
 addEventListener('resize', measure); measure();
 const arena = createArena(stage);
 const routes = createNav(arena.world);                        // critters' route map round the walls (src/game/nav.js)
+const spawner = createSpawner({ world: arena.world, nav: routes });   // where and how critters arrive (src/game/spawn.js)
 const rig = await loadRig();                                  // arms + shotgun authored in Blender
 const heroes = DESIGNS.map(d => new Hero(d, stage, fx, rig));
 let selected = 0, mode = 'compare';
@@ -125,16 +126,6 @@ const syncTargets = () => { targets.length = dummies.length; for (const c of cri
 function addCritter(c) { critters.push(c); views.set(c, new CritterView(arena.group, c)); return c; }
 function clearCritters() { for (const c of critters) { views.get(c)?.dispose(); views.delete(c); } critters.length = 0; syncTargets(); }
 function setDummies(on) { for (const t of dummies) { t.alive = on; t.hp = t.maxHp; t.respawnT = on ? 2.5 : 1e9; t.deadFor = 0; views.get(t).group.visible = on; if (on) views.get(t).respawn(); } }
-function clearSpot(x, y, r) {
-  for (const c of arena.world.circles) if (Math.hypot(x - c.x, y - c.y) < c.r + r) return false;
-  for (const b of arena.world.boxes) { const qx = Math.max(b.x - b.hw, Math.min(b.x + b.hw, x)), qy = Math.max(b.y - b.hh, Math.min(b.y + b.hh, y)); if (Math.hypot(x - qx, y - qy) < r) return false; }
-  return true;
-}
-function spawnCritter(tier) {                                  // out of the ground somewhere away from the hero, never inside a wall
-  let x = 0, y = 0;
-  for (let i = 0; i < RUN.spawnTries; i++) { x = R2(BOUNDS.minX + 2, BOUNDS.maxX - 2); y = R2(BOUNDS.minY + 2, BOUNDS.maxY - 2); if (Math.hypot(x - player.x, y - player.y) >= RUN.spawnMinDistance && clearSpot(x, y, RUN.spawnClearance)) break; }
-  addCritter(new Critter({ tier, x, y }));
-}
 function resetPlayer() { player.x = SPAWN.x; player.y = SPAWN.y; player.v.x = player.v.y = 0; player.kb.x = player.kb.y = 0; player.speed = 0; gun.reset(); pellets.clear(); }
 function startRun() {
   clearCritters(); director.reset(); health.reset(); score.reset(); run.state = run.mode === 'run' ? 'playing' : 'idle'; run.overT = 0; run.time = 0; hud.reset();
@@ -178,8 +169,8 @@ function strikeFx(c) {
 }
 /** Events from the wave director, inside a simulation step. */
 function onWaveEvent(e) {
-  if (e.type === 'wave') { hud.banner('Wave ' + e.n, e.total + ' critters incoming'); audio.sfx.wave(); }
-  else if (e.type === 'spawn') spawnCritter(e.tier);
+  if (e.type === 'wave') { spawner.begin(e.n, e.total, player); hud.banner('Wave ' + e.n, e.total + ' critters incoming'); audio.sfx.wave(); }
+  else if (e.type === 'spawn') for (const c of spawner.spawn(e.tier, player)) addCritter(c);
   else if (e.type === 'clear') {
     const bonus = RUN.waveBonus * e.n; score.state.points += bonus; let sub = '+' + bonus + ' bonus';
     if (e.n % RUN.healEvery === 0 && health.state.hp < health.state.max) { health.heal(1); sub += ' · +1 heart'; }

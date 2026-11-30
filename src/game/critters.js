@@ -19,11 +19,12 @@ const NAV_RECHECK = 0.25;                                    // seconds between 
 const _wp = { x: 0, y: 0 };                          // seconds from the start of one wind-up to the start of the next
 
 export class Critter {
-  /** warn: seconds the spawn marker shows; rise: seconds it takes to climb out (harmless and untouchable until then). */
-  constructor({ tier = 'mid', x, y, warn = 1.1, rise = 0.45, kbx = 0, kby = 0, rand = Math.random }) {
+  /** warn: seconds the spawn marker shows; rise: seconds it takes to climb out (harmless and untouchable until then).
+   *  entrance: 'rise' (out of the ground) or 'drop' (falls in from above; a shadow grows during the warning). Logic is identical, only the look differs. */
+  constructor({ tier = 'mid', x, y, warn = 1.1, rise = 0.45, kbx = 0, kby = 0, entrance = 'rise', rand = Math.random }) {
     const d = TIERS[tier];
-    Object.assign(this, { kind: 'critter', tier, def: d, r: d.r, maxHp: d.hp, hp: d.hp, x, y, alive: false, state: warn > 0 ? 'warn' : rise > 0 ? 'rise' : 'chase', t: warn > 0 ? warn : rise, riseT: rise,
-      kb: { x: kbx, y: kby }, actDur: 0, heading: 0, speed: d.speed * (0.88 + rand() * 0.24), attackCd: 0.4, detour: 0, detourSide: rand() < 0.5 ? -1 : 1, sndT: 0, dmgAcc: 0, dmgT: 0, dmgKill: false, spin: rand() * 10, direct: true });
+    Object.assign(this, { kind: 'critter', tier, def: d, r: d.r, maxHp: d.hp, hp: d.hp, x, y, alive: false, state: warn > 0 ? 'warn' : rise > 0 ? 'rise' : 'chase', t: warn > 0 ? warn : rise, warnT: warn, riseT: rise,
+      kb: { x: kbx, y: kby }, actDur: 0, heading: 0, speed: d.speed * (0.88 + rand() * 0.24), attackCd: 0.4, detour: 0, detourSide: rand() < 0.5 ? -1 : 1, sndT: 0, dmgAcc: 0, dmgT: 0, dmgKill: false, spin: rand() * 10, direct: true, entrance });
     this.navT = (this.spin % 1) * NAV_RECHECK;                  // stagger the path checks without drawing another random number
     if (this.state === 'chase') this.alive = true;
   }

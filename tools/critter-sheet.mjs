@@ -1,6 +1,6 @@
 // Dev tool. Films each critter size walking from a low side-on camera and saves 8 frames spaced evenly over one stride cycle,
 // so the walk can be judged by eye (compose them into a grid with PIL).
-//   node tools/critter-sheet.mjs <dist/hero.html> <outPrefix> [walk|attack]      writes <outPrefix>-<tier>-<0..N>.png  (walk: 8 frames over one stride; attack: 12 frames from the start of a wind-up to the end of the recovery)
+//   node tools/critter-sheet.mjs <dist/hero.html> <outPrefix> [walk|attack|drop]      writes <outPrefix>-<tier>-<0..N>.png  (walk: 8 frames over one stride; attack: 12 frames from the start of a wind-up to the end of the recovery)
 import { resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
 import { chromium, PAD_SHIM } from '../tests/browser/harness.mjs';
 const [file, out, mode = 'walk'] = process.argv.slice(2);
@@ -41,6 +41,18 @@ if (mode === 'attack') for (const tier of ['small', 'mid', 'big']) {
   for (let i = 0; i < 12; i++) {
     const want = Math.round(i * total / 11) - (i ? Math.round((i - 1) * total / 11) : 0); await step(Math.max(0, want));
     await page.evaluate(([d, r]) => { const H = __hero, c = __walker, cam = H.stage.camera; cam.position.set(c.x + d * 0.12 + 0.6, r * 1.8, c.y - d); cam.lookAt(c.x + 0.5, r * 1.2, c.y); cam.updateMatrixWorld(true); H.stage.render(); }, [DIST[tier], tier === 'big' ? 1.2 : tier === 'mid' ? 0.7 : 0.38]);
+    await page.screenshot({ path: `${out}-${tier}-${i}.png`, clip: { x: 340, y: 120, width: 600, height: 480 } });
+  }
+}
+if (mode === 'drop') for (const tier of ['small', 'mid', 'big']) {
+  // the drop-from-above entrance: the growing shadow during the warning, then the fall and the landing
+  const total = await page.evaluate(([tier]) => { const H = __hero; for (const c of H.critters) { H.views.get(c)?.dispose(); H.views.delete(c); } H.critters.length = 0;
+    const c = new __C({ tier, x: 0, y: 0, warn: 1.1, rise: 0.35, entrance: 'drop' }); c.step = function (dt) { if (this.state === 'warn') { this.t -= dt; if (this.t <= 0) { this.state = 'rise'; this.t = this.riseT; } } else if (this.state === 'rise') { this.t -= dt; if (this.t <= 0) { this.state = 'chase'; this.alive = true; } } return null; };
+    c.speed = 5; H.critters.push(c); const v = new __VC(H.arena.group, c); v.phase = 0; H.views.set(c, v); window.__walker = c; return Math.round((1.1 + 0.35 + 0.35) * 60); }, [tier]);
+  let done = 0;
+  for (let i = 0; i < 12; i++) {
+    const want = [0, 36, 60, 66, 72, 78, 84, 88, 92, 96, 102, 108][i]; await step(Math.max(0, want - done)); done = want;       // the fall is the last 0.35 s of the 1.45 s before the landing
+    await page.evaluate(([d, r]) => { const H = __hero, c = __walker, cam = H.stage.camera; cam.position.set(c.x + 1, 5.5 + r * 2, c.y - (9 + r * 4)); cam.lookAt(c.x, 3.6 + r, c.y); cam.updateMatrixWorld(true); H.stage.render(); }, [DIST[tier], tier === 'big' ? 1.2 : tier === 'mid' ? 0.7 : 0.38]);
     await page.screenshot({ path: `${out}-${tier}-${i}.png`, clip: { x: 340, y: 120, width: 600, height: 480 } });
   }
 }

@@ -4,7 +4,6 @@
 //   node tools/bot-run.mjs [--seeds 10] [--seconds 180] [--json]
 // The bot is simple on purpose: it backs away from the crowd, keeps ~7 units off, and fires at the nearest critter it can see.
 import { buildWorld, BOUNDS, SPAWN } from '../src/game/layout.js';
-import { Critter } from '../src/game/critters.js';
 import { createDirector } from '../src/game/waves.js';
 import { createHealth } from '../src/game/run.js';
 import { RULES } from '../src/game/rules.js';
@@ -12,8 +11,9 @@ import { resolveWorld } from '../src/game/collide.js';
 import { stepVelocity, MOVE_DEFAULTS } from '../src/game/movement.js';
 import { hasLineOfSight } from '../src/game/ballistics.js';
 import { createNav } from '../src/game/nav.js';
+import { createSpawner } from '../src/game/spawn.js';
 
-const STEP = 1 / RULES.sim.hz, RUN = RULES.run, PLAYER_R = 0.6;
+const STEP = 1 / RULES.sim.hz, PLAYER_R = 0.6;
 const mulberry = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const live = c => c.state === 'chase' || c.state === 'windup' || c.state === 'recover';
 
@@ -22,18 +22,9 @@ export function runBot({ seed = 1, seconds = 180, hooks = {} } = {}) {
   const rand = mulberry(seed), R2 = (a, b) => a + rand() * (b - a), world = buildWorld();
   const p = { x: SPAWN.x, y: SPAWN.y, r: PLAYER_R, v: { x: 0, y: 0 } }, health = createHealth(), director = hooks.director ? hooks.director(rand) : createDirector({ rand });
   const critters = [], nav = hooks.nav === false ? null : createNav(world);
-  const clearSpot = (x, y, r) => {
-    for (const c of world.circles) if (Math.hypot(x - c.x, y - c.y) < c.r + r) return false;
-    for (const b of world.boxes) { const qx = Math.max(b.x - b.hw, Math.min(b.x + b.hw, x)), qy = Math.max(b.y - b.hh, Math.min(b.y + b.hh, y)); if (Math.hypot(x - qx, y - qy) < r) return false; }
-    return true;
-  };
-  const defaultSpawn = tier => {                                   // today's rule from src/hero/main.js: random spot away from the hero, never inside a wall
-    let x = 0, y = 0;
-    for (let i = 0; i < RUN.spawnTries; i++) { x = R2(BOUNDS.minX + 2, BOUNDS.maxX - 2); y = R2(BOUNDS.minY + 2, BOUNDS.maxY - 2); if (Math.hypot(x - p.x, y - p.y) >= RUN.spawnMinDistance && clearSpot(x, y, RUN.spawnClearance)) break; }
-    return [new Critter({ tier, x, y, rand })];
-  };
-  const spawn = hooks.spawn || defaultSpawn;
-  const m = { seed, endedBy: 'time', t: 0, wave: 0, kills: 0, hits: 0, shots: 0, spawns: 0, minSpawnDist: Infinity, closeSpawns: 0, ambushHits: 0, stuck: [], waves: [], peakLive: 0 };
+  const spawner = createSpawner({ world, nav, rand });
+  const spawn = hooks.spawn || ((tier, { p }) => spawner.spawn(tier, p));
+  const m = { seed, endedBy: 'time', t: 0, wave: 0, kills: 0, hits: 0, shots: 0, spawns: 0, minSpawnDist: Infinity, closeSpawns: 0, ambushHits: 0, stuck: [], waves: [], patterns: [], drops: 0, peakLive: 0 };
   let cur = null, gunT = 0, t = 0;
   const born = new Map(), anchor = new Map(), flagged = new Set();
   for (; t < seconds; t += STEP) {
@@ -66,8 +57,8 @@ export function runBot({ seed = 1, seconds = 180, hooks = {} } = {}) {
     m.peakLive = Math.max(m.peakLive, liveN);
     for (let i = critters.length - 1; i >= 0; i--) if (critters[i].state === 'dead') { anchor.delete(critters[i]); born.delete(critters[i]); critters.splice(i, 1); }
     for (const e of director.step(STEP, liveN)) {
-      if (e.type === 'wave') { cur = { n: e.n, total: e.total, start: t, hits: 0 }; m.wave = e.n; }
-      else if (e.type === 'spawn') for (const c of spawn(e.tier, { p, rand, world, t })) { critters.push(c); born.set(c, t); m.spawns++; const d = Math.hypot(c.x - p.x, c.y - p.y); m.minSpawnDist = Math.min(m.minSpawnDist, d); if (d < 8) m.closeSpawns++; }
+      if (e.type === 'wave') { spawner.begin(e.n, e.total, p); m.patterns.push(spawner.wave.pattern); cur = { n: e.n, total: e.total, start: t, hits: 0 }; m.wave = e.n; }
+      else if (e.type === 'spawn') for (const c of spawn(e.tier, { p, rand, world, t })) { critters.push(c); born.set(c, t); m.spawns++; if (c.entrance === 'drop') m.drops++; const d = Math.hypot(c.x - p.x, c.y - p.y); m.minSpawnDist = Math.min(m.minSpawnDist, d); if (d < 8) m.closeSpawns++; }
       else if (e.type === 'clear' && cur) { m.waves.push({ n: cur.n, total: cur.total, clearS: +(t - cur.start).toFixed(1), hits: cur.hits }); cur = null; }
     }
     if (health.dead) { m.endedBy = 'dead'; break; }
@@ -88,7 +79,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log('\nPer wave (over all runs):  wave | runs reaching it | median clear time | avg hits taken | unfinished at the end');
     for (const [n, a] of Object.entries(perWave)) { const c = a.clear.sort((x, y) => x - y); console.log(`  ${String(n).padStart(2)} | ${String(a.n).padStart(2)} | ${c.length ? c[c.length >> 1].toFixed(1) + ' s' : '   -  '} | ${(a.hits / a.n).toFixed(2)} | ${a.unfinished}`); }
     const stuck = runs.flatMap(r => r.stuck.map(s => ({ seed: r.seed, ...s })));
-    console.log(`\nDeaths: ${sum(r => r.endedBy === 'dead' ? 1 : 0)}/${seeds}.  Stuck critters: ${stuck.length} in ${runs.filter(r => r.stuck.length).length} runs.  Spawns: ${sum(r => r.spawns)} total, ${sum(r => r.closeSpawns)} closer than 8 units, closest ${Math.min(...runs.map(r => r.minSpawnDist)).toFixed(1)}.  Hits on the player from critters that spawned < 3 s earlier: ${sum(r => r.ambushHits)}.`);
+    console.log(`\nDeaths: ${sum(r => r.endedBy === 'dead' ? 1 : 0)}/${seeds}.  Stuck critters: ${stuck.length} in ${runs.filter(r => r.stuck.length).length} runs.  Spawns: ${sum(r => r.spawns)} total (${sum(r => r.drops)} dropped in from above), ${sum(r => r.closeSpawns)} closer than 8 units, closest ${Math.min(...runs.map(r => r.minSpawnDist)).toFixed(1)}.  Hits on the player from critters that spawned < 3 s earlier: ${sum(r => r.ambushHits)}.`);
     for (const s of stuck.slice(0, 12)) console.log(`   stuck: seed ${s.seed} ${s.tier} at (${s.x}, ${s.y}) at ${s.t} s during wave ${s.wave}`);
   }
 }

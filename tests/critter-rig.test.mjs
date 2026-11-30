@@ -134,3 +134,19 @@ test('the strike gives the body a jolt, the giant the biggest', () => {
   const jolt = tier => { const w = walkers(tier); w.c.state = 'windup'; w.c.actDur = 0.3; w.c.t = 0.01; w.v.update(DT, 0); w.v.sqv = 0; w.c.state = 'recover'; w.c.actDur = 0.3; w.c.t = 0.3; w.v.update(DT, 1); return w.v.sqv; };
   assert.ok(jolt('big') < jolt('mid') && jolt('mid') < jolt('small') && jolt('small') < 0, 'negative impulses, bigger for bigger critters');
 });
+
+// ---- the drop-from-above entrance, through the real view ----
+test('a drop: the shadow grows while it warns, it falls from high up to the ground without ever rising, and lands with a jolt', () => {
+  const c = new Critter({ tier: 'mid', x: 0, y: 0, warn: 1.1, rise: 0.35, entrance: 'drop' }), v = new CritterView(new THREE.Group(), c);
+  const step = dt => { if (c.state === 'warn') { c.t -= dt; if (c.t <= 0) { c.state = 'rise'; c.t = c.riseT; } } else if (c.state === 'rise') { c.t -= dt; if (c.t <= 0) { c.state = 'chase'; c.alive = true; } } v.update(dt, 0); };
+  let prevScale = 0; for (let i = 0; i < 60; i++) { step(1 / 60); if (c.state !== 'warn') break; assert.ok(v.mark.scale.x >= prevScale - 1e-9, 'the shadow only grows'); prevScale = v.mark.scale.x; assert.equal(v.rig.visible, false, 'nothing visible yet but the shadow'); }
+  while (c.state === 'warn') step(1 / 60);
+  let prevY = Infinity, first = null; while (c.state === 'rise') { step(1 / 120); const y = v.rig.position.y; if (first === null) first = y; assert.ok(y <= prevY + 1e-9, 'falls, never rises'); prevY = y; if (c.state === 'rise') assert.equal(c.alive, false, 'untouchable while falling'); }
+  assert.ok(first > 4, `starts well above the ground (${first.toFixed(1)})`); assert.ok(prevY < 0.6, `ends at the ground (${prevY.toFixed(2)})`);
+  assert.ok(v.sqv < -3, `lands with a squash jolt (${v.sqv.toFixed(1)})`); assert.ok(Math.abs(v.rig.position.y) < 0.2, 'standing on the ground after landing');
+});
+
+test('a normal climb out of the ground is untouched by the drop code', () => {
+  const c = new Critter({ tier: 'mid', x: 0, y: 0, warn: 0, rise: 0.45 }), v = new CritterView(new THREE.Group(), c); assert.equal(c.entrance, 'rise');
+  for (let i = 0; i < 20; i++) { c.t -= 1 / 120; v.update(1 / 120, 0); assert.ok(v.rig.position.y <= 0.001, 'sinks below the ground, never above it'); }
+});
