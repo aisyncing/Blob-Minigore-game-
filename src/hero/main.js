@@ -21,6 +21,7 @@ import { launchBlast } from '../game/blast.js';
 import { Target } from '../game/targets.js';
 import { Critter } from '../game/critters.js';
 import { createDirector } from '../game/waves.js';
+import { createNav } from '../game/nav.js';
 import { createHealth, createScore } from '../game/run.js';
 import { createTutorial } from '../game/tutorial.js';
 import { RULES } from '../game/rules.js';
@@ -54,6 +55,7 @@ const view = { left: 0, top: 0, width: 1, height: 1 };                  // the c
 const measure = () => { const r = canvas.getBoundingClientRect(); view.left = r.left; view.top = r.top; view.width = r.width; view.height = r.height; };
 addEventListener('resize', measure); measure();
 const arena = createArena(stage);
+const routes = createNav(arena.world);                        // critters' route map round the walls (src/game/nav.js)
 const rig = await loadRig();                                  // arms + shotgun authored in Blender
 const heroes = DESIGNS.map(d => new Hero(d, stage, fx, rig));
 let selected = 0, mode = 'compare';
@@ -265,7 +267,8 @@ function simStep(h) {
   pellets.step(h, arena.world, targets, onHit);
   if (run.mode === 'run') {                                  // waves, critters, hearts
     health.update(h); score.update(h);
-    const ctx = { player: { x: player.x, y: player.y, r: rad }, world: arena.world, others: critters };
+    routes.update(player.x, player.y);
+    const ctx = { player: { x: player.x, y: player.y, r: rad }, world: arena.world, others: critters, nav: routes };
     for (const c of critters) { const res = c.step(h, ctx); if (res) { strikeFx(c); if (res === 'attack' && run.state === 'playing') hurtPlayer(c); } }   // 'attack' landed, 'whiff' dodged
     if (run.state === 'playing' && !tutorial.active) {                          // wave 1 waits for the lesson
       const live = critters.reduce((n, c) => n + (c.state === 'dead' ? 0 : 1), 0);

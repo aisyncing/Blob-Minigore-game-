@@ -11,11 +11,13 @@ Everything needed to take over this project. Read this first, then `docs/iterati
 npm install
 npm run build          # dist/hero.html (the game), dist/index.html (controller lab), dist/hero-artifact.html (fragment for embedding)
 npm run serve          # http://localhost:8080/hero.html
-npm test               # 242 unit tests (node:test), a few seconds
+npm test               # 257 unit tests (node:test), a few seconds
 npm run test:browser   # Playwright tests with a simulated controller (slow; headless runs at only 4-10 fps)
 npm run golden -- out/new out/ref   # golden master: record a scripted session, compare against an earlier recording
 npm run bench          # simulation hot-path micro-benchmark (Node)
 npm run perf           # JS cost per frame in the real page, wave-10 crowd
+npm run bot            # headless survival bot: waves, hits, stuck critters, spawn distances (docs/iteration-4-plan.md)
+npm run perf:crowd     # real page at 40/100/150 critters: JS per frame, draw calls, triangles
 node tools/critter-lineup.mjs dist/hero.html out [poseFn]   # 6 critters (2 per size) in a fixed deterministic scene, for old-vs-new image diffs
 node tools/critter-sheet.mjs dist/hero.html out walk|attack # contact sheets: a walk cycle or an attack, 8-12 frames per size, from a low side camera
 ```
@@ -94,7 +96,7 @@ rumble / triggers. `src/hero/` is everything you see, plus `main.js`, which wire
 4. Roadmap (`docs/iteration-plan.md`): 4 horde polish (spawn patterns, crowd steering at 100+ critters, performance), 5 the world (painted arena, crates dropping pickups, readability), 6 power-ups/beast mode/dual wield, 7 more enemy types (runner, chain-reacting bomb, lurker, boss) and a full run, 8 long-term loop and polish. Furry expressions from the sheet (neutral/attack/hurt) and softer fur are not done.
 5. Never verified on hardware beyond the owner's DualSense; the combined browser suite is slow.
 6. The shipped `hero_rig.glb` was not regenerated; Blender export is not byte-deterministic.
-7. **Bug (found by a soak test, present before the refactor too):** a critter can wedge itself against the east maze's spine wall (e.g. a big one at about (5.8, -7.4) while the hero stands near spawn) and never reach the hero. A wave only ends when every critter is dead, so the run stalls until the player walks into the maze. Critter steering (`Critter.step`) only has a short side-step detour; it needs a way round long walls (escalating detour, waypoints at the maze gaps, or a burrow-and-respawn safety net).
+7. FIXED (Iteration 4, phase 2): critters used to wedge on maze walls and stall waves (19 stuck in 10/10 bot runs). They now follow a per-size route map (`src/game/nav.js`, see `docs/iteration-4-plan.md`); 0 stuck in 20 bot runs.
 8. Technical debt left on purpose: the shot itself (`shoot`) and enemy death effects still live in `main.js` (a second weapon or enemy type is the moment to pull them into their own modules, not before); targets carry presentation bookkeeping (`dmgAcc`, `dmgT`, `sndT`) set by `main.js`; `fx.js` gives every particle its own material (simple, but ~160 potential draw calls; instancing would change blending/sorting slightly, so it needs a visual check); `reloadPose()` still returns barrel/hand poses that only the tests read (the Blender clip animates the reload now). The frame is render-bound (~220-255 draw calls incl. the shadow pass); the simulation is ~0.1 ms per step.
 
 ## Git

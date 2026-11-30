@@ -11,16 +11,17 @@ import { RULES } from '../src/game/rules.js';
 import { resolveWorld } from '../src/game/collide.js';
 import { stepVelocity, MOVE_DEFAULTS } from '../src/game/movement.js';
 import { hasLineOfSight } from '../src/game/ballistics.js';
+import { createNav } from '../src/game/nav.js';
 
 const STEP = 1 / RULES.sim.hz, RUN = RULES.run, PLAYER_R = 0.6;
 const mulberry = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const live = c => c.state === 'chase' || c.state === 'windup' || c.state === 'recover';
 
-/** One run. `hooks.spawn(tier, ctx)` returns a new Critter (so later iterations can plug their own spawner in); the default is today's rule. */
+/** One run. `hooks.nav === false` runs without the route map (the old straight-line chase). `hooks.spawn(tier, ctx)` returns new Critters (so later iterations can plug their own spawner in); the default is today's rule. */
 export function runBot({ seed = 1, seconds = 180, hooks = {} } = {}) {
   const rand = mulberry(seed), R2 = (a, b) => a + rand() * (b - a), world = buildWorld();
   const p = { x: SPAWN.x, y: SPAWN.y, r: PLAYER_R, v: { x: 0, y: 0 } }, health = createHealth(), director = hooks.director ? hooks.director(rand) : createDirector({ rand });
-  const critters = [];
+  const critters = [], nav = hooks.nav === false ? null : createNav(world);
   const clearSpot = (x, y, r) => {
     for (const c of world.circles) if (Math.hypot(x - c.x, y - c.y) < c.r + r) return false;
     for (const b of world.boxes) { const qx = Math.max(b.x - b.hw, Math.min(b.x + b.hw, x)), qy = Math.max(b.y - b.hh, Math.min(b.y + b.hh, y)); if (Math.hypot(x - qx, y - qy) < r) return false; }
@@ -51,14 +52,15 @@ export function runBot({ seed = 1, seconds = 180, hooks = {} } = {}) {
     }
     // ---- the game
     health.update(STEP); let liveN = 0;
-    const ctx = { player: { x: p.x, y: p.y, r: p.r }, world, others: critters };
+    nav?.update(p.x, p.y);
+    const ctx = { player: { x: p.x, y: p.y, r: p.r }, world, others: critters, nav };
     for (const c of critters) {
       const res = c.step(STEP, ctx); if (c.state !== 'dead') liveN++;
       if (res === 'attack' && health.hit(1)) { m.hits++; if (cur) cur.hits++; if (t - (born.get(c) ?? -99) < 3) m.ambushHits++; }
       if (live(c)) {                                                                    // stuck: alive and chasing for 5 s without getting anywhere, while far from the hero
         const a = anchor.get(c) || { x: c.x, y: c.y, t }; anchor.set(c, a);
         if (Math.hypot(c.x - a.x, c.y - a.y) > 1.5) { a.x = c.x; a.y = c.y; a.t = t; }
-        else if (t - a.t > 5 && !flagged.has(c) && Math.hypot(c.x - p.x, c.y - p.y) > 4) { flagged.add(c); m.stuck.push({ tier: c.tier, x: +c.x.toFixed(1), y: +c.y.toFixed(1), t: +t.toFixed(0), wave: director.state.wave }); }
+        else if (t - a.t > 5 && !flagged.has(c) && Math.hypot(c.x - p.x, c.y - p.y) > 4) { flagged.add(c); hooks.onStuck?.(c, p, nav); m.stuck.push({ tier: c.tier, x: +c.x.toFixed(1), y: +c.y.toFixed(1), t: +t.toFixed(0), wave: director.state.wave }); }
       }
     }
     m.peakLive = Math.max(m.peakLive, liveN);

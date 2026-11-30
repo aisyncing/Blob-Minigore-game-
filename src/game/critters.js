@@ -14,14 +14,17 @@ export const TIERS = {
 };
 // atk.windup / recover: seconds of telegraph and of recovery; atk.reach: how far past touching (hero radius + critter radius) the strike still lands.
 // It starts winding up at 3/4 of its reach, so the player has the whole wind-up to step out of range.
-export const ATTACK_COOLDOWN = 0.9;                          // seconds from the start of one wind-up to the start of the next
+export const ATTACK_COOLDOWN = 0.9;
+const NAV_RECHECK = 0.25;                                    // seconds between "can I walk straight to the player?" checks (staggered per critter)
+const _wp = { x: 0, y: 0 };                          // seconds from the start of one wind-up to the start of the next
 
 export class Critter {
   /** warn: seconds the spawn marker shows; rise: seconds it takes to climb out (harmless and untouchable until then). */
   constructor({ tier = 'mid', x, y, warn = 1.1, rise = 0.45, kbx = 0, kby = 0, rand = Math.random }) {
     const d = TIERS[tier];
     Object.assign(this, { kind: 'critter', tier, def: d, r: d.r, maxHp: d.hp, hp: d.hp, x, y, alive: false, state: warn > 0 ? 'warn' : rise > 0 ? 'rise' : 'chase', t: warn > 0 ? warn : rise, riseT: rise,
-      kb: { x: kbx, y: kby }, actDur: 0, heading: 0, speed: d.speed * (0.88 + rand() * 0.24), attackCd: 0.4, detour: 0, detourSide: rand() < 0.5 ? -1 : 1, sndT: 0, dmgAcc: 0, dmgT: 0, dmgKill: false, spin: rand() * 10 });
+      kb: { x: kbx, y: kby }, actDur: 0, heading: 0, speed: d.speed * (0.88 + rand() * 0.24), attackCd: 0.4, detour: 0, detourSide: rand() < 0.5 ? -1 : 1, sndT: 0, dmgAcc: 0, dmgT: 0, dmgKill: false, spin: rand() * 10, direct: true });
+    this.navT = (this.spin % 1) * NAV_RECHECK;                  // stagger the path checks without drawing another random number
     if (this.state === 'chase') this.alive = true;
   }
   get active() { return this.state !== 'dead'; }
@@ -38,18 +41,23 @@ export class Critter {
   knock(dx, dy, dmg) { const k = Math.min(5, dmg * 0.32) / this.def.mass; this.kb.x += dx * k; this.kb.y += dy * k; }
 
   /**
-   * @param ctx { player: {x,y,r}, world, others: [critters], rand }
+   * @param ctx { player: {x,y,r}, world, others: [critters], nav } (nav: src/game/nav.js; without it a critter chases in a straight line)
    * @returns 'attack' on the step a strike lands on the player, 'whiff' on the step a strike misses (the player stepped out of reach), else null.
    * While winding up or recovering, `t` counts down the time left in that state out of `actDur` (the view animates from these).
    */
-  step(dt, { player, world, others = [] }) {
+  step(dt, { player, world, others = [], nav = null }) {
     if (this.state === 'warn') { this.t -= dt; if (this.t <= 0) { this.state = 'rise'; this.t = this.riseT; } return null; }
     if (this.state === 'rise') { this.t -= dt; if (this.t <= 0) { this.state = 'chase'; this.alive = true; } return null; }
     if (this.state !== 'chase' && this.state !== 'windup' && this.state !== 'recover') return null;
     const A = this.def.atk, acting = this.state !== 'chase', go = this.state === 'chase' ? 1 : this.state === 'recover' ? 0.3 : 0;      // planted while winding up
     const dx = player.x - this.x, dy = player.y - this.y, dist = Math.hypot(dx, dy) || 1e-6;
     // turn toward the player at a limited rate so a pack swings round instead of snapping
-    let want = Math.atan2(dx, dy); if (this.detour > 0) { this.detour -= dt; want += this.detourSide * 1.25; }
+    let want = Math.atan2(dx, dy);
+    if (nav) {                                                                           // walls in the way: follow the flow field round them
+      if ((this.navT -= dt) <= 0) { this.navT = NAV_RECHECK; this.direct = nav.clearPath(this.tier, this.x, this.y, player.x, player.y); }
+      if (!this.direct) { const w = nav.waypoint(this.tier, this.x, this.y, _wp); if (w) want = Math.atan2(w.x - this.x, w.y - this.y); }
+    }
+    if (this.detour > 0) { this.detour -= dt; if (!nav || this.direct) want += this.detourSide * 1.25; }
     this.heading += wrap(want - this.heading) * Math.min(1, dt * (acting ? 2.8 : 7));         // keeps eyes on the player, but slowly, while attacking
     let vx = Math.sin(this.heading) * this.speed * go, vy = Math.cos(this.heading) * this.speed * go;
     // keep apart from neighbours so a swarm spreads into a crowd, not one stack

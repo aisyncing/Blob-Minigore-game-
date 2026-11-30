@@ -24,6 +24,17 @@ const split = await page.evaluate(() => { const H = __hero, P = H.player; P.x = 
 assert.equal(split.dead, true, 'the big critter dies to a point-blank blast'); assert.ok(split.mids >= 2, 'and leaves two mids: ' + split.mids); assert.ok(split.pts >= 30, 'score for the kill');
 ok('shooting a big critter splits it and scores');
 
+// a giant dropped into the old stuck spot inside the maze finds its way round the walls to the hero (the page wires up the route map)
+{
+  const r = await page.evaluate(() => { const H = __hero, C = H.critters[0].constructor, VC = H.views.get(H.critters[0]).constructor;
+    for (const c of H.critters) { H.views.get(c)?.dispose(); H.views.delete(c); } H.critters.length = 0; H.director.state.t = 1e9; H.director.state.queue = []; H.health.state.invulnT = 99;
+    const big = new C({ tier: 'big', x: 5.8, y: -7.4, warn: 0, rise: 0 }); H.critters.push(big); H.views.set(big, new VC(H.arena.group, big));
+    let t = 0; for (; t < 40 && big.state === 'chase'; t += 1 / 120) { H.player.x = 0; H.player.y = 7; H.simStep(1 / 120); }
+    const out = { t, state: big.state, x: big.x, y: big.y }; H.director.reset(); return out; });
+  assert.ok(r.t < 40, `the giant reached the hero from inside the maze (${r.t.toFixed(1)} s, ended ${r.state} at ${r.x.toFixed(1)},${r.y.toFixed(1)})`);
+  ok(`a giant in the maze finds its way out to the hero (${r.t.toFixed(1)} s)`);
+}
+
 // bites cost hearts, one at a time, then the run ends
 await page.evaluate(() => { __hero.health.state.invulnT = 0; });
 await sim(120 * 40); s = await state(); assert.equal(s.run, 'over', 'five hearts gone: game over'); assert.equal(s.hp, 0); assert.equal(s.over, true, 'game-over panel is up');
