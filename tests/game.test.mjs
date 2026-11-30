@@ -43,6 +43,9 @@ test('waves start quick, grow every wave, and queue exactly what the spec says',
   for (let n = 1; n < 15; n++) assert.ok(waveSpec(n + 1).total > waveSpec(n).total, 'wave ' + n);
   const q = waveQueue(5); const s = waveSpec(5); assert.equal(q.length, s.total); assert.equal(q.filter(t => t === 'big').length, s.big);
   assert.ok(waveSpec(1).small === 0 && waveSpec(4).small > 0, 'fast runners join from wave 3');
+  const w1 = waveSpec(1); assert.deepEqual([w1.big, w1.mid, w1.small], [0, 4, 0], 'wave 1: four mids and nothing else'); assert.ok(waveSpec(2).big >= 1, 'the first giant arrives in wave 2'); assert.equal(waveSpec(2).small, 0); assert.ok(waveSpec(3).small > 0);
+  for (let n = 1; n < 25; n++) { const a = waveSpec(n), b = waveSpec(n + 1); assert.ok(b.big >= a.big && b.mid >= a.mid && b.small >= a.small, `no tier shrinks from wave ${n} to ${n + 1}`); assert.ok(b.interval <= a.interval + 1e-9 && b.interval >= 0.4, 'spawns only get quicker, never faster than 0.4 s'); }
+  assert.ok(waveSpec(11).total - waveSpec(10).total <= 4, 'no jump where the table hands over to the formula');
 });
 test('the director runs rest -> wave -> spawns -> clear -> rest, and waits while the arena is full', () => {
   const d = createDirector({ maxLive: 3, firstDelay: 1, restDelay: 1 }); let live = 0, started = 0, cleared = 0, spawns = 0, maxSeen = 0;

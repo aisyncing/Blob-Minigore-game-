@@ -11,7 +11,7 @@ Everything needed to take over this project. Read this first, then `docs/iterati
 npm install
 npm run build          # dist/hero.html (the game), dist/index.html (controller lab), dist/hero-artifact.html (fragment for embedding)
 npm run serve          # http://localhost:8080/hero.html
-npm test               # 257 unit tests (node:test), a few seconds
+npm test               # 270 unit tests (node:test), a few seconds
 npm run test:browser   # Playwright tests with a simulated controller (slow; headless runs at only 4-10 fps)
 npm run golden -- out/new out/ref   # golden master: record a scripted session, compare against an earlier recording
 npm run bench          # simulation hot-path micro-benchmark (Node)
@@ -90,7 +90,7 @@ rumble / triggers. `src/hero/` is everything you see, plus `main.js`, which wire
 - Short, honest status. Do not claim hardware behaviour you could not test.
 
 ## Known gaps / next steps
-1. Playtest and tune wave balance, enemy stats, hearts; get the owner's feel numbers. Wave 1 was reported as too hard for first-timers; it is now 1 big (-> 2 mids) + 3 mids, easier because mids no longer split and attacks are dodgeable, but still untuned (`waveSpec` in `src/game/waves.js`). Never verified by hand: the critter animation timing and the slam feel on real hardware.
+1. Playtest and tune wave balance, enemy stats, hearts; get the owner's feel numbers. Wave 1 (reported too hard for first-timers) is now 4 mids and a motionless player clears it untouched (30/30 bot runs); the ramp is a table in `waveSpec` (`src/game/waves.js`), tuned with `npm run bot -- --skill sloppy`, but still needs a human's feel. Never verified by hand: the critter animation timing and the slam feel on real hardware.
 2. Calibrate vibration with the Strength ramp result.
 3. Unresolved from the owner: "bring back the shotgun and remove the pistol". No pistol exists in code; the hero already has a double-barrel shotgun. Ask what they see.
 4. Roadmap (`docs/iteration-plan.md`): 4 horde polish (spawn patterns, crowd steering at 100+ critters, performance), 5 the world (painted arena, crates dropping pickups, readability), 6 power-ups/beast mode/dual wield, 7 more enemy types (runner, chain-reacting bomb, lurker, boss) and a full run, 8 long-term loop and polish. Furry expressions from the sheet (neutral/attack/hurt) and softer fur are not done.

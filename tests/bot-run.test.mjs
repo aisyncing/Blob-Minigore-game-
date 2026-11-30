@@ -19,3 +19,9 @@ test('a hook can replace the spawner (so later iterations are measured with the 
   let calls = 0; const r = runBot({ seed: 1, seconds: 20, hooks: { spawn: (tier, { p }) => { calls++; return []; } } });
   assert.ok(calls >= 1 && r.spawns === 0 && r.kills === 0);
 });
+
+test('difficulty: wave 1 is survivable by a player who never moves; a sloppy player gets well into the game; a good one is rarely hurt early', () => {
+  for (const seed of [1, 2, 3, 4, 5, 6]) { const r = runBot({ seed, seconds: 45, skill: 'passive' }); assert.ok(r.waves[0].clearS !== null && r.waves[0].hits === 0, `seed ${seed}: a motionless player clears wave 1 untouched (${JSON.stringify(r.waves[0])})`); }
+  for (const seed of [1, 2, 3]) { const r = runBot({ seed, seconds: 150, skill: 'sloppy' }); assert.ok(r.wave >= 5, `seed ${seed}: the sloppy player reaches wave ${r.wave}`); }
+  for (const seed of [1, 2, 3]) { const r = runBot({ seed, seconds: 100, skill: 'good' }); assert.ok(r.waves.slice(0, 5).every(w => w.hits === 0), `seed ${seed}: the good player is untouched through wave 5`); }
+});
