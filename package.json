@@ -11,7 +11,10 @@
     "golden": "node tests/browser/golden.mjs",
     "bench": "node --expose-gc tools/bench.mjs",
     "perf": "node tools/perf-browser.mjs",
-    "package": "npm run build && bash tools/package.sh"
+    "package": "npm run build && bash tools/package.sh",
+    "bot": "node tools/bot-run.mjs",
+    "perf:crowd": "node tools/perf-crowd.mjs",
+    "bench:crowd": "node --expose-gc tools/bench-crowd.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"
