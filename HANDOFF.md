@@ -1,6 +1,6 @@
 # Blob Minigore V2: handoff for the next AI
 
-Everything needed to take over this project. Read this first, then `docs/iteration-plan.md` (the roadmap) and `docs/minigore-research.md` (research behind the design).
+Everything needed to take over this project. Read this first, then `docs/iteration-plan.md` (the roadmap) and `docs/minigore-research.md` (research behind the design). **Then read `docs/roadmap-v2.md`: the owner's latest feedback and the current iteration order (5 feel fixes, 6 enemies, 7 weapons, 8 world, 9 pacing).**
 
 - **Repo:** https://github.com/aisyncing/Blob-Minigore-game-  (work is on branch `claude/bold-rubin-qa5cd9`; `main` is the older V1 state until that branch is merged)
 - **Owner's email for attribution only:** keep personal details out of any external service calls.
