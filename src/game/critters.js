@@ -23,8 +23,13 @@ export class Critter {
    *  entrance: 'rise' (out of the ground) or 'drop' (falls in from above; a shadow grows during the warning). Logic is identical, only the look differs. */
   constructor({ tier = 'mid', x, y, warn = 1.1, rise = 0.45, kbx = 0, kby = 0, entrance = 'rise', rand = Math.random }) {
     const d = TIERS[tier];
-    Object.assign(this, { kind: 'critter', tier, def: d, r: d.r, maxHp: d.hp, hp: d.hp, x, y, alive: false, state: warn > 0 ? 'warn' : rise > 0 ? 'rise' : 'chase', t: warn > 0 ? warn : rise, warnT: warn, riseT: rise,
-      kb: { x: kbx, y: kby }, actDur: 0, heading: 0, speed: d.speed * (0.88 + rand() * 0.24), attackCd: 0.4, detour: 0, detourSide: rand() < 0.5 ? -1 : 1, sndT: 0, dmgAcc: 0, dmgT: 0, dmgKill: false, spin: rand() * 10, direct: true, entrance });
+    // Every field is assigned right here, one by one, on purpose: V8 sizes the object from these assignments and keeps it in its fast layout.
+    // Building it with one big Object.assign (or adding fields later) pushed it into slow dictionary mode, which made the whole crowd about 3x slower.
+    this.kind = 'critter'; this.tier = tier; this.def = d; this.r = d.r; this.maxHp = d.hp; this.hp = d.hp; this.x = x; this.y = y; this.alive = false;
+    this.state = warn > 0 ? 'warn' : rise > 0 ? 'rise' : 'chase'; this.t = warn > 0 ? warn : rise; this.warnT = warn; this.riseT = rise;
+    this.kb = { x: kbx, y: kby }; this.actDur = 0; this.heading = 0; this.speed = d.speed * (0.88 + rand() * 0.24); this.attackCd = 0.4;
+    this.detour = 0; this.detourSide = rand() < 0.5 ? -1 : 1; this.sndT = 0; this.dmgAcc = 0; this.dmgT = 0; this.dmgKill = false; this.spin = rand() * 10;
+    this.direct = true; this.entrance = entrance; this.navT = 0; this.goneAt = undefined;                // goneAt: set by the game when the corpse is removed
     this.navT = (this.spin % 1) * NAV_RECHECK;                  // stagger the path checks without drawing another random number
     if (this.state === 'chase') this.alive = true;
   }

@@ -11,7 +11,7 @@ Everything needed to take over this project. Read this first, then `docs/iterati
 npm install
 npm run build          # dist/hero.html (the game), dist/index.html (controller lab), dist/hero-artifact.html (fragment for embedding)
 npm run serve          # http://localhost:8080/hero.html
-npm test               # 273 unit tests (node:test), a few seconds
+npm test               # 274 unit tests (node:test), a few seconds
 npm run test:browser   # Playwright tests with a simulated controller (slow; headless runs at only 4-10 fps)
 npm run golden -- out/new out/ref   # golden master: record a scripted session, compare against an earlier recording
 npm run bench          # simulation hot-path micro-benchmark (Node)
@@ -97,6 +97,7 @@ rumble / triggers. `src/hero/` is everything you see, plus `main.js`, which wire
 5. Never verified on hardware beyond the owner's DualSense; the combined browser suite is slow.
 6. The shipped `hero_rig.glb` was not regenerated; Blender export is not byte-deterministic.
 7. FIXED (Iteration 4, phase 2): critters used to wedge on maze walls and stall waves (19 stuck in 10/10 bot runs). They now follow a per-size route map (`src/game/nav.js`, see `docs/iteration-4-plan.md`); 0 stuck in 20 bot runs.
+8. Performance guard: critters must keep V8 fast properties (assign fields directly in the `Critter` constructor, never one big `Object.assign`); `tests/shapes.test.mjs` fails if they fall into dictionary mode (it cost 3x crowd speed once).
 8. Technical debt left on purpose: the shot itself (`shoot`) and enemy death effects still live in `main.js` (a second weapon or enemy type is the moment to pull them into their own modules, not before); targets carry presentation bookkeeping (`dmgAcc`, `dmgT`, `sndT`) set by `main.js`; `fx.js` gives every particle its own material (simple, but ~160 potential draw calls; instancing would change blending/sorting slightly, so it needs a visual check); `reloadPose()` still returns barrel/hand poses that only the tests read (the Blender clip animates the reload now). The frame is render-bound (~220-255 draw calls incl. the shadow pass); the simulation is ~0.1 ms per step.
 
 ## Git
