@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { Critter } from '../src/game/critters.js';
-import { CritterView, BONE } from '../src/hero/critter.js';
+import { CritterView, BONE, LOD_FAR, buildFurry } from '../src/hero/critter.js';
 
 const make = tier => new CritterView(new THREE.Group(), new Critter({ tier, x: 0, y: 0, warn: 0, rise: 0 }));
 const verts = v => { const g = v.body.geometry, p = g.attributes.position, s = g.attributes.skinIndex; return Array.from({ length: p.count }, (_, i) => ({ i, bone: s.getX(i), x: p.getX(i), y: p.getY(i), z: p.getZ(i) })); };
@@ -149,4 +149,32 @@ test('a drop: the shadow grows while it warns, it falls from high up to the grou
 test('a normal climb out of the ground is untouched by the drop code', () => {
   const c = new Critter({ tier: 'mid', x: 0, y: 0, warn: 0, rise: 0.45 }), v = new CritterView(new THREE.Group(), c); assert.equal(c.entrance, 'rise');
   for (let i = 0; i < 20; i++) { c.t -= 1 / 120; v.update(1 / 120, 0); assert.ok(v.rig.position.y <= 0.001, 'sinks below the ground, never above it'); }
+});
+
+// ---- level of detail ----
+const tris = g => g.attributes.position.count / 3;
+test('triangle budget: full detail stays lean, the far version is cheaper still, and neither can quietly grow', () => {
+  const HIGH = { small: 2000, mid: 3700, big: 5000 }, LOW = { small: 1500, mid: 2000, big: 2100 };    // measured 1856 / 3496 / 4794 and 1364 / 1864 / 2014 when set
+  for (const t of ['small', 'mid', 'big']) { const hi = tris(buildFurry(t).geo), lo = tris(buildFurry(t, 'low').geo); assert.ok(hi <= HIGH[t], `${t} high ${hi}`); assert.ok(lo <= LOW[t], `${t} low ${lo}`); assert.ok(lo < hi * 0.85, `${t}: low is clearly cheaper (${lo} vs ${hi})`); }
+});
+
+test('both detail levels are the same creature: same bones, parts on the right sides, rest pose equals the shape', () => {
+  for (const t of ['small', 'mid', 'big']) {
+    const v = make(t), hi = buildFurry(t).geo, lo = buildFurry(t, 'low').geo, bonesOf = g => new Set(Array.from({ length: g.attributes.skinIndex.count }, (_, i) => g.attributes.skinIndex.getX(i)));
+    assert.deepEqual([...bonesOf(lo)].sort(), [...bonesOf(hi)].sort(), `${t}: the same bones carry geometry`);
+    v.body.geometry = lo; v.body.updateMatrixWorld(true);
+    const vs = verts(v), p = lo.attributes.position; assert.ok(vs.filter(x => x.bone === BONE.armL || x.bone === BONE.footL).every(x => x.x < 0) && vs.filter(x => x.bone === BONE.armR || x.bone === BONE.footR).every(x => x.x > 0), `${t}: low detail keeps left and right`);
+    let worst = 0; for (let i = 0; i < p.count; i += 11) worst = Math.max(worst, skinned(v, i).distanceTo(new THREE.Vector3().fromBufferAttribute(p, i))); assert.ok(worst < 1e-5, `${t}: low detail rest pose off by ${worst}`);
+    v.bones[BONE.armL].rotation.x = -1; v.body.updateMatrixWorld(true); const moved = new Set(vs.filter(x => skinned(v, x.i).distanceTo(new THREE.Vector3(x.x, x.y, x.z)) > 1e-4).map(x => x.bone)); assert.deepEqual([...moved], [BONE.armL], `${t}: low detail poses like the full one`);
+  }
+});
+
+test('a critter switches to the far mesh beyond its distance and back only after coming 2 units inside (no flicker at the edge)', () => {
+  for (const t of ['small', 'mid', 'big']) {
+    const { c, v } = walkers(t), far = LOD_FAR[t], geo = () => v.body.geometry === v.lowGeo ? 'low' : v.body.geometry === v.hiGeo ? 'high' : '?';
+    v.update(DT, 0, 0); assert.equal(geo(), 'high', 'starts at full detail'); v.update(DT, 0, far - 0.1); assert.equal(geo(), 'high', 'just inside the limit');
+    v.update(DT, 0, far + 0.1); assert.equal(geo(), 'low', 'just beyond it'); v.update(DT, 0, far - 1); assert.equal(geo(), 'low', 'creeping back does not flip it');
+    v.update(DT, 0, far - 2.1); assert.equal(geo(), 'high', 'comfortably inside again'); v.update(DT, 0); assert.equal(geo(), 'high', 'no distance given: full detail');
+  }
+  assert.ok(LOD_FAR.small < LOD_FAR.mid && LOD_FAR.mid < LOD_FAR.big, 'bigger critters stay detailed further out');
 });

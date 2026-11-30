@@ -11,7 +11,7 @@ Everything needed to take over this project. Read this first, then `docs/iterati
 npm install
 npm run build          # dist/hero.html (the game), dist/index.html (controller lab), dist/hero-artifact.html (fragment for embedding)
 npm run serve          # http://localhost:8080/hero.html
-npm test               # 270 unit tests (node:test), a few seconds
+npm test               # 273 unit tests (node:test), a few seconds
 npm run test:browser   # Playwright tests with a simulated controller (slow; headless runs at only 4-10 fps)
 npm run golden -- out/new out/ref   # golden master: record a scripted session, compare against an earlier recording
 npm run bench          # simulation hot-path micro-benchmark (Node)
@@ -53,7 +53,7 @@ Flow: **Controller setup screen** (first thing on load) -> **Start** (A or click
 ## Critters: animation and attacks
 Design, decisions and phase log: `docs/critter-plan.md`. Only the giant splits (into 2 mids); mids and minis die for good.
 - **Look and skeleton (`src/hero/critter.js`):** each size is ONE `SkinnedMesh` (one draw call) with rigid skinning on a 7-bone skeleton `BONE = { root, body, head, armL, armR, footL, footR }` (exported; each view makes its own bones, `dispose()` frees the skeleton). At rest it is exactly the old static shape. The mini has no separate torso: its `head` bone is the whole body, so the view drives `head` as its torso.
-- **Walk (`src/hero/critterWalk.js`, pure):** stride phase follows the distance the critter really covers (no foot skate, a blocked critter stands still); per-size tuning in `WALK` (stride, reach, lift, arm swing, sway, bounce, landing thump, arm spring stiffness). Mini scurry, furry stomp, giant lumber.
+- **Walk (`src/hero/critterWalk.js`, pure):** stride phase follows the distance the critter really covers (no foot skate, a blocked critter stands still); per-size tuning in `WALK` (stride, reach, lift, arm swing, sway, bounce, landing thump, arm spring stiffness). Mini scurry, furry stomp, giant lumber. Meshes have two detail levels (`buildFurry(kind, 'high'|'low')`, `LOD_FAR` distances) chosen per critter by distance to the hero; triangle budgets are enforced by tests.
 - **Attack logic (`src/game/critters.js`):** per-size `TIERS[...].atk = { windup, recover, reach }`. States `chase > windup > recover > chase`; plants its feet while winding up; the strike lands only if the player is within `reach` at that instant; `step()` returns `'attack'` (landed), `'whiff'` (dodged) or null; bite rate unchanged (`ATTACK_COOLDOWN` 0.9 s from the start of one wind-up to the next). A dead critter can never strike.
 - **Attack animation (`src/hero/critterAttack.js`, pure):** per-size WIND and STRIKE poses blended over the walk. Mini crouch + lunge-bite, furry rear back + claw swipe, giant both fists up + ground slam. `main.js` `strikeFx` adds the slam ring, dust and camera thump (giant) or dust (others) on every strike result.
 - **Tuning knobs:** difficulty of dodging = `atk.reach` (smaller = easier) and `atk.windup`; look = `WALK` / `ATTACK`. No sounds exist yet for the wind-up or the slam (an easy follow-up in `src/engine/audio.js`).

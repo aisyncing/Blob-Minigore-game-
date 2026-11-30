@@ -378,7 +378,7 @@ function frame(now) {
     hud.ammo(gun, P.capacity);
   }
   for (const t of dummies) views.get(t).update(dtv, clock);
-  for (const c of critters) views.get(c).update(dtv, clock);
+  for (const c of critters) views.get(c).update(dtv, clock, Math.hypot(c.x - player.x, c.y - player.y));
   if (mode === 'play') {
     const inRun = run.mode === 'run';
     hud.update({ inRun, playing: run.state === 'playing', health, score, director, critters, player });

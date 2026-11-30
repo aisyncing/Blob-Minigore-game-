@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toon } from '../engine/stage.js';
 import { springProp as spring } from '../engine/spring.js';
+import { TIERS } from '../game/critters.js';
 import { WALK, walkPose, phaseAt } from './critterWalk.js';
 import { attackPose, attackWeight } from './critterAttack.js';
 
@@ -21,12 +22,19 @@ export const PALETTE = {
 /** Bone indices, and the order the skeleton is built in. */
 export const BONE = { root: 0, body: 1, head: 2, armL: 3, armR: 4, footL: 5, footR: 6 };
 const STRIKE_KICK = { small: 0.6, mid: 1.4, big: 5 };      // squash jolt (spring impulse) when a strike lands: the giant's slam is felt through its whole body
+// Past this distance from the hero a critter is small on screen and uses the low-detail mesh; it switches back 2 units inside (no flicker at the edge).
+export const LOD_FAR = { small: 10, mid: 13, big: 16 }, LOD_HYST = 2;
 const shared = {};
 const rng = seed => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-/** One furry as a single merged, vertex-coloured, skinned geometry, facing +z, standing on y = 0, about 1 unit of radius. Also returns the joint positions. */
-function buildFurry(kind) {
+/**
+ * One furry as a single merged, vertex-coloured, skinned geometry, facing +z, standing on y = 0, about 1 unit of radius. Also returns the joint positions.
+ * lod 'high' (near the hero): sphere detail follows each part's real size in the world, so the big parts keep their smooth 16x12 spheres while the
+ * tiny ones (eyes, catchlights, nose) use 8x6, and fur cones have no base (it is always hidden inside the body). lod 'low' (far away, small on
+ * screen): every sphere is 8x6 and fur tufts are 3-sided. Both share the same bones and skin weights, so a view can swap between them freely.
+ */
+export function buildFurry(kind, lod = 'high') {
   const rand = rng(kind === 'big' ? 7 : kind === 'mid' ? 21 : 33), list = [];
   let bone = BONE.body;                                                       // the bone the next part is bound to
   const add = (g, hex, grad = null) => {                                      // grad: colour of the vertices at the top of the part (fur tips)
@@ -37,8 +45,10 @@ function buildFurry(kind) {
     const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4); for (let i = 0; i < n; i++) { si[i * 4] = bone; sw[i * 4] = 1; }                  // rigid skinning: every vertex follows exactly one bone
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); list.push(g);
   };
-  const ball = (r, x, y, z, sx = 1, sy = 1, sz = 1, hex = FUR.mid) => add(new THREE.SphereGeometry(r, 16, 12).scale(sx, sy, sz).translate(x, y, z), hex);
-  const cone = (r, h, dir, at, hex, grad, seg = 5) => { const g = new THREE.ConeGeometry(r, h, seg); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dir.clone().normalize())); g.translate(at.x, at.y, at.z); add(g, hex, grad); };
+  const worldR = TIERS[kind].r;                                               // the critter's radius in the world: a part's world size = its size here * this
+  const detail = r => lod === 'low' ? [8, 6] : r * worldR < 0.12 ? [8, 6] : r * worldR < 0.3 ? [10, 7] : r * worldR < 0.55 ? [14, 10] : [16, 12];
+  const ball = (r, x, y, z, sx = 1, sy = 1, sz = 1, hex = FUR.mid) => add(new THREE.SphereGeometry(r, ...detail(r * Math.max(sx, sy, sz))).scale(sx, sy, sz).translate(x, y, z), hex);
+  const cone = (r, h, dir, at, hex, grad, seg = 5, tuft = false) => { const g = new THREE.ConeGeometry(r, h, lod === 'low' && tuft ? 3 : seg, 1, tuft); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dir.clone().normalize())); g.translate(at.x, at.y, at.z); add(g, hex, grad); };
   // body plan per size
   const P = kind === 'small'
     ? { torso: null, head: { r: 0.92, y: 0.98, z: 0 }, arm: { r: 0.2, len: 0.0 }, foot: 0.3, tufts: 80, tuftLen: 0.42 }
@@ -54,7 +64,7 @@ function buildFurry(kind) {
   if (P.torso) for (const sx of [-1, 1]) {
     bone = sx < 0 ? BONE.armL : BONE.armR;
     const ax = sx * (P.torso.r * P.torso.sx + P.arm.r * 0.4), ay = P.torso.y + 0.35;
-    add(new THREE.SphereGeometry(P.arm.r, 12, 10).scale(1, P.arm.len / P.arm.r * 0.55, 1).translate(ax, ay - P.arm.len * 0.3, 0.12), FUR.mid);
+    add(new THREE.SphereGeometry(P.arm.r, ...(lod === 'low' ? [8, 6] : [12, 10])).scale(1, P.arm.len / P.arm.r * 0.55, 1).translate(ax, ay - P.arm.len * 0.3, 0.12), FUR.mid);
     ball(P.arm.r * 0.95, ax, ay - P.arm.len * 0.75, 0.22, 1, 0.9, 1.05, FUR.mid);
     for (let c = -1; c <= 1; c++) cone(P.arm.r * 0.16, P.arm.r * 0.8, V(c * 0.18, -0.55, 1), V(ax + c * P.arm.r * 0.4, ay - P.arm.len * 0.75 - P.arm.r * 0.25, 0.22 + P.arm.r * 0.9), FUR.nose);
   } else for (const sx of [-1, 1]) { bone = sx < 0 ? BONE.armL : BONE.armR; ball(0.2, sx * 0.88, 0.7, 0.35, 1, 1, 1, FUR.mid); }        // mini: tiny stubby arms
@@ -69,7 +79,7 @@ function buildFurry(kind) {
     if (part === body[0] && d.z > 0.35 && d.y < 0.55) d.z = -d.z;                        // keep the face free
     if (part !== body[0] && d.z > 0.7 && d.y > -0.2) d.z *= -0.4;                        // keep the cream chest free
     const len = P.tuftLen * (0.8 + rand() * 0.6), at = V(part.c.x + d.x * part.r * (part.sx || 1) * 0.92, part.c.y + d.y * part.r * 0.92, part.c.z + d.z * part.r * 0.9);
-    cone(0.19 + rand() * 0.1, len, d.clone().add(V(0, 0.45, 0)), at, FUR.mid, FUR.tip, 5);
+    cone(0.19 + rand() * 0.1, len, d.clone().add(V(0, 0.45, 0)), at, FUR.mid, FUR.tip, 5, true);
   }
   bone = BONE.head;                                                                    // ears and the whole face follow the head
   // pointed ears
@@ -104,7 +114,8 @@ function makeBones(pv) {
 }
 function parts() {
   if (shared.ready) return shared;
-  shared.bodies = { small: buildFurry('small'), mid: buildFurry('mid'), big: buildFurry('big') };
+  shared.bodies = {};
+  for (const k of ['small', 'mid', 'big']) { const hi = buildFurry(k), lo = buildFurry(k, 'low'); shared.bodies[k] = { geo: hi.geo, lowGeo: lo.geo, pivots: hi.pivots }; }
   shared.markGeo = new THREE.RingGeometry(0.72, 1, 32).rotateX(-Math.PI / 2); shared.discGeo = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
   shared.shadowMat = new THREE.MeshBasicMaterial({ color: '#050a08', transparent: true, opacity: 0.35, depthWrite: false });
   shared.ready = true; return shared;
@@ -118,6 +129,7 @@ export class CritterView {
     this.rig = new THREE.Group(); this.group.add(this.rig);                           // everything that squashes, tilts and faces the hero
     const B = S.bodies[critter.tier]; this.bones = makeBones(B.pivots); this.bones[BONE.root].updateMatrixWorld(true);
     this.skeleton = new THREE.Skeleton(this.bones);                                   // bind pose = the pose the geometry was built in
+    this.hiGeo = B.geo; this.lowGeo = B.lowGeo; this.lodFar = false;
     this.body = new THREE.SkinnedMesh(B.geo, this.mat); this.body.castShadow = true; this.body.add(this.bones[BONE.root]); this.body.bind(this.skeleton, new THREE.Matrix4()); this.rig.add(this.body);
     this.shadow = new THREE.Mesh(S.discGeo, S.shadowMat); this.shadow.position.y = 0.03; this.group.add(this.shadow);
     this.markMat = new THREE.MeshBasicMaterial({ color: '#ff6b6b', transparent: true, opacity: 0.8, depthWrite: false });
@@ -132,8 +144,11 @@ export class CritterView {
   respawn() {}
   kill() { this.group.visible = false; }
   dispose() { this.scene.remove(this.group); this.mat.dispose(); this.markMat.dispose(); this.skeleton.dispose(); }
-  update(dt, t) {
+  /** heroDist: distance to the hero (selects the mesh detail); omit it to always use full detail. */
+  update(dt, t, heroDist = 0) {
     const c = this.c, r = c.r; this.age += dt;
+    const far = heroDist > LOD_FAR[c.tier] - (this.lodFar ? LOD_HYST : 0);
+    if (far !== this.lodFar) { this.lodFar = far; this.body.geometry = far ? this.lowGeo : this.hiGeo; }
     this.group.position.set(c.x, 0, c.y);
     if (c.state === 'warn') {                                                                // a pulsing marker on the ground where it will climb out
       if (c.entrance === 'drop') {                                                           // a shadow that grows and darkens as it falls closer
