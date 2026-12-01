@@ -1,0 +1,60 @@
+# Iteration 5: feel fixes (plan)
+
+Source of truth: `docs/roadmap-v2.md` (owner feedback) and the owner's Minigore shooting
+document (saved in the chat, summarised below). The owner asked for the shooting to copy
+Minigore's mechanics; no aim-assist slider.
+
+## Decisions
+1. **Manual mode = Minigore twin-stick.** Pushing the right stick aims AND fires; releasing
+   stops fire at once. Mouse: cursor aims, click or hold fires (as now). Full player control,
+   no aim cone or pull.
+2. **Auto-aim mode = Minigore's single-button mode.** Hold the fire button and the gun fires
+   continuously at a target chosen automatically by proximity and threat priority:
+   critters in a wind-up first, then giants, then mids, then minis; nearest breaks ties.
+   Only targets in sight and in range count.
+3. **Two modes, chosen in the menu (Manual / Auto-aim). No sliders.** The old "Assist"
+   (cone + strength) is removed from the menu and from `src/game/assist.js`. The middle ground
+   is the difficulty of the enemies and the spawn timing, measured with the bot per mode.
+4. **Spawns copy Minigore:** a bright ground marker shows where a critter will land, then it
+   drops in (or bursts up); each landing gives a small, capped camera shake.
+5. **Hit feedback:** the hero reacts with hands and arms (flinch, hands up to the head), a red
+   edge flash and a short shove; critters swipe with a paw at the moment they hit.
+6. **Not in this iteration** (Iteration 7 "Guns" and later): the starting machine gun with
+   unlimited single-target bullets, weapon crates that shrink and explode, dual wield, the
+   grenade and sheep launchers, clover beast mode.
+
+## Phases
+| # | Phase | Model / effort | Test point |
+|---|---|---|---|
+| 1 | Shooting input: stick-fire in Manual, auto-aim button with threat priority, remove assist | Sonnet, medium | no |
+| 2 | Spawn telegraph, drop, capped landing shake | Sonnet, medium | **yes: input + spawns (controller and mouse)** |
+| 3 | Hero hit reaction with hands, critter paw swipes, red edge flash | Opus, medium (animation quality) | no |
+| 4 | Bot tuning per mode, full regression, docs, build | Sonnet, medium | **yes: full game** |
+
+### Phase 1 details
+- `src/game/assist.js`: replace `assistAim` with `aimManual` (no help) and `aimAuto(origin, targets, world, range)` (proximity plus threat, LOS required).
+- Input: right-stick magnitude past the deadzone sets `fire`; mode `auto` uses the fire button only.
+- Menu: "Aim mode" select with Manual and Auto-aim; remove the assist tuning keys.
+- Tests: target-priority unit tests (wind-up beats near, giant beats mid at equal range,
+  no target through a wall, nothing when out of range); stick-fire on/off with deadzone and
+  release; `e2e-controller` updated; bot run per mode (no stuck, no crashes).
+
+### Phase 2 details
+- Ground marker: bright ring with a dust puff at the start of the warning (>= 1.1 s, unchanged), bigger and brighter as the landing nears.
+- Landing: the existing squash plus a camera shake (amplitude about 0.1 units, max one shake per 0.15 s, so 100 arrivals do not shake forever).
+- Tests: shake cap, warning length unchanged, marker opacity and scale ramp, fairness rules (spawn spec test) still pass.
+
+### Phase 3 details
+- Hero: on hit, arms raise and the head dips for 0.35 s, then recovers. Red vignette at the screen edge, fades in 0.1 s.
+- Critters: a paw swipe lands at the hit frame (ties into `critterAttack.js` poses).
+- Tests: rig pose tests for the hit pose; timing test (hit pose ends within 0.4 s); the golden master is re-recorded and explained in the phase log.
+
+### Phase 4 details
+- Bot `--skill` levels run in both modes; target: manual and auto deaths in the same band as before Iteration 5 (sloppy about waves 7-9, good about 1 in 20).
+- Full regression: unit tests, browser tests (`game-run`, `tutorial`, `e2e-controller`, `aim-and-shot`, `haptics-feel`), crowd bench.
+- Docs: HANDOFF.md, this file (phase log), roadmap-v2.md marked done for Iteration 5.
+
+## Open questions for the owner (answer at "go")
+- Remove "Assist" completely (recommended, as in Minigore), or keep it hidden?
+- Right stick fires by default on controller (recommended, as in Minigore)?
+- Keep the drop-from-above spawn (recommended: you said "drop") or use pure rise?
