@@ -16,7 +16,7 @@ import { resolveWorld, circleVsCircle } from '../game/collide.js';
 import { stepVelocity } from '../game/movement.js';
 import { PelletSim, pelletPattern } from '../game/pellets.js';
 import { createShotgun } from '../game/shotgun.js';
-import { chooseAim } from '../game/assist.js';
+import { chooseAim, wantsFire } from '../game/assist.js';
 import { launchBlast } from '../game/blast.js';
 import { Target } from '../game/targets.js';
 import { createDirector } from '../game/waves.js';
@@ -80,7 +80,7 @@ function readTuning() {
   P.aimFollow = tuning.get('aim.follow'); P.legsFollow = tuning.get('legs.follow'); P.squash = tuning.get('anim.squash'); P.lean = tuning.get('anim.lean'); P.bob = tuning.get('anim.bob'); P.stepLen = tuning.get('anim.stepLen');
   P.pellets = tuning.get('gun.pellets'); P.spread = tuning.get('gun.spread') * Math.PI / 180; P.bias = tuning.get('gun.bias'); P.damage = tuning.get('gun.damage'); P.range = tuning.get('gun.range');
   P.falloffStart = tuning.get('gun.falloffStart'); P.minDamage = tuning.get('gun.minDamage'); P.pelletSpeed = tuning.get('gun.pelletSpeed'); P.interval = tuning.get('gun.interval'); P.reload = tuning.get('gun.reload');
-  P.capacity = tuning.get('gun.capacity'); P.recoil = tuning.get('gun.recoil'); P.assistMode = ['manual', 'assist', 'auto'][tuning.get('assist.mode')]; P.assistCone = tuning.get('assist.cone'); P.assistStrength = tuning.get('assist.strength');
+  P.capacity = tuning.get('gun.capacity'); P.recoil = tuning.get('gun.recoil'); P.aimMode = ['manual', 'auto'][tuning.get('aim.mode')];
   P.camKick = tuning.get('fx.camKick'); P.hitPause = tuning.get('fx.hitPause'); P.rumble = tuning.get('fx.rumble') > 0.5; P.numbers = tuning.get('fx.numbers') > 0.5;
   P.camDist = tuning.get('cam.dist'); P.camTilt = tuning.get('cam.tilt'); P.camFollow = tuning.get('cam.follow'); P.camVelLead = tuning.get('cam.velLead'); P.camAimLead = tuning.get('cam.aimLead');
 }
@@ -219,7 +219,7 @@ function onHit(h) {
 }
 
 /* ------------------------------ simulation (fixed 120 Hz) ------------------------------ */
-let prevFire = false;
+let prevFire = false, firing = false;
 function simStep(h) {
   if (mode !== 'play') { input.consumeTap(); return; }      // taps made on menus must not fire a shot when play starts
   if (run.state === 'over') { input.consumeTap(); run.overT += h; return; }
@@ -240,16 +240,18 @@ function simStep(h) {
   let explicit = { x: 0, y: 0 };
   if (snap.mouseAim) { const a = mouseAim(player, input.mouse, { x: player.aimX, y: player.aimY }); explicit = { x: a.x, y: a.y }; }
   else if (snap.aim.mag > 0.02) explicit = { x: snap.aim.x / snap.aim.mag, y: snap.aim.y / snap.aim.mag };
-  const helped = chooseAim(player, explicit, snap.move, snap.fire, targets, arena.world, { mode: snap.mouseAim ? 'manual' : P.assistMode, coneDeg: P.assistCone, strength: P.assistStrength, range: P.range + RULES.aim.rangePad });
-  if (helped.aiming) { player.aimX = helped.x; player.aimY = helped.y; player.hasAim = true; } else player.hasAim = snap.fire;   // firing without any aim keeps the last direction
+  const aimMode = snap.mouseAim ? 'manual' : P.aimMode;
+  firing = wantsFire({ fire: snap.fire, aimMag: snap.aim.mag, mouseAim: snap.mouseAim }, aimMode);      // Minigore: in manual the aim stick fires too
+  const helped = chooseAim(player, explicit, snap.move, firing, targets, arena.world, { mode: aimMode, range: P.range + RULES.aim.rangePad });
+  if (helped.aiming) { player.aimX = helped.x; player.aimY = helped.y; player.hasAim = true; } else player.hasAim = firing;   // firing without any aim keeps the last direction
   player.assistTarget = helped.target;
 
   // the gun
   gun.setParams({ capacity: P.capacity, interval: P.interval, reload: P.reload });      // a changed reload time only applies to the NEXT reload
-  if (snap.fire && !prevFire && (gun.reloading || gun.state.ammo <= 0)) haptics.dry();       // pulling a trigger that cannot fire: a small dry tick
-  prevFire = snap.fire;
+  if (firing && !prevFire && (gun.reloading || gun.state.ammo <= 0)) haptics.dry();       // pulling a trigger that cannot fire: a small dry tick
+  prevFire = firing;
   const reloadKey = input.keys.has('KeyR') || !!snap.buttons[2]?.pressed;
-  for (const e of gun.update(h, { fire: snap.fire, reload: reloadKey })) {
+  for (const e of gun.update(h, { fire: firing, reload: reloadKey })) {
     if (e.type === 'shot') { shoot(e.barrel, e.ammoLeft); tutorial.onShot(); }
     else if (e.type === 'reloadStart') audio.sfx.open();
     else if (e.type === 'reloadDone') haptics.reload('grab');                     // a tiny tick: the gun is ready
@@ -374,7 +376,7 @@ function frame(now) {
   if (mode === 'compare') turntable.update(dtv, clock, selected, P, view);
   else {
     heroes[selected].update(dtv, { x: player.x, y: player.y, vx: player.vx, vy: player.vy, speed: player.speed, aimYaw: player.hasAim ? Math.atan2(player.aimX, player.aimY) : null, reload: gun.progress, spent: [gun.state.spent[1], gun.state.spent[0]] }, P);
-    shotViz.update({ player, aiming: player.hasAim || snap.fire, mouseAim: snap.mouseAim, mouse: input.mouse, P, reach: muzzleReach(), pellets: pellets.pellets });   // aim cone shows spread, range, and the full-damage zone
+    shotViz.update({ player, aiming: player.hasAim || firing, mouseAim: snap.mouseAim, mouse: input.mouse, P, reach: muzzleReach(), pellets: pellets.pellets });   // aim cone shows spread, range, and the full-damage zone
     hud.ammo(gun, P.capacity);
   }
   for (const t of dummies) views.get(t).update(dtv, clock);
@@ -382,7 +384,7 @@ function frame(now) {
   if (mode === 'play') {
     const inRun = run.mode === 'run';
     hud.update({ inRun, playing: run.state === 'playing', health, score, director, critters, player });
-    tutorialView.update(tutorial.state.stage, player, snap);
+    tutorialView.update(tutorial.state.stage, player, snap, P.aimMode);
     heroes[selected].root.visible = !inRun || !(health.invulnerable && run.state === 'playing' && Math.floor(clock * 14) % 2 === 0);      // the hero flickers while it cannot be hurt
   }
   fx.update(dt); camera.update(Math.max(realDt, 1e-4), mode, { player, P, mouseAim: snap.mouseAim, mouse: input.mouse, aimMag: snap.aim.mag }); stage.render();

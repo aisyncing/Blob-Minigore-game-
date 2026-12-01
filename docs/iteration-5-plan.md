@@ -58,3 +58,7 @@ Minigore's mechanics; no aim-assist slider.
 - Remove "Assist" completely (recommended, as in Minigore), or keep it hidden?
 - Right stick fires by default on controller (recommended, as in Minigore)?
 - Keep the drop-from-above spawn (recommended: you said "drop") or use pure rise?
+
+## Phase log
+- Phase 1 (done): shooting input copied from Minigore. `src/game/assist.js` rewritten: `aimAuto` (threat score = distance minus 5 for a critter in wind-up minus 3 / 1.5 / 0 for giant / mid / mini; line of sight and range required; ties keep list order), `wantsFire` (manual: the aim stick or arrows fire on their own and releasing stops; the cursor never fires by hovering; auto: only the fire button) and `chooseAim` (manual: your aim; auto: the auto-target first, then stick, then walking direction). The old cone and strength assist is gone, with its two sliders. One setting, `aim.mode`: Manual (stick aims and fires, default) or Auto-aim (hold fire). The mouse is always manual. RT still fires in manual mode too. Tutorial card: step 2 shows the right stick in Manual and R2 in Auto-aim.
+  Tests: `tests/assist.test.mjs` (14, mutation-checked: stick-fire off, no wind-up priority, auto disabled, stick firing in auto all fail), `hotpath-equivalence` now compares `aimAuto` with a reference on 20000 random crowds, `blast.test` updated, `aim-and-shot` browser test adds twin-stick on/off, release stops, and auto-aim stick-does-not-fire. Unit 279/279; e2e-controller, aim-and-shot, tutorial, game-run, settings pass.

@@ -59,21 +59,21 @@ test('ordinary long shots still work and fall off with distance', () => {
 
 // ---- finding 2: who decides the aim direction
 const tgt = [new Target({ x: 0, y: -8 })];
-const opts = { mode: 'auto', coneDeg: 8, strength: 0.5, range: 18 };
+const opts = { mode: 'auto', range: 18 };
 test('auto mode: strafing east with the right stick centred still aims at the visible dummy to the north', () => {
   const a = chooseAim({ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 1, y: 0, mag: 1 }, true, tgt, noWorld, opts);
   assert.ok(a.y < -0.99 && Math.abs(a.x) < 0.01); assert.equal(a.source, 'auto');
 });
-test('explicit right-stick aim beats the auto-target and the walking direction', () => {
-  const a = chooseAim({ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1, mag: 1 }, true, tgt, noWorld, opts);
+test('manual mode: the explicit right-stick aim beats the walking direction and never auto-targets', () => {
+  const a = chooseAim({ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1, mag: 1 }, true, tgt, noWorld, { ...opts, mode: 'manual' });
   assert.ok(a.x > 0.9); assert.equal(a.source, 'explicit');
 });
 test('walking direction is the fallback only with no explicit aim and no valid auto-target', () => {
   const walls = { boxes: [{ x: 0, y: -4, hw: 3, hh: 0.2 }], circles: [] };
   const a = chooseAim({ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 1, y: 0, mag: 1 }, true, tgt, walls, opts);
   assert.ok(a.x > 0.99); assert.equal(a.source, 'walk');
-  const b = chooseAim({ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 1, y: 0, mag: 1 }, true, tgt, noWorld, { ...opts, mode: 'assist' });
-  assert.equal(b.source, 'walk', 'assist mode never auto-targets, so walking is the fallback');
+  const b = chooseAim({ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 1, y: 0, mag: 1 }, true, tgt, noWorld, { ...opts, mode: 'manual' });
+  assert.equal(b.source, 'walk', 'manual mode never auto-targets, so walking is the fallback');
   const c = chooseAim({ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 1, y: 0, mag: 1 }, false, tgt, walls, opts);
   assert.equal(c.aiming, false, 'not firing: no walking-aim');
 });

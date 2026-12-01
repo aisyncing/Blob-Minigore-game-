@@ -14,25 +14,41 @@ const runUntilShots = (n) => set(n => { const H = __hero; let i = 0; while (H.st
 
 // ---------- finding 2
 for (const hero of [0, 1, 2]) {
-  await scene(page, { hero, px: 0, py: 6, dummy: { x: 0, y: -2 }, tune: { 'assist.mode': 2 } });   // open lane: nothing between them
+  await scene(page, { hero, px: 0, py: 6, dummy: { x: 0, y: -2 }, tune: { 'aim.mode': 1 } });   // open lane: nothing between them
   await fireStick({ move: { x: 1, y: 0, mag: 1 } });        // left stick east, right stick centred, RT
   await set(() => { __hero.simStep(1 / 120); __hero.simStep(1 / 120); __hero.simStep(1 / 120); });
   const d = await set(() => { const s = __hero.rec.spawns[0]; return s && [s.dx, s.dy]; });
   assert.ok(d && d[1] < -0.9 && Math.abs(d[0]) < 0.3, `F2 ${NAMES[hero]}: first pellet heads north at the dummy, got ${d}`);
   await runUntilShots(1); assert.ok((await set(() => __hero.stats.hits)) >= 3, 'F2: the first blast really hits the dummy');
 }
-{ // explicit right stick (east) wins over the north target
-  await scene(page, { hero: 0, px: 0, py: 6, dummy: { x: 0, y: -2 }, tune: { 'assist.mode': 2 } });
+{ // manual mode: the explicit right stick (east) is the aim, no auto-target
+  await scene(page, { hero: 0, px: 0, py: 6, dummy: { x: 0, y: -2 }, tune: { 'aim.mode': 0 } });
   await fireStick({ move: { x: 0, y: 1, mag: 1 }, aim: { x: 1, y: 0, mag: 1 } }); await set(() => __hero.simStep(1 / 120));
   const d = await set(() => { const s = __hero.rec.spawns.at(-1); return [s.dx, s.dy]; }); assert.ok(d[0] > 0.9, `F2: explicit aim east wins, got ${d}`);
 }
+{ // Minigore twin-stick: in manual mode the aim stick fires on its own (trigger NOT held), and letting go stops
+  await scene(page, { hero: 0, px: 0, py: 6, dummy: { x: 0, y: -2 }, tune: { 'aim.mode': 0 } });
+  const stickOnly = (aim) => set(aim => { const s = __hero.snap; s.fire = false; Object.assign(s.move, { x: 0, y: 0, mag: 0 }); Object.assign(s.aim, aim); }, aim);
+  await stickOnly({ x: 0, y: -1, mag: 0.9 }); await set(() => { for (let i = 0; i < 30; i++) __hero.simStep(1 / 120); });
+  assert.ok((await set(() => __hero.stats.shots)) >= 1, 'twin-stick: pushing the aim stick alone fires');
+  const dir = await set(() => { const s = __hero.rec.spawns.at(-1); return [s.dx, s.dy]; }); assert.ok(dir[1] < -0.9, `twin-stick: it fires where the stick points, got ${dir}`);
+  await stickOnly({ x: 0, y: 0, mag: 0 }); await set(() => { for (let i = 0; i < 200; i++) __hero.simStep(1 / 120); });
+  const after = await set(() => __hero.stats.shots); await set(() => { for (let i = 0; i < 400; i++) __hero.simStep(1 / 120); });
+  assert.equal(await set(() => __hero.stats.shots), after, 'twin-stick: releasing the stick stops firing');
+  // auto-aim mode: the stick alone does NOT fire, the fire button does
+  await scene(page, { hero: 0, px: 0, py: 6, dummy: { x: 0, y: -2 }, tune: { 'aim.mode': 1 } });
+  await stickOnly({ x: 1, y: 0, mag: 1 }); await set(() => { for (let i = 0; i < 100; i++) __hero.simStep(1 / 120); });
+  assert.equal(await set(() => __hero.stats.shots), 0, 'auto-aim: the stick alone does not fire');
+  await fireStick({}); await set(() => { for (let i = 0; i < 20; i++) __hero.simStep(1 / 120); });
+  assert.ok((await set(() => __hero.stats.shots)) >= 1, 'auto-aim: holding fire shoots');
+}
 { // no aim, no valid target (nothing alive): walking direction
-  await scene(page, { hero: 0, tune: { 'assist.mode': 2 } });
+  await scene(page, { hero: 0, tune: { 'aim.mode': 1 } });
   await fireStick({ move: { x: 1, y: 0, mag: 1 } }); await set(() => __hero.simStep(1 / 120));
   const d = await set(() => { const s = __hero.rec.spawns.at(-1); return [s.dx, s.dy]; }); assert.ok(d[0] > 0.9, `F2: walking is the fallback, got ${d}`);
 }
 { // a wall between the player and the north dummy: no valid auto-target, so walking direction
-  await scene(page, { hero: 0, px: 0, py: 6, dummy: { x: 0, y: -2 }, tune: { 'assist.mode': 2 } });
+  await scene(page, { hero: 0, px: 0, py: 6, dummy: { x: 0, y: -2 }, tune: { 'aim.mode': 1 } });
   await set(() => __hero.arena.world.boxes.push({ x: 0, y: 2, hw: 3, hh: 0.2, tmp: 1 }));
   await fireStick({ move: { x: 1, y: 0, mag: 1 } }); await set(() => __hero.simStep(1 / 120));
   const d = await set(() => { const s = __hero.rec.spawns.at(-1); return [s.dx, s.dy]; }); assert.ok(d[0] > 0.9, `F2: blocked target is not valid, got ${d}`);

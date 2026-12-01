@@ -22,7 +22,7 @@ export const PAGE = `
     <path class="body" d="M60 30H140C165 30 182 50 190 85C194 102 184 112 172 108C162 105 156 92 148 84H52C44 92 38 105 28 108C16 112 6 102 10 85C18 50 35 30 60 30Z"/>
     <circle class="well" cx="58" cy="56" r="17"/><circle class="hl ring" cx="58" cy="56" r="22"/>
     <g class="orbit"><circle class="knob" cx="65" cy="56" r="11"/></g>
-    <circle class="well" cx="122" cy="84" r="13"/><circle class="knob dim" cx="122" cy="84" r="9"/>
+    <circle class="well" cx="122" cy="84" r="13"/><circle class="hl rring" cx="122" cy="84" r="18"/><g class="rorbit"><circle class="knob dim" cx="127" cy="84" r="9"/></g>
     <path class="dpad" d="M84 76h8v6h6v8h-6v6h-8v-6h-6v-8h6z"/>
     <g class="face"><circle cx="148" cy="42" r="5"/><circle cx="148" cy="62" r="5"/><circle cx="138" cy="52" r="5"/><circle cx="158" cy="52" r="5"/></g>
   </svg>

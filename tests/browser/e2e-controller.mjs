@@ -9,7 +9,7 @@ await g.tap('A'); assert.equal((await q()).overlayOff, true, 'a button dismisses
 await g.tap('Right'); assert.equal((await q()).selected, 1, 'D-pad chooses Sprout');
 await g.tap('A'); assert.equal((await q()).mode, 'play', 'A enters the arena');
 // arrange the range: one intended dummy 4 units north of the player; every other dummy is switched off so any damage must be the intended one's
-const setup = await page.evaluate(() => { const H = __hero, p = H.player; H.tuning.set('assist.mode', 2);                // Auto aim: the right stick stays centred below
+const setup = await page.evaluate(() => { const H = __hero, p = H.player; H.tuning.set('aim.mode', 1);                // Auto aim: the right stick stays centred below
   H.targets.forEach((t, i) => { if (i) { t.alive = false; t.respawnT = 1e9; } });
   const t = H.targets[0]; Object.assign(t, { x: p.x, y: p.y - 4, path: null, alive: true, hp: t.maxHp, respawnT: 1e9 });
   H.gun.reset(); H.stats.shots = H.stats.hits = H.stats.damage = 0; return { px: p.x, py: p.y, max: t.maxHp }; });
