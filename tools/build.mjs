@@ -10,7 +10,7 @@ const entries = [
   { name: 'hero', src: 'src/hero/main.js', css: 'src/hero/hero.css', title: 'Blob Shooter', fragment: 'dist/hero-artifact.html', full: 'dist/hero.html',  minify: true },
 ];
 for (const e of entries) {
-  const out = await build({ entryPoints: [e.src], bundle: true, format: 'esm', minify: e.minify, write: false, target: 'es2022', legalComments: 'none', loader: { '.glb': 'binary', '.webp': 'dataurl', '.png': 'dataurl' } });
+  const out = await build({ entryPoints: [e.src], bundle: true, format: 'esm', minify: e.minify, write: false, target: 'es2022', legalComments: 'none', loader: { '.glb': 'binary' } });
   const js = out.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
   const page = template.replace('Blob Shooter Lab', e.title).replace('/*__CSS__*/', () => readFileSync(e.css, 'utf8')).replace('/*__JS__*/', () => js);
   writeFileSync(e.fragment, page);

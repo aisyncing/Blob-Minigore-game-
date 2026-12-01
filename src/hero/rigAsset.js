@@ -1,8 +1,6 @@
 // The arms, hands, shotgun and shells, authored in Blender (blender/*.py) and exported as one .glb that is embedded in the page.
 import glb from '../assets/hero_rig.glb';
 import meta from '../assets/hero_rig.json';
-import smgGlb from '../assets/weapons/stylized_smg_mac10.glb';
-import { setSmgAsset } from './weaponModels.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -12,7 +10,6 @@ export { meta };
 
 export async function loadRig() {
   const buf = glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength);
-  try { const smg = await new GLTFLoader().parseAsync(smgGlb.buffer.slice(smgGlb.byteOffset, smgGlb.byteOffset + smgGlb.byteLength), ''); setSmgAsset(smg.scene); } catch (e) { console.warn('SMG model not loaded, using the built one', e); }
   const gltf = await new GLTFLoader().parseAsync(buf, '');
   return { scene: gltf.scene, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])), meta };
 }

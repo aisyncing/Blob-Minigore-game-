@@ -1,54 +1,58 @@
-// The on-screen HUD during a survival run: the health bar (top left) and the wave banner (top centre). Drawing only;
-// the numbers behind the bar come from src/game/healthbar.js and the waves from src/game/waves.js.
-import { createHealthBar } from '../game/healthbar.js';
+// The in-game HTML overlay: shells and reload bar, hearts, score and combo, wave counter, the wave banner, the game-over panel and the
+// arrows at the screen edge that point to critters you cannot see. Reads game state; writes the DOM only when something changed.
+import * as THREE from 'three';
+import { $ } from './page.js';
+import { PALETTE } from './critter.js';
 
-const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.2s-7.9-4.8-10-9.6C.8 8.5 2.6 4.4 6.5 4.4c2.1 0 3.7 1.1 5.5 3.1 1.8-2 3.4-3.1 5.5-3.1 3.9 0 5.7 4.1 4.5 7.2-2.1 4.8-10 9.6-10 9.6z"/></svg>';
+const HEART = '<svg viewBox="0 0 24 22" width="26" height="24"><path d="M12 21C5 15 1 11.5 1 7a5.5 5.5 0 0 1 11-1.2A5.5 5.5 0 0 1 23 7c0 4.500-4 8-11 14z"/></svg>';
+const ARROWS = 14;
 
-export function createHud(host) {
-  const root = document.createElement('div'); root.id = 'hud';
-  root.innerHTML = `
-    <div id="hp" role="img" aria-label="Health">
-      <div class="hp-badge">${HEART}</div>
-      <div class="hp-track">
-        <div class="hp-ghost"></div>
-        <div class="hp-fill"><i class="hp-shine"></i></div>
-        <div class="hp-ticks"></div>
-        <div class="hp-flash"></div>
-      </div>
-    </div>
-    <div id="banner"><div class="b-small"></div><div class="b-big"></div></div>
-    <div id="note"></div>`;
-  host.appendChild(root);
-  const q = s => root.querySelector(s), hp = q('#hp'), fill = q('.hp-fill'), ghost = q('.hp-ghost'), flash = q('.hp-flash'), ticks = q('.hp-ticks'), badge = q('.hp-badge');
-  const banner = q('#banner'), small = q('.b-small'), big = q('.b-big'), note = q('#note');
-  badge.addEventListener('animationend', e => { if (e.animationName === 'hppop') badge.classList.remove('pop'); });
-  const bar = createHealthBar(); let drawnMax = 0, hideIn = 0, noteIn = 0, t = 0, lastCrit = null;
+export function createHud(camera) {
+  const el = { ammo: $('#ammo'), shells: $('#shells'), reload: $('#reloadBar i'), hud: $('#hud'), arrows: $('#arrows'), hearts: $('#hearts'), score: $('#scoreV'), combo: $('#comboV'), wave: $('#waveV'),
+    banner: $('#banner'), over: $('#over'), overStats: $('#overStats'), overBest: $('#overBest') };
+  const arrowEls = Array.from({ length: ARROWS }, () => { const a = document.createElement('i'); el.arrows.appendChild(a); return { a, shown: false, color: '' }; });
+  const last = {};                                        // what is on screen now, so unchanged values are not written again
+  const put = (k, v, write) => { if (last[k] !== v) { last[k] = v; write(v); } };
+  const _pv = new THREE.Vector3();
 
-  function buildTicks(max) {
-    if (max === drawnMax) return; drawnMax = max; ticks.innerHTML = '';
-    for (let k = 1; k < max; k++) { const i = document.createElement('i'); i.style.left = (k / max * 100) + '%'; ticks.appendChild(i); }   // one notch per hit you can take
+  function arrows(critters, player) {
+    // arrows at the screen edge point to critters you cannot see yet, nearest first
+    const W = innerWidth, H = innerHeight, off = [];
+    for (const c of critters) { if (c.state === 'dead') continue; _pv.set(c.x, 0.6, c.y).project(camera); const sx = (_pv.x * 0.5 + 0.5) * W, sy = (-_pv.y * 0.5 + 0.5) * H; if (_pv.z > 1 || sx < -10 || sx > W + 10 || sy < -10 || sy > H + 10) off.push({ c, d: Math.hypot(c.x - player.x, c.y - player.y), sx: _pv.z > 1 ? W - sx : sx, sy: _pv.z > 1 ? H - sy : sy }); }
+    off.sort((a, b) => a.d - b.d);
+    arrowEls.forEach((s, i) => {
+      const o = off[i]; if (!o) { if (s.shown) { s.shown = false; s.a.style.display = 'none'; } return; }
+      const cx = W / 2, cy = H / 2, dx = o.sx - cx, dy = o.sy - cy, k = Math.min((W / 2 - 26) / Math.abs(dx || 1e-6), (H / 2 - 26) / Math.abs(dy || 1e-6));
+      if (!s.shown) { s.shown = true; s.a.style.display = 'block'; }
+      s.a.style.transform = `translate(${cx + dx * k}px,${cy + dy * k}px) rotate(${Math.atan2(dy, dx)}rad)`; s.a.style.opacity = o.c.state === 'chase' ? String(Math.max(0.35, 1 - o.d / 40)) : '0.35';
+      const col = PALETTE[o.c.tier].body; if (s.color !== col) { s.color = col; s.a.style.background = col; }
+    });
   }
-  function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }   // replay a CSS animation
 
   return {
-    bar,
-    /** a fresh run: full bar, nothing animating */
-    reset(hp, max) { bar.reset(hp, max); buildTicks(max); banner.classList.remove('show'); note.classList.remove('show'); hideIn = noteIn = 0; draw(); },
-    /** health changed (a hit) */
-    setHealth(hp, max) { buildTicks(max); bar.set(hp, max); if (bar.state.flash === 1) restart(badge, 'pop'); },
-    countdown(n, wave) { small.textContent = `WAVE ${wave} STARTING IN`; big.textContent = n; big.className = 'b-big count'; restart(big, 'tick'); banner.classList.add('show'); hideIn = 0; },
-    wave(n) { small.textContent = 'SURVIVE'; big.textContent = `WAVE ${n}`; big.className = 'b-big title'; restart(big, 'slam'); banner.classList.add('show'); hideIn = 2.4; },
-    hideBanner() { banner.classList.remove('show'); hideIn = 0; },
-    /** a short line near the bottom of the screen (a new weapon) */
-    note(text, secs = 3.6) { note.textContent = text; restart(note, 'in'); note.classList.add('show'); noteIn = secs; },
-    update(dt) { t += dt; const s = bar.update(dt); if (hideIn > 0 && (hideIn -= dt) <= 0) banner.classList.remove('show'); if (noteIn > 0 && (noteIn -= dt) <= 0) note.classList.remove('show'); draw(s); },
-    get critical() { return bar.state.critical; },
+    setVisible(v) { el.ammo.style.display = v ? 'flex' : 'none'; },
+    /** Forget what is on screen (a new run): every value is written again on the next update. */
+    reset() { for (const k of Object.keys(last)) if (k !== 'shellCap') delete last[k]; },
+    ammo(gun, capacity) {
+      put('shellCap', capacity, cap => { el.shells.innerHTML = '<i></i>'.repeat(cap); delete last.ammoN; });
+      put('ammoN', gun.state.ammo, n => { [...el.shells.children].forEach((s, i) => s.classList.toggle('on', i < n)); });
+      put('reloadW', gun.reloading ? gun.progress * 100 + '%' : '0%', w => { el.reload.style.width = w; });
+      put('reloading', gun.reloading, r => { el.ammo.classList.toggle('reloading', r); });
+    },
+    /** inRun: survival (the practice range has no hearts or score). playing: not on the game-over screen. */
+    update({ inRun, playing, health, score, director, critters, player }) {
+      put('hudShown', inRun, v => { el.hud.style.display = v ? 'flex' : 'none'; });
+      put('arrowsShown', inRun && playing, v => { el.arrows.style.display = v ? 'block' : 'none'; });
+      if (!inRun) return;
+      const hp = health.state.hp; put('hp', hp, () => { el.hearts.innerHTML = Array.from({ length: health.state.max }, (_, i) => `<span class="heart${i < hp ? '' : ' off'}">${HEART}</span>`).join(''); });
+      put('points', score.state.points, p => { el.score.textContent = p.toLocaleString(); });
+      put('combo', score.state.chain >= 2 ? `x${score.mult} · ${score.state.chain} chain` : '', c => { el.combo.textContent = c; });
+      const left = critters.reduce((n, c) => n + (c.state === 'dead' ? 0 : 1), 0) + director.state.queue.length, w = director.state.wave;
+      put('wave', w ? `Wave ${w} · ${left} left` : 'Get ready', t => { el.wave.textContent = t; });
+      arrows(critters, player);
+    },
+    banner(title, sub = '') { const b = el.banner; b.querySelector('b').textContent = title; b.querySelector('small').textContent = sub; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); },
+    showOver(stats, best) { el.overStats.textContent = stats; el.overBest.textContent = best; el.over.classList.add('show'); },
+    hideOver() { el.over.classList.remove('show'); },
   };
-
-  function draw(s = bar.state) {
-    fill.style.setProperty('--f', s.frac.toFixed(4)); ghost.style.setProperty('--f', s.ghost.toFixed(4));
-    flash.style.opacity = s.flash.toFixed(3);
-    const jolt = s.shake > 0.001 ? Math.sin(t * 70) * s.shake * 8 : 0; hp.style.transform = jolt ? `translateX(${jolt.toFixed(2)}px)` : '';
-    if (s.critical !== lastCrit) { lastCrit = s.critical; hp.classList.toggle('critical', s.critical); }
-  }
 }

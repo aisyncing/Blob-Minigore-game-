@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { encodeTrigger, buildReport, crc32, BT_LAYOUTS } from '../src/input/dualsense.js';
-import { RUMBLE, rumblePattern, barrelPattern, triggerPlan, TRIGGER_FEEL, createHaptics, KICK_MS, buildFeel, DEFAULT_FEEL, rumbleCategory, stepPattern } from '../src/input/haptics.js';
+import { RUMBLE, rumblePattern, barrelPattern, triggerPlan, TRIGGER_FEEL, createHaptics, KICK_MS } from '../src/input/haptics.js';
 
 const hex = u => [...u].map(v => v.toString(16).padStart(2, '0')).join(' ');
 
@@ -139,7 +139,7 @@ test('a controller allowed earlier reconnects without a click; none allowed = qu
 });
 test('failures never throw: cancelled picker, send error, unplugged, and no WebHID at all', async () => {
   const none = fakeHid([0x02], { none: true }), m1 = []; assert.equal(await createDualSense({ hid: none.hid, onStatus: m => m1.push(m) }).connect(), false); assert.match(m1.at(-1), /No controller/);
-  const bad = fakeHid([0x02], { fail: true }), m2 = []; const ds = createDualSense({ hid: bad.hid, onStatus: m => m2.push(m) }); await ds.connect(); ds.set({ right: TRIGGER_FEEL.first }); await tick(30); assert.match(m2.at(-1), /rejected every message.*boom/);
+  const bad = fakeHid([0x02], { fail: true }), m2 = []; const ds = createDualSense({ hid: bad.hid, onStatus: m => m2.push(m) }); await ds.connect(); ds.set({ right: TRIGGER_FEEL.first }); await tick(30); assert.match(m2.at(-1), /rejected every trigger message.*boom/);
   const gone = fakeHid(); const g = createDualSense({ hid: gone.hid }); await g.connect(); gone.fire('disconnect', { device: gone.dev }); assert.equal(g.connected, false); g.set({ right: TRIGGER_FEEL.first });   // no throw
   const m3 = []; const nohid = createDualSense({ hid: undefined, onStatus: m => m3.push(m) }); assert.equal(nohid.supported, false); assert.equal(await nohid.connect(), false); assert.match(m3.at(-1), /WebHID/); nohid.set({}); await nohid.release();
 });
@@ -170,77 +170,53 @@ test('the data length follows the size the descriptor declares', async () => {
 });
 test('when nothing is accepted: one clear message listing what was tried, no spamming, and retry() tries again', async () => {
   const f = descDev({ 0x31: 77 }, () => false), m = []; const ds = createDualSense({ hid: f.hid, onStatus: t => m.push(t) }); await ds.connect(); ds.set({ right: TRIGGER_FEEL.first }); await tick(40);
-  assert.match(m.at(-1), /rejected every message \(bt-a: .*; bt-b: .*\).*0x31 \(77 bytes\)/); const n = f.tried.length;
+  assert.match(m.at(-1), /rejected every trigger message \(bt-a: .*; bt-b: .*\).*0x31 \(77 bytes\)/); const n = f.tried.length;
   for (let i = 0; i < 5; i++) ds.set({ right: { effect: 'weapon', start: 3, end: 5, strength: i + 1 } }); await tick(60); assert.equal(f.tried.length, n, 'no repeated attempts after failing');
   ds.retry(); ds.set({ right: TRIGGER_FEEL.second }); await tick(40); assert.ok(f.tried.length > n, 'retry sends again');
   ds.setTransport('usb'); ds.set({ right: TRIGGER_FEEL.first }); await tick(40); assert.equal(f.tried.at(-1).id, 0x02, 'a forced layout is used as chosen');
 });
 
-/* ---- the pause-menu settings: trigger feel and per-event vibration */
-test('default trigger settings reproduce the original feel exactly', () => {
-  assert.deepEqual(buildFeel(), TRIGGER_FEEL); assert.deepEqual(TRIGGER_FEEL.first, { effect: 'weapon', start: 3, end: 5, strength: 5 }); assert.deepEqual(TRIGGER_FEEL.second, { effect: 'weapon', start: 3, end: 5, strength: 8 });
+test('smart rumble: pellets from one blast are felt once; more pellets hit harder; a kill pops harder than a hit', () => {
+  const a = rig(); for (let i = 0; i < 2; i++) a.h.hit(false); a.advance(300); const few = a.calls[0][0];
+  const b = rig(); for (let i = 0; i < 8; i++) b.h.hit(false); b.advance(300);
+  assert.equal(a.calls.filter(c => c[3] === 45).length, 1, 'one flush, not one per pellet'); assert.ok(b.calls[0][0] > few);
+  const c = rig(); c.h.hit(false); c.h.hit(true); c.advance(300); assert.ok(c.calls[0][1] > b.calls[0][1], 'pop has a sharper buzz than a thud');
+  const d = rig(); d.h.hit(true, false); assert.deepEqual(d.calls.map(x => x[0]), [0.2], 'smart off: the old small kill bump');
 });
-test('resistance, wall start and buzz settings reach the effects', () => {
-  const f = buildFeel({ strength: 2, strength2: 6, start: 4, buzz: 3 });
-  assert.equal(f.first.strength, 2); assert.equal(f.second.strength, 6); assert.equal(f.first.start, 4); assert.equal(f.second.start, 4); assert.equal(f.kick.amplitude, 3);
+test('smart rumble: one rumble beat per footfall, stronger when faster, silent when slow, and never over a shot', () => {
+  const r = rig(); assert.equal(r.h.footstep(0, 0.4), true); r.advance(100); assert.equal(r.h.footstep(1, 1), true);
+  assert.equal(r.calls.length, 2, 'exactly one beat per call'); assert.ok(r.calls[1][1] > r.calls[0][1], 'faster = stronger');
+  assert.equal(rig().h.footstep(0, 0.05), false, 'standing still'); assert.equal(rig().h.footstep(0, 1, false), false, 'off = silent');
+  const s = rig(); s.h.shot(1, 2); assert.equal(s.h.footstep(0, 1), false, 'busy with the shot'); s.advance(400); assert.equal(s.h.footstep(0, 1), true);
 });
-test('the click point follows the fire threshold, so the click and the shot are one moment', () => {
-  for (const press of [0.3, 0.5, 0.7]) { const f = buildFeel({ press, start: 2 }); assert.equal(f.first.end, Math.round(press * 10)); }
-  assert.ok(buildFeel({ press: 0.2, start: 5 }).first.end > 5, 'the wall always has some length');
-});
-test('locked and buzz can be turned off with 0', () => {
-  const f = buildFeel({ lock: 0, buzz: 0 }); assert.deepEqual(f.locked, { effect: 'off' }); assert.deepEqual(f.kick, { effect: 'off' });
-  assert.equal(buildFeel({ lock: 3 }).locked.strength, 3);
-});
-test('out-of-range settings are clamped into what the controller accepts', () => {
-  const f = buildFeel({ strength: 99, strength2: -5, start: 0, press: 9, lock: 99, buzz: 99 });
-  assert.equal(f.first.strength, 8); assert.equal(f.second.strength, 1); assert.ok(f.first.start >= 2 && f.first.end <= 8 && f.first.end > f.first.start); assert.equal(f.locked.strength, 8); assert.equal(f.kick.amplitude, 8);
-  for (const e of Object.values(f)) { const b = encodeTrigger(e); assert.equal(b.length, 11); assert.ok([...b].every(v => v >= 0 && v <= 255)); }
-});
-test('the trigger plan uses the player\'s feel, and goes slack in the pause menu', () => {
-  const feel = buildFeel({ strength: 1 }), st = { reloading: false, ammo: 2, capacity: 2, feel };
-  assert.equal(triggerPlan({ ...st, mode: 'run' }).right.strength, 1); assert.deepEqual(triggerPlan({ ...st, mode: 'menu' }).right, { effect: 'off' });
-  const r = rig({ feel: () => feel }); r.h.update({ mode: 'run', reloading: false, ammo: 2, capacity: 2 }); assert.equal(r.sets.at(-1).right.strength, 1);
-});
-test('each kind of event has its own vibration setting', () => {
-  assert.equal(rumbleCategory('barrel1'), 'shot'); assert.equal(rumbleCategory('barrel2'), 'shot'); for (const n of ['eject', 'grab', 'insert', 'close', 'dry']) assert.equal(rumbleCategory(n), 'reload');
-  assert.equal(rumbleCategory('hurt'), 'hurt'); assert.equal(rumbleCategory('kill'), 'kill'); assert.equal(rumbleCategory('swarm'), 'world');
-  const r = rig({ scale: name => (name === 'hurt' ? 0.25 : 1) }); r.h.hurt(); r.advance(10); assert.equal(r.calls[0][0], 0.25); r.h.shot(1, 2); r.advance(10); assert.equal(r.calls.at(-1)[0] > 0.25, true, 'a shot is not scaled by the hurt setting');
+test('smart rumble: wall bumps need a real impact and are rate limited', () => {
+  const r = rig(); assert.equal(r.h.bump(1), false); assert.equal(r.h.bump(6), true); assert.equal(r.h.bump(6), false); r.advance(300); assert.equal(r.h.bump(6), true);
 });
 
-/* ---- pistol and SMG feel (a console-shooter style: a crisp crack, and a rattle with a humming trigger) */
-test('the pistol cracks once per shot with a short tail; the SMG taps lightly so a stream of shots rattles', () => {
-  const pist = rumblePattern('pistol'), smg = rumblePattern('smg');
-  assert.ok(Math.max(...pist.map(x => x.strong)) > Math.max(...smg.map(x => x.strong)) * 1.8, 'the pistol hits harder per shot');
-  assert.ok(pist.at(-1).at + pist.at(-1).ms < 120, 'and is over before the next pull'); assert.ok(smg[0].ms <= 40, 'an SMG tap is shorter than the gap between its shots (75 ms)');
-  assert.ok(smg[0].weak > smg[0].strong, 'the SMG rides the light high-frequency motor');
+test('motors over the DualSense link: flags, byte positions, and the BT CRC still valid', () => {
+  const r = buildReport({ transport: 'usb', motor: { strong: 1, weak: 0.5 } });
+  assert.equal(r.full[1] & 0x03, 0x03); assert.equal(r.full[3], 128, 'weak = right motor byte'); assert.equal(r.full[4], 255, 'strong = left motor byte'); assert.equal(r.full[39] & 0x04, 0x04);
+  assert.equal(buildReport({ transport: 'usb', right: TRIGGER_FEEL.first }).full[1] & 0x03, 0, 'no motor given = motors untouched');
+  const b = buildReport({ transport: 'bt-a', motor: { strong: 0.2, weak: 0.2 } }).full; assert.equal(b.length, 78);
 });
-test('a stream of SMG shots keeps the rumble going without piling up timers', () => {
-  const r = rig(); for (let i = 0; i < 20; i++) { r.h.fire('smg', 30 - i, 30); r.advance(75); } assert.equal(r.calls.length, 20, 'one tap per shot');
+test('motors() sends, stops by itself, and refuses when there is no link', async () => {
+  const sent = [], dev = { opened: true, collections: [], sendReport: async (id, d) => { sent.push([id, d[2], d[3]]); }, vendorId: 0x054c, productId: 0x0ce6 };
+  let t = 0; const timers = []; const realST = globalThis.setTimeout; globalThis.setTimeout = (f, ms) => { timers.push({ f, ms }); return timers.length; }; globalThis.clearTimeout = () => {};
+  try {
+    const ds = createDualSense({ hid: { getDevices: async () => [dev], addEventListener() {} }, now: () => (t += 20) });
+    assert.equal(ds.motors(1, 1, 50), false, 'not connected: caller falls back to browser rumble');
+    await ds.autoConnect(); assert.equal(ds.motors(0.8, 0.4, 50), true); await Promise.resolve();
+    assert.ok(sent.some(s => s[2] === 204 && s[1] === 102), 'motors reach the controller');
+    timers.filter(x => x.ms === 50).forEach(x => x.f()); await Promise.resolve(); await new Promise(r => realST(r, 0));
+    assert.deepEqual(sent.at(-1).slice(1), [0, 0], 'stopped after ms');
+  } finally { globalThis.setTimeout = realST; }
 });
-test('weapons pick their trigger feel: pistol click, SMG hum, locked when empty, kick only for the pistol', () => {
-  const feel = buildFeel(), st = { mode: 'run', reloading: false, ammo: 5, capacity: 12, feel };
-  assert.deepEqual(triggerPlan({ ...st, weapon: 'pistol' }).right, feel.pistol); assert.equal(feel.pistol.effect, 'weapon');
-  assert.deepEqual(triggerPlan({ ...st, weapon: 'smg' }).right, feel.smg); assert.equal(feel.smg.effect, 'vibration');
-  assert.deepEqual(triggerPlan({ ...st, weapon: 'pistol', kick: true }).right, feel.kick); assert.deepEqual(triggerPlan({ ...st, weapon: 'smg', kick: true }).right, feel.smg, 'no kick fighting the hum');
-  for (const weapon of ['pistol', 'smg']) { assert.deepEqual(triggerPlan({ ...st, weapon, ammo: 0 }).right, feel.locked); assert.deepEqual(triggerPlan({ ...st, weapon, reloading: true }).right, feel.locked); }
-});
-test('the SMG hum starts where the shot fires and follows the settings', () => {
-  const f = buildFeel({ press: 0.6, smgBuzz: 7, smgFreq: 40 }); assert.equal(f.smg.position, 6); assert.equal(f.smg.amplitude, 7); assert.equal(f.smg.frequency, 40);
-  assert.deepEqual(buildFeel({ smgBuzz: 0 }).smg, { effect: 'off' }); for (const e of Object.values(buildFeel({ smgBuzz: 99, smgFreq: 9999, pistol: 99 }))) { const b = encodeTrigger(e); assert.equal(b.length, 11); assert.ok([...b].every(v => v >= 0 && v <= 255)); }
-});
-test('a footstep is stronger the faster you go, and the feet alternate motors', () => {
-  const slow = stepPattern(0, 0.2)[0], fast = stepPattern(0, 1)[0];
-  assert.ok(fast.strong > slow.strong * 1.8 && fast.ms >= slow.ms, 'harder and a touch longer at speed');
-  const L = stepPattern(0, 0.8)[0], Rt = stepPattern(1, 0.8)[0]; assert.ok(L.strong > L.weak, 'left foot: the heavy motor'); assert.ok(Rt.weak > Rt.strong, 'right foot: the light motor');
-  for (const sf of [-1, 0, 0.5, 1, 7, NaN]) for (const side of [0, 1]) for (const x of stepPattern(side, sf)) assert.ok(x.strong >= 0 && x.strong <= 1 && x.weak >= 0 && x.weak <= 1 && x.ms > 0);
-});
-test('every footfall rumbles, scaled by the footstep setting, and one never cuts into a shot that is still playing', () => {
-  const r = rig({ scale: name => (name === 'step' ? 0.5 : 1) }); r.h.step(0, 1); r.advance(1); assert.equal(r.calls.length, 1); assert.ok(Math.abs(r.calls[0][0] - stepPattern(0, 1)[0].strong * 0.5) < 0.011, 'scaled by the setting');
-  r.advance(200); const n = r.calls.length; r.h.fire('pistol', 5, 12); r.advance(30); r.h.step(1, 1); assert.equal(r.calls.length, n + 1, 'the pistol shot, but the step was held back');
-  r.advance(200); r.h.step(1, 1); assert.equal(r.calls.length, n + 3, 'steps work again once it is over (the pistol played both of its segments, then the step)');
-});
-test('footstep settings: category and a zero setting silences them', () => {
-  assert.equal(rumbleCategory('step'), 'move'); assert.equal(rumbleCategory('pistol'), 'shot'); assert.equal(rumbleCategory('smg'), 'shot');
-  const r = rig({ scale: () => 0 }); r.h.step(0, 1); r.advance(5); assert.ok(r.calls.every(c => c[0] === 0 && c[1] === 0), 'silent');
+
+test('per-group rumble sliders: each scales only its own group, on top of the overall strength', () => {
+  const m = { shoot: 1, reload: 0.5, walk: 0.25 };
+  const r = rig({ scale: () => 0.8, mix: g => m[g] });
+  r.h.shot(1, 2); r.advance(300); assert.equal(r.calls[0][0], 0.8);
+  const q = rig({ scale: () => 0.8, mix: g => m[g] }); q.h.reload('close'); q.advance(300); assert.equal(q.calls[0][0], 0.24, 'reload: 0.6 x 0.8 x 0.5');
+  const w = rig({ scale: () => 1, mix: g => m[g] }); w.h.bump(10); w.advance(200); assert.ok(w.calls[0][0] <= 0.3 + 1e-9, 'bumps follow the walking slider');
+  const z = rig({ scale: () => 1, mix: () => 0 }); assert.equal(z.h.footstep(0, 1), true); assert.deepEqual(z.calls[0].slice(0, 2), [0, 0]);
 });

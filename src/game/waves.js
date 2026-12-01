@@ -1,46 +1,60 @@
-// Waves: the run is cut into numbered waves, announced with a 3-2-1 countdown. Pure logic, unit tested.
-//
-// A new wave begins when EITHER clock runs out:
-//   survival time  every 35 s, whatever you are doing. Running away without firing still escalates the run.
-//   kill count     12 kills for wave 2, then 30, 54, 84 ... (3 x (n-1) x (n+2)). Killing fast brings the next wave sooner.
-// Each wave starts with a countdown, during which nothing new spawns (a short breather; what is already alive keeps coming).
-//
-// `intensity` is the clock the director and the enemy speed ramp read, in seconds of "difficulty time". It runs with real time and jumps
-// forward to the new wave's baseline whenever kills pull a wave in early, so a good shooter meets tougher furries sooner.
-export const WAVES = { countdown: 3, timeEvery: 35, minWave: 10, killsBase: 3 };
-
-export const waveTime = (n, W = WAVES) => W.timeEvery * (n - 1);
-export const waveKills = (n, W = WAVES) => W.killsBase * (n - 1) * (n + 2);
+// Wave design and the director that runs it. Pure: it only says what should spawn and when; the game decides where.
 
 /**
- * update(dt, { time, kills }) -> events:
- *   { type: 'countdown', wave, n }   once for each of 3, 2, 1 (wave = the one that is about to start)
- *   { type: 'wave', wave }           the countdown reached zero: this wave is on
+ * What wave n (1, 2, 3 ...) is made of: a hand-written table for the first ten waves so the ramp can be tuned wave by wave, then a formula that keeps
+ * growing it. big/mid/small are the tiers that spawn (a big also breaks into 2 mids when shot); `interval` is the average seconds between spawns.
+ * Wave 1 is four mids and nothing else, so a first-time player meets one kind of enemy; the first giant arrives in wave 2.
  */
-export function createWaves(params = {}) {
-  const W = { ...WAVES, ...params };
-  const S = { wave: 0, next: 1, phase: 'countdown', count: W.countdown, shown: 0, since: 0, intensity: 0, why: 'start' };
-  function begin(next, why) { S.phase = 'countdown'; S.next = next; S.count = W.countdown; S.shown = 0; S.why = why; }
+const TABLE = [            // wave:   big mid small  interval
+  [0, 4, 0, 1.2],          //  1
+  [1, 4, 0, 1.1],          //  2
+  [1, 5, 3, 1.05],         //  3   fast minis join
+  [1, 5, 5, 1.0],          //  4
+  [2, 6, 6, 0.95],         //  5
+  [2, 6, 8, 0.9],          //  6
+  [3, 7, 9, 0.85],         //  7
+  [3, 7, 11, 0.8],         //  8
+  [4, 8, 12, 0.75],        //  9
+  [4, 8, 14, 0.7],         // 10
+];
+export function waveSpec(n) {
+  const [big, mid, small, interval] = n <= TABLE.length ? TABLE[n - 1] : [Math.floor(n * 0.4), Math.round(4 + n * 0.4), Math.round(n * 1.4), Math.max(0.4, 0.7 - 0.025 * (n - 10))];
+  return { big, mid, small, total: big + mid + small, interval };
+}
+
+/** Turns a wave spec into a shuffled list of tiers to spawn. */
+export function waveQueue(n, rand = Math.random) {
+  const s = waveSpec(n), q = [];
+  for (let i = 0; i < s.big; i++) q.push('big');
+  for (let i = 0; i < s.mid; i++) q.push('mid');
+  for (let i = 0; i < s.small; i++) q.push('small');
+  for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
+  return q;
+}
+
+/**
+ * step(dt, live) -> events: { type: 'wave', n } | { type: 'spawn', tier } | { type: 'clear', n }
+ * `live` is how many critters exist right now (including ones still climbing out). New ones wait while the arena is full.
+ */
+export function createDirector({ rand = Math.random, maxLive = 100, firstDelay = 1.5, restDelay = 3.2 } = {}) {
+  const st = { wave: 0, phase: 'rest', t: firstDelay, queue: [], spawnT: 0 };
   return {
-    state: S,
-    get holding() { return S.phase === 'countdown'; },
-    update(dt, { time = 0, kills = 0 } = {}) {
-      const ev = []; S.intensity += dt;
-      if (S.phase === 'countdown') {
-        S.count -= dt;
-        const n = Math.max(1, Math.ceil(S.count)); if (S.count > 0 && n !== S.shown) { S.shown = n; ev.push({ type: 'countdown', wave: S.next, n }); }
-        if (S.count <= 0) { S.wave = S.next; S.phase = 'active'; S.since = 0; S.intensity = Math.max(S.intensity, waveTime(S.wave, W)); ev.push({ type: 'wave', wave: S.wave, why: S.why }); }
+    state: st,
+    reset() { st.wave = 0; st.phase = 'rest'; st.t = firstDelay; st.queue = []; st.spawnT = 0; },
+    step(dt, live) {
+      const ev = [];
+      if (st.phase === 'rest') {
+        st.t -= dt;
+        if (st.t <= 0) { st.wave++; st.queue = waveQueue(st.wave, rand); st.spawnT = 0.6; st.phase = 'fight'; ev.push({ type: 'wave', n: st.wave, total: st.queue.length }); }
       } else {
-        S.since += dt;
-        const n = S.wave + 1;
-        if (S.since >= W.minWave) {
-          if (time >= waveTime(n, W)) { begin(n, 'time'); }
-          else if (kills >= waveKills(n, W)) { begin(n, 'kills'); }
-          if (S.phase === 'countdown') { S.shown = 3; ev.push({ type: 'countdown', wave: S.next, n: 3 }); }
+        st.spawnT -= dt;
+        while (st.queue.length && st.spawnT <= 0 && live + ev.filter(e => e.type === 'spawn').length < maxLive) {
+          ev.push({ type: 'spawn', tier: st.queue.shift() }); st.spawnT += waveSpec(st.wave).interval * (0.6 + rand() * 0.8);
         }
+        if (st.spawnT < 0) st.spawnT = 0;
+        if (!st.queue.length && live === 0) { st.phase = 'rest'; st.t = restDelay; ev.push({ type: 'clear', n: st.wave }); }
       }
       return ev;
     },
-    reset() { Object.assign(S, { wave: 0, next: 1, phase: 'countdown', count: W.countdown, shown: 0, since: 0, intensity: 0, why: 'start' }); },
   };
 }
