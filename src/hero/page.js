@@ -9,6 +9,7 @@ export const PAGE = `
   <span class="pill" id="chipSrc">Keyboard + mouse</span>
 </div>
 <div id="turntableNames"></div>
+<div id="runLine"></div>
 <button id="bPlayNow" class="primary big">Play Now</button>
 <div id="hint"></div>
 <div id="hud"><div id="hearts"></div><div id="scoreBox"><b id="scoreV">0</b><span id="comboV"></span></div><div id="waveV"></div></div>

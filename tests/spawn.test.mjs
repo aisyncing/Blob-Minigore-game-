@@ -1,7 +1,7 @@
 // Spawning: patterns, the drop entrance and the fairness rules (src/game/spawn.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSpawner, PATTERNS } from '../src/game/spawn.js';
+import { createSpawner, PATTERNS, zoneCount } from '../src/game/spawn.js';
 import { createNav } from '../src/game/nav.js';
 import { buildWorld, BOUNDS, SPAWN } from '../src/game/layout.js';
 import { RULES } from '../src/game/rules.js';
@@ -12,8 +12,8 @@ const mulberry = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.im
 const PLAYERS = [{ x: SPAWN.x, y: SPAWN.y }, { x: -10, y: 0 }, { x: 14, y: -7.2 }, { x: 20, y: 12 }, { x: -20, y: -12 }, { x: 0, y: 0 }];
 /** Run a wave of `total` critters with a pattern forced (by unlocking only it) and return everything spawned. */
 function wave(pattern, { n = 6, total = 12, seed = 1, p = PLAYERS[0], tiers = ['mid', 'small', 'big'] } = {}) {
-  const rules = { ...R, unlock: { ring: 99, line: 99, cluster: 99, [pattern]: 0 } }, sp = createSpawner({ world, nav, rand: mulberry(seed), rules });
-  if (pattern !== 'scatter') { let guard = 0; while (sp.begin(n, total, p) !== pattern && guard++ < 40); } else sp.begin(n, total, p);
+  const rules = { ...R, unlock: { zones: 99, scatter: 99, ring: 99, line: 99, cluster: 99, [pattern]: 0 } }, sp = createSpawner({ world, nav, rand: mulberry(seed), rules });
+  { let guard = 0; while (sp.begin(n, total, p) !== pattern && guard++ < 40); }
   const out = []; for (let i = 0; i < total; i++) out.push(...sp.spawn(tiers[i % tiers.length], p)); return { out, sp };
 }
 const dist = (c, p) => Math.hypot(c.x - p.x, c.y - p.y);
@@ -50,12 +50,40 @@ test('cluster: bursts of a few critters from one spot, bunched tightly', () => {
   for (const g of [out.slice(0, 6), out.slice(6, 12)]) for (const a of g) for (const b of g) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= TIERS[a.tier].r + TIERS[b.tier].r - 0.3, 'bodies do not overlap');
 });
 
-test('waves 1 and 2 are plain scatter; patterns unlock from the configured waves; no pattern twice in a row', () => {
+test('every wave starts from zones near the hero; ring unlocks in wave 3 and cluster in wave 5; the random scatter and the edge line are off; no pattern twice in a row', () => {
   const sp = createSpawner({ world, nav, rand: mulberry(9) });
-  for (const n of [1, 2]) for (let i = 0; i < 20; i++) assert.equal(sp.begin(n, 5), 'scatter');
-  const seen = { 3: new Set(), 4: new Set(), 5: new Set() }; for (const n of [3, 4, 5]) for (let i = 0; i < 80; i++) seen[n].add(sp.begin(n, 8));
-  assert.ok(seen[3].has('ring') && !seen[3].has('line') && !seen[3].has('cluster')); assert.ok(seen[4].has('line') && !seen[4].has('cluster')); assert.ok(seen[5].has('cluster'));
+  for (const n of [1, 2]) for (let i = 0; i < 20; i++) assert.equal(sp.begin(n, 5), 'zones');
+  const seen = { 3: new Set(), 4: new Set(), 5: new Set(), 8: new Set() }; for (const n of [3, 4, 5, 8]) for (let i = 0; i < 80; i++) seen[n].add(sp.begin(n, 8));
+  assert.ok(seen[3].has('ring') && seen[3].has('zones') && !seen[3].has('cluster')); assert.ok(seen[5].has('cluster'));
+  for (const n of [3, 4, 5, 8]) assert.ok(!seen[n].has('scatter') && !seen[n].has('line'), `wave ${n} never uses random scatter or the edge line`);
   let last = null; for (let i = 0; i < 100; i++) { const k = sp.begin(6, 8); assert.notEqual(k, last); last = k; }
+});
+
+test('zones: critters come from spawn areas that sit 10.5-13 units from the hero, wave 1 has exactly one area, later waves several at once', () => {
+  assert.equal(zoneCount(1), 1); assert.ok(zoneCount(2) >= 2 && zoneCount(5) >= 3 && zoneCount(99) <= 4);
+  const p = PLAYERS[5];
+  for (const [n, want] of [[1, 1], [2, 2], [5, 4]]) for (let seed = 1; seed <= 4; seed++) {
+    const { out, sp } = wave('zones', { n, total: 8, seed, p, tiers: ['small'] }); sp.tick(0);
+    const areas = sp.halos.filter(h => h.kind === 'zone'); assert.ok(areas.length >= 1 && areas.length <= want + 4, `wave ${n}: ${areas.length} areas`);
+    for (const h of areas) assert.ok(Math.hypot(h.x - p.x, h.y - p.y) >= R.zone.min - 0.5 && Math.hypot(h.x - p.x, h.y - p.y) <= R.zone.max + 0.5, 'area distance from the hero');
+    for (const c of out) assert.ok(areas.some(h => Math.hypot(c.x - h.x, c.y - h.y) <= h.r + 1e-6), `wave ${n} seed ${seed}: a critter spawned outside every announced area (${c.x.toFixed(1)},${c.y.toFixed(1)})`);
+    if (n === 1) { const bearings = out.map(c => Math.atan2(c.y - p.y, c.x - p.x)), d = bearings.map(b => Math.abs(Math.atan2(Math.sin(b - bearings[0]), Math.cos(b - bearings[0])))); assert.ok(Math.max(...d) < 1.2, 'wave 1: everything comes from one side'); }
+  }
+  // several areas open together: more than one bearing is used in the same moment
+  const sp = createSpawner({ world, nav, rand: mulberry(5), rules: { ...R, unlock: { zones: 0, scatter: 99, ring: 99, line: 99, cluster: 99 } } }); sp.begin(5, 40, p); const got = []; while (got.length < 12) got.push(...sp.spawn('small', p));
+  const sectors = new Set(got.map(c => Math.floor(((Math.atan2(c.y - p.y, c.x - p.x) + Math.PI) / (2 * Math.PI)) * 4))); assert.ok(sectors.size >= 3, `later waves come from several directions at once (${sectors.size})`);
+});
+
+test('zones follow the hero: the same wave seen from two positions spawns around each position', () => {
+  for (const p of [{ x: -18, y: -6 }, { x: 18, y: 8 }]) { const { out } = wave('zones', { n: 3, total: 12, seed: 2, p, tiers: ['mid'] }); for (const c of out) assert.ok(dist(c, p) < R.zone.max + R.zone.radius + 3, `spawned ${dist(c, p).toFixed(1)} from the hero`); }
+});
+
+test('every area is announced by a halo for at least the warning time, and the halo is gone after it', () => {
+  const sp = createSpawner({ world, nav, rand: mulberry(3) }), p = PLAYERS[5]; sp.begin(2, 6, p);
+  const c = sp.spawn('mid', p)[0], a = sp.halos.find(h => h.kind === 'zone'); assert.ok(a, 'a spawn opens a halo'); assert.ok(Math.hypot(c.x - a.x, c.y - a.y) <= a.r + 1e-6);
+  assert.ok(a.end - sp.wave.clock >= R.warn, 'the halo lasts at least as long as the critter warning');
+  for (let i = 0; i < 120 * 6; i++) sp.tick(1 / 120); assert.equal(sp.halos.length, 0, 'halos expire');
+  sp.begin(3, 6, p); sp.begin(3, 6, p); const rp = createSpawner({ world, nav, rand: mulberry(4), rules: { ...R, unlock: { zones: 99, ring: 0 } } }); rp.begin(3, 6, p); rp.spawn('mid', p); assert.ok(rp.halos.some(h => h.kind === 'ring'), 'the ring pattern puts a halo ring round the hero');
 });
 
 test('the drop entrance appears only from the configured wave, about as often as configured, with a short fall', () => {
@@ -83,6 +111,6 @@ test('nothing spawns in a sealed pocket the critter could never walk out of', ()
   // a closed 10 x 10 room (walls 0.6 thick) in one corner of a bigger arena; the hero is outside it
   const w = { bounds: { minX: 0, maxX: 40, minY: 0, maxY: 20 }, circles: [], boxes: [{ x: 33, y: 4.7, hw: 5.3, hh: 0.3 }, { x: 33, y: 15.3, hw: 5.3, hh: 0.3 }, { x: 27.7, y: 10, hw: 0.3, hh: 5.3 }, { x: 38.3, y: 10, hw: 0.3, hh: 5.3 }] };
   const n = createNav(w, { sizes: { small: TIERS.small } }), p = { x: 5, y: 10 }, inRoom = c => c.x > 28 && c.x < 38 && c.y > 5 && c.y < 15;
-  const run = nav => { const sp = createSpawner({ world: w, nav, rand: mulberry(3) }); sp.begin(1, 300, p); let inside = 0; for (let i = 0; i < 300; i++) for (const c of sp.spawn('small', p)) if (inRoom(c)) inside++; return inside; };
+  const run = nav => { const sp = createSpawner({ world: w, nav, rand: mulberry(3), rules: { ...R, unlock: { scatter: 0 } } }); sp.begin(1, 300, p); let inside = 0; for (let i = 0; i < 300; i++) for (const c of sp.spawn('small', p)) if (inRoom(c)) inside++; return inside; };
   assert.equal(run(n), 0, 'with the route map, never inside the sealed room'); assert.ok(run(null) > 0, 'sanity: without it the room does get used, so the check above is meaningful');
 });

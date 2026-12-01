@@ -18,7 +18,7 @@ export const RULES = {
   },
   spawn: {                  // where and how critters arrive (src/game/spawn.js)
     warn: 1.1,              // seconds of visible warning before a critter appears: never less than 1 (fairness rule)
-    minDistance: 11,        // never closer than this to the hero (fairness rule asks for >= 8)
+    minDistance: 9.5,       // never closer than this to the hero (fairness rule asks for >= 8)
     edgeMargin: 2,          // ... nor this close to the arena edge
     clearance: 0.6,         // extra room around a critter's body that must be free of walls and props
     tries: 24,              // attempts to find a valid spot before falling back to plain scatter
@@ -26,7 +26,8 @@ export const RULES = {
     line: { spacing: 1.8, inset: 2.5 },            // line pattern: gap between critters, distance from the arena edge
     cluster: { size: 6, radius: 2.4 },             // cluster pattern: critters per burst, how tightly they bunch
     dropFromWave: 3, dropChance: 0.3, dropRise: 0.35,   // drop-from-above entrance: from this wave, this share of spawns, seconds of falling
-    unlock: { ring: 3, line: 4, cluster: 5 },      // first wave each pattern can appear in (waves 1 and 2 are plain scatter)
+    zone: { min: 10.5, max: 13, radius: 3, batch: 1.6 },   // zones: where a spawn area sits relative to the hero (distance), how wide it is, how long one area keeps taking critters before a fresh one is picked
+    unlock: { zones: 1, ring: 3, cluster: 5, line: 99, scatter: 99 },   // first wave each pattern can appear in. Zones and the ring follow the hero; the old edge line and random scatter are off (scatter is only the last-resort fallback)
   },
   aim: { rangePad: 3 },     // aim help looks this much further than the gun reaches
   tutorial: {               // the two-step first-run lesson (src/game/tutorial.js)

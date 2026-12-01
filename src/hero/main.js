@@ -40,6 +40,9 @@ import { PAGE, $ } from './page.js';
 import { createTurntable } from './turntable.js';
 import { createShotVisuals } from './shotViz.js';
 import { createHud } from './hud.js';
+import { createHaloView } from './spawnHalo.js';
+import { createCloverView } from './cloverView.js';
+import { createClovers, createBeast } from '../game/clovers.js';
 import { createCameraRig } from './camera.js';
 import { createPanel } from './panel.js';
 import { createTutorialView } from './tutorialView.js';
@@ -57,9 +60,11 @@ addEventListener('resize', measure); measure();
 const arena = createArena(stage);
 const routes = createNav(arena.world);                        // critters' route map round the walls (src/game/nav.js)
 const spawner = createSpawner({ world: arena.world, nav: routes });   // where and how critters arrive (src/game/spawn.js)
+const halos = createHaloView(stage.scene, spawner);                   // the halo on the ground that announces each spawn area
 const rig = await loadRig();                                  // arms + shotgun authored in Blender
 const heroes = DESIGNS.map(d => new Hero(d, stage, fx, rig));
-let beastT = 0, prevY = false;                                   // beast mode time left; was the controller's Y down last frame
+const clovers = createClovers(), beastMode = createBeast(), cloverView = createCloverView(stage.scene);   // Iteration 6: dropped clovers, the meter and beast mode (src/game/clovers.js)
+const cheats = /[?&]beast/.test(location.search); let prevY = false;   // ?beast keeps the B key / controller Y shortcut that starts beast mode by hand
 let selected = 0, mode = 'compare';
 const turntable = createTurntable({ scene: stage.scene, camera: stage.camera, heroes, labels: $('#turntableNames') });
 
@@ -121,7 +126,7 @@ const health = createHealth(), score = createScore(), director = createDirector(
 const hud = createHud(stage.camera), tutorialView = createTutorialView(stage.camera);
 const bestKey = 'blobshooter.best';
 const loadBest = () => { try { return +localStorage.getItem(bestKey) || 0; } catch { return 0; } };
-const tutorial = createTutorial(), tutorialOff = /[?&]tutorial=off/.test(location.search);   // the first-run lesson (move, then shoot); ?tutorial=off skips it (automated tests)
+const tutorial = createTutorial(), tutorialOff = !/[?&]tutorial=on/.test(location.search); document.body.classList.toggle('tutorial-on', !tutorialOff);   // no in-game UI at all, so no on-screen lesson (it would wait forever for a hint nobody can see)   // the first-run lesson (move, then shoot); ?tutorial=off skips it (automated tests)
 const run = { mode: /[?&]practice/.test(location.search) ? 'practice' : 'run', state: 'idle', overT: 0, best: loadBest(), time: 0 };   // mode: 'run' (survival) or 'practice' (just the dummies)
 const syncTargets = () => { targets.length = dummies.length; for (const c of critters) if (c.alive) targets.push(c); };
 function addCritter(c) { critters.push(c); views.set(c, new CritterView(arena.group, c)); return c; }
@@ -129,8 +134,8 @@ function clearCritters() { for (const c of critters) { views.get(c)?.dispose(); 
 function setDummies(on) { for (const t of dummies) { t.alive = on; t.hp = t.maxHp; t.respawnT = on ? 2.5 : 1e9; t.deadFor = 0; views.get(t).group.visible = on; if (on) views.get(t).respawn(); } }
 function resetPlayer() { player.x = SPAWN.x; player.y = SPAWN.y; player.v.x = player.v.y = 0; player.kb.x = player.kb.y = 0; player.speed = 0; gun.reset(); pellets.clear(); }
 function startRun() {
-  beastT = 0;
-  clearCritters(); director.reset(); health.reset(); score.reset(); run.state = run.mode === 'run' ? 'playing' : 'idle'; run.overT = 0; run.time = 0; hud.reset();
+  beastMode.reset(); clovers.reset(); cloverView.clear();
+  clearCritters(); spawner.halos.length = 0; director.reset(); health.reset(); score.reset(); run.state = run.mode === 'run' ? 'playing' : 'idle'; run.overT = 0; run.time = 0; hud.reset();
   resetPlayer(); pauseT = 0;
   tutorial.cancel(); if (run.mode === 'run' && !tutorialOff) tutorial.begin();      // a run that is still in the lesson starts it over; a finished lesson stays finished
   setDummies(run.mode === 'practice'); hud.hideOver(); heroes[selected].root.visible = true;
@@ -140,9 +145,10 @@ function startRun() {
 function endRun() {
   run.state = 'over'; run.overT = 0; audio.sfx.over(); haptics.play('hurt');
   const pts = score.state.points, isBest = pts > run.best; if (isBest) { run.best = pts; try { localStorage.setItem(bestKey, String(pts)); } catch { /* ignore */ } }
-  hud.showOver(`Wave ${Math.max(1, director.state.wave)} · ${score.state.kills} kills · ${pts.toLocaleString()} points`, isBest ? 'New best score!' : `Best: ${run.best.toLocaleString()}`); heroes[selected].root.visible = true;
+  $('#runLine').textContent = `Last run: wave ${Math.max(1, director.state.wave)} · ${score.state.kills} kills · ${pts.toLocaleString()} points${isBest ? ' · NEW BEST' : ` · Best ${run.best.toLocaleString()}`}`; heroes[selected].root.visible = true;
 }
 function hurtPlayer(c) {
+  if (beastMode.active) return;                              // a beast cannot be hurt
   if (!health.hit(1)) return;
   const dx = player.x - c.x, dy = player.y - c.y, d = Math.hypot(dx, dy) || 1; player.kb.x += dx / d * RUN.hurtShove; player.kb.y += dy / d * RUN.hurtShove;
   camera.shake(0.55); pauseT = Math.max(pauseT, 0.05); audio.sfx.hurt(); haptics.play('hurt'); fx.sparks(player.x, player.y, dx / d, dy / d, '#ff6b6b', 8);
@@ -150,7 +156,9 @@ function hurtPlayer(c) {
   if (health.dead) endRun();
 }
 function critterDied(c) {
-  const pal = PALETTE[c.tier], gained = score.kill(c.def.score); c.goneAt = clock + RUN.corpseLinger;
+  const pal = PALETTE[c.tier]; let gained = score.kill(c.def.score); c.goneAt = clock + RUN.corpseLinger;
+  if (beastMode.scoreMult > 1) { const extra = gained * (beastMode.scoreMult - 1); score.state.points += extra; gained += extra; }       // beast mode doubles every kill
+  if (run.mode === 'run' && !beastMode.active) clovers.maybeDrop(c.x, c.y, c.tier);
   for (const k of c.splits()) addCritter(k);
   if (run.mode === 'run') fx.number(c.x, 2.4, c.y, '+' + gained, score.mult > 1 ? '#ffd23f' : '#ffffff');
   const n = c.tier === 'big' ? 26 : c.tier === 'mid' ? 16 : 9;
@@ -262,12 +270,17 @@ function simStep(h) {
   pellets.step(h, arena.world, targets, onHit);
   if (run.mode === 'run') {                                  // waves, critters, hearts
     health.update(h); score.update(h);
+    if (run.state === 'playing') {                           // clovers: walk over one to collect it; enough of them and you turn into a beast
+      const got = clovers.step(h, player);
+      if (got) { audio.sfx.hit(0.35); fx.sheet('aura', player.x, 1.0, player.y, 1.6, 0.4); if (beastMode.collect(got)) { audio.sfx.wave(); camera.shake(0.35); haptics.play('hurt'); } }
+      beastMode.step(h);
+    }
     routes.update(player.x, player.y);
     const ctx = { player: { x: player.x, y: player.y, r: rad }, world: arena.world, others: critters, nav: routes };
     for (const c of critters) { const res = c.step(h, ctx); if (res) { strikeFx(c); if (res === 'attack' && run.state === 'playing') hurtPlayer(c); } }   // 'attack' landed, 'whiff' dodged
     if (run.state === 'playing' && !tutorial.active) {                          // wave 1 waits for the lesson
       const live = critters.reduce((n, c) => n + (c.state === 'dead' ? 0 : 1), 0);
-      for (const e of director.step(h, live)) onWaveEvent(e);
+      spawner.tick(h); for (const e of director.step(h, live)) onWaveEvent(e);
     }
     for (let i = critters.length - 1; i >= 0; i--) { const c = critters[i]; if (c.state === 'dead' && clock >= (c.goneAt ?? 0)) { views.get(c)?.dispose(); views.delete(c); critters.splice(i, 1); } }
     syncTargets();
@@ -301,7 +314,7 @@ function choose(i) {
 // the button always names the hero that is selected right now, however it was selected (turntable, 1/2/3, controller)
 function updateModeButton() { $('#bMode').textContent = mode === 'compare' ? `Play as ${heroes[selected].d.name}` : 'Compare designs'; }
 function setMode(m) {
-  beastT = 0; const was = mode; mode = m; updateModeButton();
+  beastMode.reset(); clovers.reset(); cloverView.clear(); const was = mode; mode = m; updateModeButton();
   if (was === 'compare' && m === 'play') haptics.menuConfirm();   // confirms the pick: a buzz that fades out over ~2s
   arena.setVisible(m === 'play'); turntable.setVisible(m === 'compare'); shotViz.setVisible(m === 'play');
   heroes.forEach((h, k) => { h.setVisible(m === 'compare' || k === selected); h.reloadPrev = -1; });
@@ -309,7 +322,7 @@ function setMode(m) {
   if (m === 'compare') { tutorial.cancel(); clearCritters(); run.state = 'idle'; hud.hideOver(); setDummies(true); }
   document.body.classList.toggle('in-run', m === 'play');
   if (m === 'compare') $('#panel').classList.add('collapsed');            // the tuning panel only opens when asked for
-  $('#bPlayNow').style.display = m === 'compare' ? 'block' : 'none'; hud.setVisible(m === 'play');
+  $('#bPlayNow').style.display = m === 'compare' ? 'block' : 'none'; hud.setVisible(false); halos.setVisible(m === 'play'); cloverView.setVisible(m === 'play');
   document.body.classList.toggle('mode-compare', m === 'compare');
   $('#hint').innerHTML = m === 'compare' ? ''
     : '<b>WASD</b> move, mouse aims, <b>click</b> fires, <b>R</b> reloads, <b>C</b> compare, <b>1</b><b>2</b><b>3</b> switch design. The training range is in the north-west corner.<br>Controller: sticks move and aim, <b>RT</b> fires, <b>X</b> reloads, <b>B</b> back to the designs.';
@@ -323,7 +336,7 @@ addEventListener('keydown', e => {
   if (e.repeat) return; audio.unlock();
   if (setupUp()) { if (e.code === 'Enter' && !e.target.closest?.('button,input,select,summary')) startFocus(); return; }    // the setup screen is left on purpose: Start, A, or Enter
   if (mode === 'play' && run.state === 'over' && e.code === 'Enter' && run.overT > RUN.retryAfter) { startRun(); return; }
-  if (e.code === 'KeyB') toggleBeast();
+  if (e.code === 'KeyB' && cheats) toggleBeast();
   else if (e.code === 'Digit1') choose(0); else if (e.code === 'Digit2') choose(1); else if (e.code === 'Digit3') choose(2);
   else if (e.code === 'KeyC') setMode(mode === 'compare' ? 'play' : 'compare');
   else if (e.code === 'Enter' && mode === 'compare') setMode('play');
@@ -360,14 +373,9 @@ const ft = []; let steps = 0;
 const panel = createPanel({ snap, haptics, dualsense, arena, stats, pellets, player, hero: () => heroes[selected], mode: () => mode, setupUp, frameTimes: ft, steps: () => steps, onResetRange: resetRange });
 choose(0); setMode('compare');
 
-/* beast mode: B (or Y on the controller, while playing) toggles it. 12 s, with the last 3 s as a warning. Looks only for now: no invincibility or pickups yet. */
-const BEAST_SECONDS = 12, BEAST_WARN = 3;
-function toggleBeast() { beastT = beastT > 0 ? 0 : (mode === 'compare' ? 1e9 : BEAST_SECONDS); }
-function updateBeast(dt) {
-  if (mode !== 'compare') beastT = Math.max(0, beastT - dt);
-  const on = beastT > 0, warn = on && beastT < BEAST_WARN;
-  heroes.forEach((h, k) => h.setBeast(on && (mode === 'compare' || k === selected), warn));
-}
+/* beast mode: clovers fill it (src/game/clovers.js); ?beast adds B / controller Y to start or stop it by hand. The heroes' look is src/hero/beast.js. */
+function toggleBeast() { if (beastMode.active) beastMode.end(); else beastMode.start({ forever: mode === 'compare' }); }
+function updateBeast() { const on = beastMode.active, warn = beastMode.warning; heroes.forEach((h, k) => h.setBeast(on && (mode === 'compare' || k === selected), warn)); }
 
 /* ------------------------------ loop ------------------------------ */
 let last = performance.now(), acc = 0, clock = 0;
@@ -379,8 +387,8 @@ function frame(now) {
   clock += dt; acc += dt;
   if (input.mouse.inside) { const w = groundPoint(lastClient.x, lastClient.y); if (w) { input.mouse.x = w.x; input.mouse.y = w.y; } }
   input.sample(now); menuStep();
-  { const y = !!snap.buttons[3]?.pressed; if (y && !prevY && mode !== 'compare') toggleBeast(); prevY = y; }
-  updateBeast(dt);
+  { const y = !!snap.buttons[3]?.pressed; if (cheats && y && !prevY && mode !== 'compare') toggleBeast(); prevY = y; }
+  updateBeast();
   if (mode === 'play' && run.mode === 'run' && run.state === 'playing') tutorial.update(realDt, { moveMag: snap.move.mag, gunReady: !gun.reloading && gun.state.ammo > 0 });
   steps = 0; while (acc >= STEP) { simStep(STEP); acc -= STEP; steps++; }
   haptics.update({ mode, reloading: gun.reloading, ammo: gun.state.ammo, capacity: P.capacity });      // adaptive trigger feel follows the gun
@@ -399,6 +407,9 @@ function frame(now) {
     const inRun = run.mode === 'run';
     hud.update({ inRun, playing: run.state === 'playing', health, score, director, critters, player });
     tutorialView.update(tutorial.state.stage, player, snap);
+    halos.update(player); cloverView.update(dtv, clock, player, clovers.list, beastMode.state);
+    $('#vig').classList.toggle('low', run.mode === 'run' && run.state === 'playing' && health.state.hp === 1);        // the only health cue left: the screen edge stays faintly red on the last heart
+    if (run.state === 'over' && run.overT > 3.2) setMode('compare');                                              // no game-over screen: after a moment you are back on the home screen with your result
     heroes[selected].root.visible = !inRun || !(health.invulnerable && run.state === 'playing' && Math.floor(clock * 14) % 2 === 0);      // the hero flickers while it cannot be hurt
   }
   fx.update(dt); camera.update(Math.max(realDt, 1e-4), mode, { player, P, mouseAim: snap.mouseAim, mouse: input.mouse, aimMag: snap.aim.mag }); stage.render();
@@ -408,4 +419,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // hooks for automated tests (harmless in play)
-window.__hero = { tutorial, updateHud: () => hud.update({ inRun: run.mode === 'run', playing: run.state === 'playing', health, score, director, critters, player }), run, health, score, director, critters, startRun, resetRange, menuStep, player, heroes, input, snap, arena, stage, tuning, P, setMode, choose, simStep, gun, pellets, targets, views, stats, shoot, fx, audio, haptics, updatePelletVisuals: () => shotViz.updatePellets(pellets.pellets), state: () => ({ mode, selected }), steps: () => steps };
+window.__hero = { clovers, beastMode, spawner, tutorial, updateHud: () => hud.update({ inRun: run.mode === 'run', playing: run.state === 'playing', health, score, director, critters, player }), run, health, score, director, critters, startRun, resetRange, menuStep, player, heroes, input, snap, arena, stage, tuning, P, setMode, choose, simStep, gun, pellets, targets, views, stats, shoot, fx, audio, haptics, updatePelletVisuals: () => shotViz.updatePellets(pellets.pellets), state: () => ({ mode, selected }), steps: () => steps };

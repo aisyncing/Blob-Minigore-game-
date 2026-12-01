@@ -37,7 +37,7 @@ ok('shooting a big critter splits it and scores');
 
 // bites cost hearts, one at a time, then the run ends
 await page.evaluate(() => { __hero.health.state.invulnT = 0; });
-await sim(120 * 40); s = await state(); assert.equal(s.run, 'over', 'five hearts gone: game over'); assert.equal(s.hp, 0); assert.equal(s.over, true, 'game-over panel is up');
+await sim(120 * 40); s = await state(); assert.equal(s.run, 'over', 'five hearts gone: game over'); assert.equal(s.hp, 0); assert.ok(/Last run: wave/.test(await page.evaluate(() => document.querySelector('#runLine').textContent)), 'the result is kept for the home screen (there is no game-over panel any more)');
 ok('critters bite, hearts run out, game over');
 
 // retry from the controller: A starts a fresh run, only after the short delay
@@ -46,7 +46,7 @@ s = await state(); assert.equal(s.run, 'playing', 'A restarts'); assert.equal(s.
 ok('A starts a new run');
 
 // practice mode brings the dummies back and turns waves off
-await page.click('#bPractice'); s = await state(); assert.ok(s.dummiesAlive > 0, 'dummies are back'); await sim(120 * 5); s = await state(); assert.equal(s.critters, 0, 'no critters in practice');
+await page.evaluate(() => document.querySelector('#bPractice').click());      /* the button is hidden while playing (no in-game UI) */ s = await state(); assert.ok(s.dummiesAlive > 0, 'dummies are back'); await sim(120 * 5); s = await state(); assert.equal(s.critters, 0, 'no critters in practice');
 ok('practice range is still there');
 assert.deepEqual(g.errors, [], 'no page errors'); await g.close(); console.log('game-run: all passed');
 function ok(m) { console.log('ok', m); }

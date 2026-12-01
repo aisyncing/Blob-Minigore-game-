@@ -10,7 +10,8 @@ const card = page => page.evaluate(() => { const el = document.querySelector('#t
 const faded = (page, on) => page.waitForFunction(on => { const o = +getComputedStyle(document.querySelector('#tutorial')).opacity; return on ? o > 0.9 : o < 0.05; }, on, { timeout: 5000 });   // CSS fades take longer in a slow headless browser
 const stage = (page, st, ms = 6000) => page.waitForFunction(s => __hero.tutorial.state.stage === s, st, { timeout: ms });
 async function start(opts) {
-  const g = await openGame({ practice: false, ...opts }); const { page } = g;
+  // the on-screen lesson is switched off in the real game (no in-game UI), so the test asks for it
+  const g = await openGame({ practice: false, query: '?tutorial=on', ...opts }); const { page } = g;
   await page.click('#bStart'); await page.waitForTimeout(50);                    // leave the controller setup screen
   await page.click('#bPlayNow'); await page.waitForTimeout(300);
   return g;

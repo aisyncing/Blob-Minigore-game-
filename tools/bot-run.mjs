@@ -62,6 +62,7 @@ export function runBot({ seed = 1, seconds = 180, skill = 'good', hooks = {} } =
     }
     m.peakLive = Math.max(m.peakLive, liveN);
     for (let i = critters.length - 1; i >= 0; i--) if (critters[i].state === 'dead') { anchor.delete(critters[i]); born.delete(critters[i]); critters.splice(i, 1); }
+    spawner.tick(STEP);
     for (const e of director.step(STEP, liveN)) {
       if (e.type === 'wave') { spawner.begin(e.n, e.total, p); m.patterns.push(spawner.wave.pattern); cur = { n: e.n, total: e.total, start: t, hits: 0 }; m.wave = e.n; }
       else if (e.type === 'spawn') for (const c of spawn(e.tier, { p, rand, world, t })) { critters.push(c); born.set(c, t); m.spawns++; if (c.entrance === 'drop') m.drops++; const d = Math.hypot(c.x - p.x, c.y - p.y); m.minSpawnDist = Math.min(m.minSpawnDist, d); if (d < 8) m.closeSpawns++; }
