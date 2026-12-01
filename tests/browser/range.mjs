@@ -22,7 +22,7 @@ const snapshot = () => page.evaluate(() => { const H = __hero; return { shots: H
 for (const mode of ['pellets in flight', 'pending damage numbers']) {
   await scene(page, { hero: 0, px: 0, py: 6, aim: [0, -1], dummy: mode === 'pellets in flight' ? { x: 0, y: -2 } : { x: 0, y: 3.6 } });
   await page.evaluate(() => { const H = __hero; window.__numbers = []; const n = H.fx.number.bind(H.fx); H.fx.number = (...a) => { window.__numbers.push(a); return n(...a); }; });
-  await page.evaluate(() => { __hero.snap.aim.x = 0; __hero.snap.aim.y = -1; __hero.snap.aim.mag = 1; __hero.snap.fire = true; let i = 0; while (__hero.stats.shots < 1 && i++ < 50) __hero.simStep(1 / 120); __hero.snap.fire = false; });
+  await page.evaluate(() => { __hero.snap.aim.x = 0; __hero.snap.aim.y = -1; __hero.snap.aim.mag = 1; __hero.snap.fire = true; let i = 0; while (__hero.stats.shots < 1 && i++ < 50) __hero.simStep(1 / 120); __hero.snap.fire = false; __hero.snap.aim.mag = 0; /* the stick fires on its own in Manual */ });
   // pellets in flight: reset 3 steps after the shot (dummy 8 units away: they need ~0.15 s). pending numbers: reset right after the first hit lands
   await page.evaluate(m => { const H = __hero; if (m === 'pellets in flight') { for (let i = 0; i < 3; i++) H.simStep(1 / 120); } else { let i = 0; while (H.stats.hits === 0 && i++ < 60) H.simStep(1 / 120); } }, mode);
   const pre = await snapshot(); if (mode === 'pellets in flight') assert.ok(pre.inflight > 0, 'pellets are in flight when reset is pressed'); else assert.ok(pre.pend[0] > 0 || pre.hits > 0, 'damage feedback is pending');

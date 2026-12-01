@@ -1,7 +1,10 @@
 // Headless survival bot: plays whole runs of the real game rules (director, critters, hearts, collisions) at 120 Hz with no rendering, many
 // runs in seconds, and reports what a designer needs: how far a kiting shotgun bot gets, hits taken per wave, how long waves take to clear,
 // critters that get STUCK (alive and chasing but not getting anywhere), and how close/fast spawns are to the player.
-//   node tools/bot-run.mjs [--seeds 10] [--seconds 180] [--skill good|average|sloppy|passive] [--json]
+//   node tools/bot-run.mjs [--seeds 10] [--seconds 180] [--skill good|average|sloppy|passive] [--aim perfect|auto|manual] [--json]
+// Aim models: perfect = always hits the nearest critter (the original benchmark); auto = the game's real auto-aim picker (threat first) with a perfect aim;
+// manual = the nearest critter but with the player's own aim error (K.aimErr degrees, Gaussian): the blast only fully lands when the error is inside the critter's
+// angular size, and fades out across the cone's edge.
 // The bot is simple on purpose: it backs away from the crowd, keeps ~7 units off, and fires at the nearest critter it can see.
 import { buildWorld, BOUNDS, SPAWN } from '../src/game/layout.js';
 import { createDirector } from '../src/game/waves.js';
@@ -12,16 +15,17 @@ import { stepVelocity, MOVE_DEFAULTS } from '../src/game/movement.js';
 import { hasLineOfSight } from '../src/game/ballistics.js';
 import { createNav } from '../src/game/nav.js';
 import { createSpawner } from '../src/game/spawn.js';
+import { aimAuto } from '../src/game/assist.js';
 
 // how the bot plays: flee = distance at which it backs away from critters, engage = distance it walks toward the crowd when nothing is near,
 // gun = seconds between blasts, noise = size of its random wobble (a human is never a perfect kiter)
-export const SKILLS = { good: { flee: 8, engage: 9, gun: 0.45, noise: 0 }, passive: { flee: 0, engage: 1e9, gun: 0.8, noise: 0 }, average: { flee: 5.5, engage: 7, gun: 0.6, noise: 0.6 }, sloppy: { flee: 3.5, engage: 6, gun: 0.8, noise: 1 } };
+export const SKILLS = { good: { flee: 8, engage: 9, gun: 0.45, noise: 0, aimErr: 2.5 }, passive: { flee: 0, engage: 1e9, gun: 0.8, noise: 0, aimErr: 6 }, average: { flee: 5.5, engage: 7, gun: 0.6, noise: 0.6, aimErr: 5 }, sloppy: { flee: 3.5, engage: 6, gun: 0.8, noise: 1, aimErr: 8 } };
 const STEP = 1 / RULES.sim.hz, PLAYER_R = 0.6;
 const mulberry = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const live = c => c.state === 'chase' || c.state === 'windup' || c.state === 'recover';
 
 /** One run. `hooks.nav === false` runs without the route map (the old straight-line chase). `hooks.spawn(tier, ctx)` returns new Critters (so later iterations can plug their own spawner in); the default is today's rule. */
-export function runBot({ seed = 1, seconds = 180, skill = 'good', hooks = {} } = {}) {
+export function runBot({ seed = 1, seconds = 180, skill = 'good', aim = 'perfect', hooks = {} } = {}) {
   const K = SKILLS[skill]; let wobX = 0, wobY = 0, wobT = 0;
   const rand = mulberry(seed), R2 = (a, b) => a + rand() * (b - a), world = buildWorld();
   const p = { x: SPAWN.x, y: SPAWN.y, r: PLAYER_R, v: { x: 0, y: 0 } }, health = createHealth(), director = hooks.director ? hooks.director(rand) : createDirector({ rand });
@@ -42,10 +46,17 @@ export function runBot({ seed = 1, seconds = 180, skill = 'good', hooks = {} } =
     const sm = Math.hypot(sx, sy); stepVelocity(p.v, sm > 1e-6 ? { x: sx / sm, y: sy / sm, mag: Math.min(1, sm) } : { x: 0, y: 0, mag: 0 }, MOVE_DEFAULTS, STEP);
     p.x += p.v.x * STEP; p.y += p.v.y * STEP; resolveWorld(p, p.v, p.r, world);
     gunT -= STEP;
-    if (gunT <= 0 && near && nd < 13 && hasLineOfSight(p.x, p.y, near.x, near.y, world)) {
+    let tgt = near, td = nd, f = 1;                                                      // which critter the blast goes at, how far, and how much of it lands
+    if (aim === 'auto' && gunT <= 0) { const a = aimAuto(p, critters.filter(live), world, 13); tgt = a.target; td = tgt ? Math.hypot(tgt.x - p.x, tgt.y - p.y) : Infinity; }
+    if (gunT <= 0 && tgt && td < 13 && hasLineOfSight(p.x, p.y, tgt.x, tgt.y, world)) {
       gunT = K.gun; m.shots++;
-      const dmg = Math.max(10, 70 * Math.min(1, 3.5 / nd) * (1 - nd / 16));            // a blast: heavy up close, thin at range
-      if (near.damage(dmg).killed) { m.kills++; for (const k of near.splits(rand)) critters.push(k); }
+      if (aim === 'manual') {                                                         // the player's own aim: an error, against the critter's angular size and the cone's half-angle
+        const g = Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(6.283185 * rand()), errDeg = Math.abs(g) * K.aimErr, sizeDeg = Math.atan(tgt.r / td) * 57.3, cone = 8;
+        f = Math.max(0, Math.min(1, 1 - Math.max(0, errDeg - sizeDeg) / cone)); m.aimErrSum = (m.aimErrSum || 0) + errDeg;
+      }
+      m.landed = (m.landed || 0) + f;
+      const dmg = f * Math.max(10, 70 * Math.min(1, 3.5 / td) * (1 - td / 16));       // a blast: heavy up close, thin at range
+      if (f > 0 && tgt.damage(dmg).killed) { m.kills++; for (const k of tgt.splits(rand)) critters.push(k); }
     }
     // ---- the game
     health.update(STEP); let liveN = 0;
@@ -75,10 +86,10 @@ export function runBot({ seed = 1, seconds = 180, skill = 'good', hooks = {} } =
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? +process.argv[i + 1] : d; };
-  const skill = process.argv.includes('--skill') ? process.argv[process.argv.indexOf('--skill') + 1] : 'good', seeds = arg('seeds', 10), seconds = arg('seconds', 180), runs = Array.from({ length: seeds }, (_, i) => runBot({ seed: i + 1, seconds, skill }));
+  const aim = process.argv.includes('--aim') ? process.argv[process.argv.indexOf('--aim') + 1] : 'perfect', skill = process.argv.includes('--skill') ? process.argv[process.argv.indexOf('--skill') + 1] : 'good', seeds = arg('seeds', 10), seconds = arg('seconds', 180), runs = Array.from({ length: seeds }, (_, i) => runBot({ seed: i + 1, seconds, skill, aim }));
   if (process.argv.includes('--json')) console.log(JSON.stringify(runs));
   else {
-    console.log(`Bot report: ${seeds} runs of up to ${seconds} s each, ${skill} player\n`);
+    console.log(`Bot report: ${seeds} runs of up to ${seconds} s each, ${skill} player, ${aim} aim\n`);
     for (const r of runs) console.log(`seed ${String(r.seed).padStart(2)}: ${r.endedBy === 'dead' ? 'DIED at ' + r.t + ' s' : 'survived  '} wave ${r.wave}  kills ${String(r.kills).padStart(3)}  hits ${r.hits}  stuck ${r.stuck.length}  peak live ${r.peakLive}  min spawn dist ${r.minSpawnDist.toFixed(1)}  ambush hits ${r.ambushHits}`);
     const sum = f => runs.reduce((s, r) => s + f(r), 0), perWave = {};
     for (const r of runs) for (const w of r.waves) { const a = perWave[w.n] ||= { n: 0, clear: [], hits: 0, unfinished: 0 }; a.n++; a.hits += w.hits; if (w.clearS == null) a.unfinished++; else a.clear.push(w.clearS); }

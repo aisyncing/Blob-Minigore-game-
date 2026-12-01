@@ -25,3 +25,15 @@ test('difficulty: wave 1 is survivable by a player who never moves; a sloppy pla
   for (const seed of [1, 2, 3]) { const r = runBot({ seed, seconds: 150, skill: 'sloppy' }); assert.ok(r.wave >= 5, `seed ${seed}: the sloppy player reaches wave ${r.wave}`); }
   for (const seed of [1, 2, 3]) { const r = runBot({ seed, seconds: 100, skill: 'good' }); assert.ok(r.waves.slice(0, 5).every(w => w.hits === 0), `seed ${seed}: the good player is untouched through wave 5`); }
 });
+
+test('aim models: auto uses the real picker, manual has an aim error that loses some of the blast; both are deterministic and never stick', () => {
+  for (const aim of ['auto', 'manual']) {
+    const a = runBot({ seed: 2, seconds: 60, skill: 'average', aim }), b = runBot({ seed: 2, seconds: 60, skill: 'average', aim });
+    assert.deepEqual(a, b, `${aim}: same seed, same run`); assert.equal(a.stuck.length, 0, `${aim}: nothing stuck`); assert.ok(a.kills >= 5 && a.wave >= 2, `${aim}: it plays (${a.kills} kills, wave ${a.wave})`);
+  }
+  const perfect = runBot({ seed: 2, seconds: 60, skill: 'sloppy', aim: 'perfect' }), manual = runBot({ seed: 2, seconds: 60, skill: 'sloppy', aim: 'manual' });
+  assert.ok(manual.landed < manual.shots - 1, `a sloppy manual aim loses part of its blasts (${manual.landed.toFixed(1)} of ${manual.shots})`);
+  assert.equal(perfect.landed, perfect.shots, 'perfect aim lands every blast');
+  const steady = runBot({ seed: 2, seconds: 60, skill: 'good', aim: 'manual' }), loose = runBot({ seed: 2, seconds: 60, skill: 'sloppy', aim: 'manual' });
+  assert.ok(steady.landed / steady.shots > loose.landed / loose.shots, 'a steadier aim lands more of its blasts than a sloppier one');
+});
