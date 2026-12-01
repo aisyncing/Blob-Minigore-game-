@@ -1,4 +1,5 @@
 // The critter skeleton: at rest the skinned mesh is exactly the static shape, every part follows the right bone, and moving a bone moves only its own parts.
+import { markRadius } from '../src/hero/arrival.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -136,10 +137,10 @@ test('the strike gives the body a jolt, the giant the biggest', () => {
 });
 
 // ---- the drop-from-above entrance, through the real view ----
-test('a drop: the shadow grows while it warns, it falls from high up to the ground without ever rising, and lands with a jolt', () => {
+test('a drop: the marker closes in and glows while it warns, it falls from high up to the ground without ever rising, and lands with a jolt', () => {
   const c = new Critter({ tier: 'mid', x: 0, y: 0, warn: 1.1, rise: 0.35, entrance: 'drop' }), v = new CritterView(new THREE.Group(), c);
   const step = dt => { if (c.state === 'warn') { c.t -= dt; if (c.t <= 0) { c.state = 'rise'; c.t = c.riseT; } } else if (c.state === 'rise') { c.t -= dt; if (c.t <= 0) { c.state = 'chase'; c.alive = true; } } v.update(dt, 0); };
-  let prevScale = 0; for (let i = 0; i < 60; i++) { step(1 / 60); if (c.state !== 'warn') break; assert.ok(v.mark.scale.x >= prevScale - 1e-9, 'the shadow only grows'); prevScale = v.mark.scale.x; assert.equal(v.rig.visible, false, 'nothing visible yet but the shadow'); }
+  let prevScale = Infinity, prevFill = 0; for (let i = 0; i < 60; i++) { step(1 / 60); if (c.state !== 'warn') break; assert.ok(v.mark.scale.x <= prevScale + 1e-9, 'the ring only closes in'); assert.ok(v.fill.scale.x >= prevFill - 1e-9, 'the fill only grows'); prevScale = v.mark.scale.x; prevFill = v.fill.scale.x; assert.equal(v.rig.visible, false, 'nothing visible yet but the shadow'); }
   while (c.state === 'warn') step(1 / 60);
   let prevY = Infinity, first = null; while (c.state === 'rise') { step(1 / 120); const y = v.rig.position.y; if (first === null) first = y; assert.ok(y <= prevY + 1e-9, 'falls, never rises'); prevY = y; if (c.state === 'rise') assert.equal(c.alive, false, 'untouchable while falling'); }
   assert.ok(first > 4, `starts well above the ground (${first.toFixed(1)})`); assert.ok(prevY < 0.6, `ends at the ground (${prevY.toFixed(2)})`);
@@ -177,4 +178,25 @@ test('a critter switches to the far mesh beyond its distance and back only after
     v.update(DT, 0, far - 2.1); assert.equal(geo(), 'high', 'comfortably inside again'); v.update(DT, 0); assert.equal(geo(), 'high', 'no distance given: full detail');
   }
   assert.ok(LOD_FAR.small < LOD_FAR.mid && LOD_FAR.mid < LOD_FAR.big, 'bigger critters stay detailed further out');
+});
+
+// ---- the spawn telegraph and arrival hooks ----
+const hookRun = (entrance, warn, rise) => {
+  const c = new Critter({ tier: 'mid', x: 0, y: 0, warn, rise, entrance }), log = [], v = new CritterView(new THREE.Group(), c, { burst: c => log.push('burst'), land: (c, how) => log.push('land:' + how) });
+  for (let i = 0; i < 400 && c.state !== 'chase'; i++) { c.t -= 1 / 120; if (c.t <= 0) { if (c.state === 'warn') { c.state = 'rise'; c.t = c.riseT; } else { c.state = 'chase'; c.alive = true; } } v.update(1 / 120, 0); }
+  v.update(1 / 120, 0); v.update(1 / 120, 0); return { log, v, c };
+};
+test('a climb: dirt bursts once when it breaks the ground, then it lands once', () => { assert.deepEqual(hookRun('rise', 1.1, 0.4).log, ['burst', 'land:rise']); });
+test('a drop: no dirt burst, one landing thump', () => { assert.deepEqual(hookRun('drop', 1.1, 0.35).log, ['land:drop']); });
+test('the warning marker is big enough to see for every size and ends exactly on the spot', () => {
+  for (const tier of ['small', 'mid', 'big']) {
+    const c = new Critter({ tier, x: 0, y: 0, warn: 1.1, rise: 0.4 }), v = new CritterView(new THREE.Group(), c); v.update(1 / 60, 0);
+    assert.ok(v.mark.visible && v.fill.visible && !v.rig.visible, `${tier}: marker shown, critter hidden`);
+    assert.ok(v.mark.scale.x >= 0.9 * 2, `${tier}: the ring starts wide (${v.mark.scale.x.toFixed(2)})`);
+    c.t = 0.011; v.update(1 / 60, 0); assert.ok(Math.abs(v.mark.scale.x - markRadius(c.r)) < 0.1, `${tier}: ends on the spot`);
+  }
+});
+test('a critter that never warns (no spawn animation) fires no hooks and shows no marker', () => {
+  const c = new Critter({ tier: 'mid', x: 0, y: 0, warn: 0, rise: 0 }), log = [], v = new CritterView(new THREE.Group(), c, { burst: () => log.push(1), land: () => log.push(2) });
+  for (let i = 0; i < 10; i++) v.update(1 / 60, 0); assert.deepEqual(log, []); assert.equal(v.fill.visible, false);
 });

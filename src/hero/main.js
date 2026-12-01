@@ -24,6 +24,7 @@ import { createNav } from '../game/nav.js';
 import { createSpawner } from '../game/spawn.js';
 import { createHealth, createScore } from '../game/run.js';
 import { createTutorial } from '../game/tutorial.js';
+import { arrivalShake } from './arrival.js';
 import { RULES } from '../game/rules.js';
 import { mouseAim } from '../input/process.js';
 import { createInput } from '../input/source.js';
@@ -123,7 +124,7 @@ const loadBest = () => { try { return +localStorage.getItem(bestKey) || 0; } cat
 const tutorial = createTutorial(), tutorialOff = /[?&]tutorial=off/.test(location.search);   // the first-run lesson (move, then shoot); ?tutorial=off skips it (automated tests)
 const run = { mode: /[?&]practice/.test(location.search) ? 'practice' : 'run', state: 'idle', overT: 0, best: loadBest(), time: 0 };   // mode: 'run' (survival) or 'practice' (just the dummies)
 const syncTargets = () => { targets.length = dummies.length; for (const c of critters) if (c.alive) targets.push(c); };
-function addCritter(c) { critters.push(c); views.set(c, new CritterView(arena.group, c)); return c; }
+function addCritter(c) { critters.push(c); views.set(c, new CritterView(arena.group, c, arrivalFx)); return c; }
 function clearCritters() { for (const c of critters) { views.get(c)?.dispose(); views.delete(c); } critters.length = 0; syncTargets(); }
 function setDummies(on) { for (const t of dummies) { t.alive = on; t.hp = t.maxHp; t.respawnT = on ? 2.5 : 1e9; t.deadFor = 0; views.get(t).group.visible = on; if (on) views.get(t).respawn(); } }
 function resetPlayer() { player.x = SPAWN.x; player.y = SPAWN.y; player.v.x = player.v.y = 0; player.kb.x = player.kb.y = 0; player.speed = 0; gun.reset(); pellets.clear(); }
@@ -161,6 +162,17 @@ function dummyDied(tg) {
   for (let i = 0; i < 22; i++) { const a = Math.random() * 6.28, sp = R2(2, 6); fx.emit(tg.x, 1, tg.y, Math.cos(a) * sp, R2(2, 6), Math.sin(a) * sp, R2(0.5, 0.9), R2(0.08, 0.16), ['#e8c85a', '#c9a66b', '#fff6e8', '#e85d5d'][i & 3], { g: 14, op: 1 }); }
   fx.ring(tg.x, tg.y, 2.6, '#ffd23f', 0.5);
 }
+/** A critter arriving, as in Minigore: it breaks the ground in a spray of dirt, or lands from above with a thump and a ring; the camera shakes a little, less the further it is. */
+const arrivalFx = {
+  burst(c) {
+    for (let i = 0; i < 7; i++) { const a = Math.random() * 6.28, sp = R2(1.5, 3.6); fx.emit(c.x, 0.1, c.y, Math.cos(a) * sp, R2(2, 4.5), Math.sin(a) * sp, R2(0.35, 0.65), R2(0.06, 0.13), ['#8a6b43', '#6b5233', '#a98b5a'][i % 3], { g: 14, op: 1 }); }
+    fx.ring(c.x, c.y, c.r * 2.6, '#c9a66b', 0.35);
+  },
+  land(c, how) {
+    if (how === 'drop') { fx.ring(c.x, c.y, c.r * 3.4, '#c9a66b', 0.45); fx.dust(c.x, c.y, 1, 0, 0.7); fx.dust(c.x, c.y, -1, 0, 0.7); }
+    const d = Math.hypot(c.x - player.x, c.y - player.y), s = arrivalShake(c.tier, how, d); if (s > 0) camera.shake(s);
+  },
+};
 /** A critter's strike (landed or dodged): the giant's slam rings the ground and thumps the camera (less the further away it is); smaller ones kick up dust. */
 function strikeFx(c) {
   const dx = Math.sin(c.heading), dy = Math.cos(c.heading), hx = c.x + dx * c.r * 1.15, hy = c.y + dy * c.r * 1.15;

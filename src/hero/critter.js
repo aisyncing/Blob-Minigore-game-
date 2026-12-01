@@ -7,6 +7,7 @@ import { springProp as spring } from '../engine/spring.js';
 import { TIERS } from '../game/critters.js';
 import { WALK, walkPose, phaseAt } from './critterWalk.js';
 import { attackPose, attackWeight } from './critterAttack.js';
+import { markRadius, markerAt } from './arrival.js';
 
 // The brown Furry from the Minigore 2 character sheet: shaggy layered fur, pointed ears, a cream muzzle, black glossy eyes, angry brows and a
 // wide mouth full of jagged teeth. Three sizes share the design: Mini (round, low), Furry (upright, hunched), Giant (massive, long arms).
@@ -122,8 +123,8 @@ function parts() {
 }
 
 export class CritterView {
-  constructor(scene, critter) {
-    const S = parts(); this.c = critter; this.scene = scene;
+  constructor(scene, critter, hooks = {}) {
+    const S = parts(); this.c = critter; this.scene = scene; this.hooks = hooks;      // hooks.burst(c): climbs out of the ground; hooks.land(c, 'drop'|'rise'): has arrived
     this.group = new THREE.Group(); scene.add(this.group);
     this.mat = toon('#ffffff', { vertexColors: true, emissive: '#ffffff', emissiveIntensity: 0 });
     this.rig = new THREE.Group(); this.group.add(this.rig);                           // everything that squashes, tilts and faces the hero
@@ -132,7 +133,9 @@ export class CritterView {
     this.hiGeo = B.geo; this.lowGeo = B.lowGeo; this.lodFar = false;
     this.body = new THREE.SkinnedMesh(B.geo, this.mat); this.body.castShadow = true; this.body.add(this.bones[BONE.root]); this.body.bind(this.skeleton, new THREE.Matrix4()); this.rig.add(this.body);
     this.shadow = new THREE.Mesh(S.discGeo, S.shadowMat); this.shadow.position.y = 0.03; this.group.add(this.shadow);
-    this.markMat = new THREE.MeshBasicMaterial({ color: '#ff6b6b', transparent: true, opacity: 0.8, depthWrite: false });
+    this.markMat = new THREE.MeshBasicMaterial({ color: '#ff5a2e', transparent: true, opacity: 0.8, depthWrite: false });
+    this.fillMat = new THREE.MeshBasicMaterial({ color: '#ff3b14', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+    this.fill = new THREE.Mesh(S.discGeo, this.fillMat); this.fill.position.y = 0.04; this.fill.visible = false; this.group.add(this.fill);
     this.mark = new THREE.Mesh(S.markGeo, this.markMat); this.mark.position.y = 0.05; this.group.add(this.mark);
     this.tilt = { x: 0, z: 0, vx: 0, vz: 0 }; this.sq = 0; this.sqv = 0; this.flash = 0; this.phase = Math.random() * 6; this.age = 0;      // phase: where in its stride it starts
     this.rest = this.bones.map(b => b.position.clone());                              // the bones' rest positions; the walk offsets from these
@@ -143,27 +146,30 @@ export class CritterView {
   hit(dx, dy, dmg) { const k = Math.min(1, dmg / 12) * 0.9 + 0.1; this.tilt.vx += dy * 6 * k; this.tilt.vz += -dx * 6 * k; this.sqv -= 3 * k; this.flash = 1; }
   respawn() {}
   kill() { this.group.visible = false; }
-  dispose() { this.scene.remove(this.group); this.mat.dispose(); this.markMat.dispose(); this.skeleton.dispose(); }
+  dispose() { this.scene.remove(this.group); this.mat.dispose(); this.markMat.dispose(); this.fillMat.dispose(); this.skeleton.dispose(); }
   /** heroDist: distance to the hero (selects the mesh detail); omit it to always use full detail. */
   update(dt, t, heroDist = 0) {
     const c = this.c, r = c.r; this.age += dt;
     const far = heroDist > LOD_FAR[c.tier] - (this.lodFar ? LOD_HYST : 0);
     if (far !== this.lodFar) { this.lodFar = far; this.body.geometry = far ? this.lowGeo : this.hiGeo; }
     this.group.position.set(c.x, 0, c.y);
-    if (c.state === 'warn') {                                                                // a pulsing marker on the ground where it will climb out
-      if (c.entrance === 'drop') {                                                           // a shadow that grows and darkens as it falls closer
-        const k = Math.min(1, 1 - c.t / Math.max(0.01, c.warnT)); this.mark.visible = true; this.mark.scale.setScalar(r * (0.5 + k * 1.1)); this.markMat.opacity = 0.25 + 0.55 * k; this.rig.visible = false; this.shadow.visible = false; return;
-      }
-      const pulse = 1 + 0.1 * Math.sin(this.age * 14);
-      this.mark.visible = true; this.mark.scale.setScalar(r * 1.5 * pulse); this.markMat.opacity = 0.45 + 0.4 * Math.abs(Math.sin(this.age * 10)); this.rig.visible = false; this.shadow.visible = false; return;
+    if (c.state === 'warn') {                                                                // the spot lights up: a ring closing in on it, a glowing fill, beating faster
+      const m = markerAt(1 - c.t / Math.max(0.01, c.warnT), this.age), R = markRadius(r);
+      this.mark.visible = this.fill.visible = true; this.mark.scale.setScalar(R * m.ring); this.markMat.opacity = m.ringOpacity;
+      this.fill.scale.setScalar(R * m.fillScale); this.fillMat.opacity = m.fillOpacity; this.rig.visible = false; this.shadow.visible = false; return;
     }
+    this.fill.visible = false;
     this.mark.visible = c.state === 'rise'; this.rig.visible = this.shadow.visible = c.state !== 'dead';
     if (c.state === 'rise' && c.entrance === 'drop') {                                       // falls from above, faster and faster, and lands with a thump
-      const k = Math.min(1, 1 - c.t / Math.max(0.01, c.riseT)); this.mark.scale.setScalar(r * (1.6 + k * 0.4)); this.markMat.opacity = 0.8 * (1 - k * k); this.rig.scale.setScalar(r); this.rig.position.y = (1 - k * k) * 9;
+      const k = Math.min(1, 1 - c.t / Math.max(0.01, c.riseT)); this.mark.scale.setScalar(markRadius(r) * (1 + k * 0.5)); this.markMat.opacity = 0.8 * (1 - k * k); this.rig.scale.setScalar(r); this.rig.position.y = (1 - k * k) * 9;
       this.shadow.scale.setScalar(r * 1.15 * (0.4 + 0.6 * k)); this.dropping = true; return;
     }
-    if (this.dropping) { this.dropping = false; this.sqv -= 6; this.sq = 0; }                // the landing: a big squash that springs back
-    if (c.state === 'rise') { const k = Math.min(1, 1 - c.t / Math.max(0.01, c.riseT)); this.mark.scale.setScalar(r * (1.5 + k * 0.8)); this.markMat.opacity = 0.8 * (1 - k); this.rig.scale.setScalar(r * Math.max(0.05, k)); this.rig.position.y = -(1 - k) * r * 1.2; this.shadow.scale.setScalar(r * 1.15 * k); return; }
+    if (this.dropping) { this.dropping = false; this.sqv -= 6; this.sq = 0; this.hooks.land?.(c, 'drop'); }       // the landing: a big squash that springs back, a thump
+    if (c.state === 'rise') {
+      if (!this.rising) { this.rising = true; this.hooks.burst?.(c); }                         // it breaks the ground: a spray of dirt
+      const k = Math.min(1, 1 - c.t / Math.max(0.01, c.riseT)); this.mark.scale.setScalar(markRadius(r) * (1 + k * 0.6)); this.markMat.opacity = 0.8 * (1 - k); this.rig.scale.setScalar(r * Math.max(0.05, k)); this.rig.position.y = -(1 - k) * r * 1.2; this.shadow.scale.setScalar(r * 1.15 * k); return;
+    }
+    if (this.rising) { this.rising = false; this.hooks.land?.(c, 'rise'); }                   // fully out
     spring(this.tilt, 'x', 'vx', 150, 8, dt); spring(this.tilt, 'z', 'vz', 150, 8, dt);
     spring(this, 'sq', 'sqv', 210, 9, dt);
     // Walking. The stride follows the ground the critter really covers (a blocked or shoved critter does not run on the spot).
