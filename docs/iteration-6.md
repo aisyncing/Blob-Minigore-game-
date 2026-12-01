@@ -1,6 +1,6 @@
 # Iteration 6: power-ups, beast mode, scoring
 
-Goal: the high moments. Built on the bold-rubin game (Iterations 1-4). Everything is shown **in the world**, because there is no in-game UI any more.
+Goal: the high moments. Built on the bold-rubin game (Iterations 1-4).
 
 ## Spawning now follows the hero (this came first)
 - Critters no longer appear at random points of the map. They arrive in **spawn areas** 10.5-13 units from the hero, on a bearing picked when the wave starts, so the crowd always comes from where you are. (`src/game/spawn.js`, pattern `zones`.)
@@ -27,3 +27,14 @@ Goal: the high moments. Built on the bold-rubin game (Iterations 1-4). Everythin
 - Do the halo arcs tell you where the next crowd comes from? Is wave 1 gentle enough, wave 2 chaotic enough?
 - Do clovers drop often enough? Is 4 the right number, 10 s the right length?
 - Can you tell beast mode is about to end without any text?
+
+
+## Added after the first playtest
+- **Beast mode brings a crowd:** while a beast runs, an extra critter arrives every 0.38 s (60% small, 40% mid), in any phase of the wave, so there is something to rampage through. (`director.setSurge`.)
+- **Each beast has a power** (`src/game/powers.js`, numbers in `RULES.powers`):
+  - Marshmallow: **flamethrower** in place of the shotgun while the beast lasts: a cone of fire 7.5 units long, 62 damage per second, unlimited, with a nozzle on the gun and a fuel tank on its back.
+  - Gumdrop (my pick, change it if you like): **chomp**: touching a small or mid critter eats it, a giant takes a 40-damage bite every 0.28 s, and Gumdrop runs 22% faster. It is the Pac-Man power-up.
+  - Sprout (my pick): **root pulse**: every 1.1 s roots burst out all round it, 24 damage and a shove to everything within 5.4 units.
+- **Airdrop crates** (`src/game/crates.js`, `src/hero/crateView.js`): from wave 4, then every 3 waves, a crate comes down under a parachute 5-9 units from you. Its landing spot is marked while it falls; once down it has a tall beam of light and the weapon floating above it. Walk over it to open it. It waits 35 s.
+- **SMG** (`src/game/special.js`, `src/hero/smgModel.js`, the supplied `stylized_smg_mac10.glb`): the first crate holds it. 150 rounds, 13 shots a second, 11 damage each, no reload; it replaces the shotgun until it runs dry. The flamethrower wins over it while a beast is running.
+- **UI back, in-game:** a dynamic **health bar** (drains smoothly with a pale trail, shakes on a hit, turns amber then red, pulses on the last hit, goes gold with a BEAST tag while you cannot be hurt), the **score counter** (rolls up, pops on every change, shows the combo), **edge pointers** (an arrow for every critter you cannot see, a gold crate badge with the distance for every airdrop), an **SMG ammo bar** under the health bar while you hold it, and the **first-run lesson** (move, then shoot) before wave 1. Still hidden: wave banner, shells and reload bar, tuning panel, game-over card.

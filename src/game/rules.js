@@ -29,6 +29,21 @@ export const RULES = {
     zone: { min: 10.5, max: 13, radius: 3, batch: 1.6 },   // zones: where a spawn area sits relative to the hero (distance), how wide it is, how long one area keeps taking critters before a fresh one is picked
     unlock: { zones: 1, ring: 3, cluster: 5, line: 99, scatter: 99 },   // first wave each pattern can appear in. Zones and the ring follow the hero; the old edge line and random scatter are off (scatter is only the last-resort fallback)
   },
+  smg: {                   // the crate weapon (src/game/special.js): fast, light, no reload, runs out
+    ammo: 150, interval: 0.075, damage: 11, spread: 2.4 * Math.PI / 180, range: 17, falloffStart: 8, minDamage: 0.4, pelletSpeed: 75,
+  },
+  crate: {                  // airdrops (src/game/crates.js)
+    firstWave: 4, every: 3,         // the first crate comes in wave 4 (mid game), then every 3 waves
+    fall: 2.6,                      // seconds from the first warning to landing (the landing spot is marked the whole time)
+    pickupRadius: 1.5, ttl: 35,     // how close to walk, how long it waits after landing
+    near: 5, far: 9,                // lands this far from the hero: close enough to fetch, far enough to take a few steps
+  },
+  powers: {                 // what each beast does besides looking scary (src/game/powers.js)
+    flame: { range: 7.5, half: 0.34, dps: 62 },                       // Marshmallow: a flamethrower in place of the shotgun
+    chomp: { reach: 0.45, killHp: 30, bigDamage: 40, every: 0.28, speed: 1.22 },   // Gumdrop: eats what it touches, runs faster
+    pulse: { radius: 5.4, damage: 24, every: 1.1 },                    // Sprout: roots burst out all round it
+  },
+  beastSurge: { every: 0.38 },        // while a beast is running, one extra critter arrives this often (so there is something to rampage through)
   aim: { rangePad: 3 },     // aim help looks this much further than the gun reaches
   tutorial: {               // the two-step first-run lesson (src/game/tutorial.js)
     slow: 0.5,              // game speed while a lesson waits (1 = normal). 0.5 = exactly one 120 Hz step per frame on a 60 Hz screen, so it moves evenly; 0.4 hitches every 5th frame

@@ -129,9 +129,34 @@ body:not(.in-run) #tutorial{display:none}
 @keyframes pull{0%,35%{transform:translateY(0)}45%,70%{transform:translateY(5px)}85%,100%{transform:translateY(0)}}
 @keyframes pullfill{0%,35%{fill:#43565e}45%,70%{fill:var(--gold)}85%,100%{fill:#43565e}}
 @media (max-width:640px){ #tutorial .card{width:164px;height:124px;margin-left:-82px;gap:2px} #tutorial .pad{width:132px;height:79px} #tutorial .keys{height:79px} #tutorial .cap{font-size:15px} #tutorial .k{width:28px;height:28px;font-size:14px} }
-/* No in-game UI: while playing, only the world is on screen (the home screen keeps its buttons, hero names and setup). */
-body.in-run #top, body.in-run #hint, body.in-run #hud, body.in-run #banner, body.in-run #arrows, body.in-run #over, body.in-run #ammo, body.in-run #panel, body.in-run #panelBtn, body.in-run:not(.tutorial-on) #tutorial { display: none !important; }
+/* In-game UI while playing: the health bar, the score, the edge pointers for critters and crates, the SMG ammo bar and the first-run lesson.
+   Everything else (buttons, hints, wave banner, shells, tuning panel, game-over card) stays hidden: the home screen keeps those. */
+body.in-run #top, body.in-run #hint, body.in-run #banner, body.in-run #over, body.in-run #ammo, body.in-run #panel, body.in-run #panelBtn, body.in-run #hearts, body.in-run #waveV { display: none !important; }
 #vig.low { box-shadow: inset 0 0 150px 30px rgba(255, 40, 70, .26); }
 #vig.low.hurt { box-shadow: inset 0 0 160px 50px rgba(255, 40, 70, .55); }
 #runLine { position: fixed; left: 50%; top: max(62px, 9%); transform: translateX(-50%); display: none; z-index: 4; pointer-events: none; color: #fff; font-weight: 700; font-size: 15px; letter-spacing: .02em; text-shadow: 0 2px 8px rgba(0,0,0,.7); padding: 6px 14px; border-radius: 999px; background: rgba(15,25,28,.55); }
 body.mode-compare #runLine:not(:empty) { display: block; }
+/* health bar: a bar that drains smoothly, leaves a pale trail where the damage was, shakes when hit, pulses when low, and turns gold while a beast cannot be hurt */
+#hpbar { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); top: max(14px, env(safe-area-inset-top, 0px)); width: min(280px, 46vw); height: 24px; border-radius: 14px; background: rgba(12,20,24,.72); border: 2px solid rgba(255,255,255,.22); box-shadow: 0 3px 0 rgba(0,0,0,.35); overflow: hidden; display: none; z-index: 4; pointer-events: none; --c: #5fe28a; }
+body.in-run:not(.practice) #hpbar { display: block; }
+#hpbar .fill, #hpbar .trail { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; transform-origin: left; border-radius: 12px; }
+#hpbar .fill { background: linear-gradient(var(--c), color-mix(in srgb, var(--c) 70%, #000)); transition: transform .28s cubic-bezier(.3,1.4,.5,1), background .3s; }
+#hpbar .trail { background: rgba(255,255,255,.85); transition: transform .5s ease-out .45s; }
+#hpbar .shine { position: absolute; left: 4px; right: 4px; top: 3px; height: 5px; border-radius: 4px; background: rgba(255,255,255,.35); }
+#hpbar .beastTag { position: absolute; inset: 0; display: none; place-items: center; font-weight: 800; font-size: 12px; letter-spacing: .3em; color: #3a2400; text-shadow: 0 1px 0 rgba(255,255,255,.5); }
+#hpbar.beast { --c: #ffc83d; border-color: #ffe08a; animation: beastGlow 1s ease-in-out infinite alternate; } #hpbar.beast .beastTag { display: grid; }
+#hpbar.low { animation: hpLow .7s ease-in-out infinite; } #hpbar.hit { animation: hpHit .32s; }
+@keyframes hpLow { 50% { transform: scale(1.04); border-color: #ff6b6b; box-shadow: 0 0 14px rgba(255,80,90,.8); } }
+@keyframes hpHit { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-3px); } }
+@keyframes beastGlow { from { box-shadow: 0 0 6px rgba(255,200,60,.5); } to { box-shadow: 0 0 20px rgba(255,200,60,.95); } }
+#smgBar { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); top: calc(max(14px, env(safe-area-inset-top, 0px)) + 34px); width: min(200px, 34vw); height: 12px; border-radius: 8px; background: rgba(12,20,24,.72); border: 2px solid rgba(255,255,255,.2); display: none; z-index: 4; pointer-events: none; }
+#smgBar i { display: block; height: 100%; width: 100%; border-radius: 6px; background: linear-gradient(#ffb347, #e8832a); transition: width .1s linear; }
+#smgBar span { position: absolute; left: 6px; top: -1px; font-size: 9px; font-weight: 800; letter-spacing: .2em; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.8); line-height: 12px; }
+#hud { top: max(12px, env(safe-area-inset-top, 0px)); } #scoreBox b { display: inline-block; transition: transform .12s; } #scoreBox.pop b { transform: scale(1.25); }
+/* edge pointers for the airdrops: a gold crate badge pinned where the crate lies in the direction of the screen edge */
+#pins { position: fixed; inset: 0; pointer-events: none; z-index: 3; }
+#pins .pin { position: absolute; left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; display: none; border-radius: 50%; background: rgba(40,28,8,.78); border: 3px solid #ffd23f; box-shadow: 0 0 12px rgba(255,210,63,.7); }
+#pins .pin svg { display: block; width: 100%; height: 100%; padding: 8px; fill: #ffd23f; } #pins .pin.fall { animation: pinBlink .5s steps(2) infinite; } #pins .pin small { position: absolute; left: 50%; bottom: -17px; transform: translateX(-50%); font-size: 11px; font-weight: 800; color: #ffd23f; text-shadow: 0 1px 3px #000; }
+#pins .pin::after { content: ''; position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin: -7px; border-left: 14px solid #ffd23f; border-top: 7px solid transparent; border-bottom: 7px solid transparent; transform: rotate(var(--a, 0rad)) translateX(33px); }
+@keyframes pinBlink { 50% { opacity: .45; } }
+@media (max-width: 640px) { #hpbar { height: 20px; } }

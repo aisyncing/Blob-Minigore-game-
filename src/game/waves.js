@@ -36,13 +36,20 @@ export function waveQueue(n, rand = Math.random) {
  * step(dt, live) -> events: { type: 'wave', n } | { type: 'spawn', tier } | { type: 'clear', n }
  * `live` is how many critters exist right now (including ones still climbing out). New ones wait while the arena is full.
  */
-export function createDirector({ rand = Math.random, maxLive = 100, firstDelay = 1.5, restDelay = 3.2 } = {}) {
-  const st = { wave: 0, phase: 'rest', t: firstDelay, queue: [], spawnT: 0 };
+export function createDirector({ rand = Math.random, maxLive = 100, firstDelay = 1.5, restDelay = 3.2, surgeEvery = 0.38 } = {}) {
+  const st = { wave: 0, phase: 'rest', t: firstDelay, queue: [], spawnT: 0, surge: false, surgeT: 0 };
   return {
     state: st,
-    reset() { st.wave = 0; st.phase = 'rest'; st.t = firstDelay; st.queue = []; st.spawnT = 0; },
+    reset() { st.wave = 0; st.phase = 'rest'; st.t = firstDelay; st.queue = []; st.spawnT = 0; st.surge = false; st.surgeT = 0; },
+    /** While a beast is running: extra critters keep arriving (mostly small and mid), whatever the phase, so there is a crowd to rampage through. */
+    setSurge(on) { st.surge = on; st.surgeT = 0.2; },
     step(dt, live) {
       const ev = [];
+      if (st.surge && st.wave > 0) {
+        st.surgeT -= dt;
+        while (st.surgeT <= 0 && live + ev.filter(e => e.type === 'spawn').length < maxLive) { ev.push({ type: 'spawn', tier: rand() < 0.6 ? 'small' : 'mid', surge: true }); st.surgeT += surgeEvery; }
+        if (st.surgeT < 0) st.surgeT = 0;
+      }
       if (st.phase === 'rest') {
         st.t -= dt;
         if (st.t <= 0) { st.wave++; st.queue = waveQueue(st.wave, rand); st.spawnT = 0.6; st.phase = 'fight'; ev.push({ type: 'wave', n: st.wave, total: st.queue.length }); }

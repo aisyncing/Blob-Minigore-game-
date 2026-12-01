@@ -27,6 +27,8 @@ function burst(dur, vol, f0, f1, q = 0.8, delay = 0, type = 'lowpass') {
 
 export const sfx = {
   blast(barrel = 0) { const p = barrel ? 0.92 : 1; burst(0.32, 0.9, 5200 * p, 260, 0.7); burst(0.05, 0.6, 9000, 3000, 0.5, 0, 'highpass'); tone(150 * p, 38, 0.24, 0.85); tone(300, 90, 0.08, 0.3, 'square'); },
+  smg() { burst(0.09, 0.55, 4800, 700, 0.8); burst(0.03, 0.4, 9000, 3500, 0.5, 0, 'highpass'); tone(210, 70, 0.07, 0.4); },
+  flame() { burst(0.14, 0.28, 1800, 500, 0.5); },
   open() { tone(900, 420, 0.04, 0.12, 'square'); burst(0.05, 0.12, 3000, 1200, 1, 0.01); },
   grab() { tone(1400, 900, 0.03, 0.07, 'triangle'); },
   insert() { tone(700, 380, 0.05, 0.14, 'square'); burst(0.04, 0.1, 2600, 1000, 1); },

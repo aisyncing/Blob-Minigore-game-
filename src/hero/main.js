@@ -42,6 +42,10 @@ import { createShotVisuals } from './shotViz.js';
 import { createHud } from './hud.js';
 import { createHaloView } from './spawnHalo.js';
 import { createCloverView } from './cloverView.js';
+import { createCrateView } from './crateView.js';
+import { flameHits, chompHits, pulseHits } from '../game/powers.js';
+import { createSpecial } from '../game/special.js';
+import { createCrates } from '../game/crates.js';
 import { createClovers, createBeast } from '../game/clovers.js';
 import { createCameraRig } from './camera.js';
 import { createPanel } from './panel.js';
@@ -64,6 +68,8 @@ const halos = createHaloView(stage.scene, spawner);                   // the hal
 const rig = await loadRig();                                  // arms + shotgun authored in Blender
 const heroes = DESIGNS.map(d => new Hero(d, stage, fx, rig));
 const clovers = createClovers(), beastMode = createBeast(), cloverView = createCloverView(stage.scene);   // Iteration 6: dropped clovers, the meter and beast mode (src/game/clovers.js)
+const special = createSpecial(), crates = createCrates(), crateView = createCrateView(stage.scene, rig.smg), pulseState = {};   // the crate weapon, airdrops, the root pulse's timer
+let flameAcc = 0, flameSndT = 0, wasBeast = false;
 const cheats = /[?&]beast/.test(location.search); let prevY = false;   // ?beast keeps the B key / controller Y shortcut that starts beast mode by hand
 let selected = 0, mode = 'compare';
 const turntable = createTurntable({ scene: stage.scene, camera: stage.camera, heroes, labels: $('#turntableNames') });
@@ -126,7 +132,7 @@ const health = createHealth(), score = createScore(), director = createDirector(
 const hud = createHud(stage.camera), tutorialView = createTutorialView(stage.camera);
 const bestKey = 'blobshooter.best';
 const loadBest = () => { try { return +localStorage.getItem(bestKey) || 0; } catch { return 0; } };
-const tutorial = createTutorial(), tutorialOff = !/[?&]tutorial=on/.test(location.search); document.body.classList.toggle('tutorial-on', !tutorialOff);   // no in-game UI at all, so no on-screen lesson (it would wait forever for a hint nobody can see)   // the first-run lesson (move, then shoot); ?tutorial=off skips it (automated tests)
+const tutorial = createTutorial(), tutorialOff = /[?&]tutorial=off/.test(location.search);   // the first-run lesson (move, then shoot); ?tutorial=off skips it (automated tests)
 const run = { mode: /[?&]practice/.test(location.search) ? 'practice' : 'run', state: 'idle', overT: 0, best: loadBest(), time: 0 };   // mode: 'run' (survival) or 'practice' (just the dummies)
 const syncTargets = () => { targets.length = dummies.length; for (const c of critters) if (c.alive) targets.push(c); };
 function addCritter(c) { critters.push(c); views.set(c, new CritterView(arena.group, c)); return c; }
@@ -134,7 +140,7 @@ function clearCritters() { for (const c of critters) { views.get(c)?.dispose(); 
 function setDummies(on) { for (const t of dummies) { t.alive = on; t.hp = t.maxHp; t.respawnT = on ? 2.5 : 1e9; t.deadFor = 0; views.get(t).group.visible = on; if (on) views.get(t).respawn(); } }
 function resetPlayer() { player.x = SPAWN.x; player.y = SPAWN.y; player.v.x = player.v.y = 0; player.kb.x = player.kb.y = 0; player.speed = 0; gun.reset(); pellets.clear(); }
 function startRun() {
-  beastMode.reset(); clovers.reset(); cloverView.clear();
+  beastMode.reset(); clovers.reset(); cloverView.clear(); special.reset(); crates.reset(); crateView.clear(); director.setSurge(false); wasBeast = false;
   clearCritters(); spawner.halos.length = 0; director.reset(); health.reset(); score.reset(); run.state = run.mode === 'run' ? 'playing' : 'idle'; run.overT = 0; run.time = 0; hud.reset();
   resetPlayer(); pauseT = 0;
   tutorial.cancel(); if (run.mode === 'run' && !tutorialOff) tutorial.begin();      // a run that is still in the lesson starts it over; a finished lesson stays finished
@@ -178,8 +184,55 @@ function strikeFx(c) {
   else fx.dust(hx, hy, dx, dy, c.tier === 'mid' ? 0.5 : 0.3);
 }
 /** Events from the wave director, inside a simulation step. */
+/** Damage from the beast powers and the crate-free paths: the same reactions as a pellet hit, but throttled so a flame does not restart the hit animation every step. */
+function hurtTarget(t, amount, dx, dy, { knock = 0 } = {}) {
+  const v = views.get(t), r = t.damage(amount); if (!v || (!r.dealt && !r.killed)) return r;
+  if (knock) t.knock?.(dx, dy, knock);
+  if (clock - (t.fxAt ?? -1) > 0.14 || r.killed) { v.hit(dx, dy, Math.min(amount * 2.5, 18)); t.fxAt = clock; }
+  if (r.killed) { stats.kills++; v.kill(); audio.sfx.pop(); haptics.hit(true, smart()); if (t.kind === 'critter') critterDied(t); else dummyDied(t); }
+  return r;
+}
+const FLAME = ['#fff4b0', '#ffd25a', '#ffb347', '#ff8a2a', '#ff5a2a'];
+function flameStep(h) {                                       // Marshmallow's beast: a flamethrower instead of the shotgun
+  const hero = heroes[selected]; hero.snapAim(player.x, player.y, Math.atan2(player.aimX, player.aimY)); hero.muzzleWorld(_m);
+  for (const hit of flameHits(player, { x: player.aimX, y: player.aimY }, targets, h)) hurtTarget(hit.t, hit.amount, hit.dx, hit.dy);
+  flameAcc += h * 150; const R = RULES.powers.flame;
+  while (flameAcc >= 1) {
+    flameAcc--; const spread = R2(-R.half, R.half) * 0.85, c = Math.cos(spread), s = Math.sin(spread), dx = player.aimX * c - player.aimY * s, dy = player.aimX * s + player.aimY * c, sp = R2(11, 15);
+    fx.emit(_m.x, 0.8, _m.z, dx * sp, R2(0.2, 1.1), dy * sp, R2(0.32, 0.55), R2(0.12, 0.2), FLAME[(Math.random() * FLAME.length) | 0], { grow: 2.6, g: -1.5, op: 0.9 });
+  }
+  if (Math.random() < h * 9) fx.emit(_m.x + player.aimX * 3, 1.0, _m.z + player.aimY * 3, R2(-0.4, 0.4), R2(0.8, 1.6), R2(-0.4, 0.4), R2(0.7, 1.1), R2(0.18, 0.3), '#4a4540', { grow: 2.4, op: 0.35 });   // smoke
+  flameSndT -= h; if (flameSndT <= 0) { flameSndT = 0.11; audio.sfx.flame(); } camera.shake(0.05);
+}
+function chompStep(h, rad) {                                  // Gumdrop's beast: eats whatever it touches
+  for (const hit of chompHits(player, rad, targets, h)) {
+    const r = hurtTarget(hit.t, hit.amount, hit.dx, hit.dy, { knock: hit.eaten ? 0 : 14 });
+    const col = '#' + new THREE.Color().setHSL((clock * 0.9) % 1, 0.9, 0.6).getHexString();
+    for (let i = 0; i < (r.killed ? 14 : 6); i++) { const a = Math.random() * 6.28, sp = R2(2, 6); fx.emit(hit.t.x, 0.9, hit.t.y, Math.cos(a) * sp, R2(1, 4), Math.sin(a) * sp, R2(0.3, 0.6), R2(0.07, 0.14), col, { g: 10, op: 1 }); }
+    if (!r.killed) audio.sfx.hit(0.8);
+  }
+}
+function pulseStep(h) {                                       // Sprout's beast: roots burst out all round it
+  const hits = pulseHits(pulseState, h, player, targets); if (!hits) return;
+  fx.ring(player.x, player.y, RULES.powers.pulse.radius * 1.05, '#7bd45a', 0.55); fx.ring(player.x, player.y, RULES.powers.pulse.radius * 0.6, '#8a5a32', 0.4); camera.shake(0.3); audio.sfx.pop();
+  for (let i = 0; i < 30; i++) { const a = Math.random() * 6.28, sp = R2(2, 7); fx.emit(player.x, 0.4, player.y, Math.cos(a) * sp, R2(1, 5), Math.sin(a) * sp, R2(0.4, 0.8), R2(0.07, 0.16), i % 3 ? '#6bd47a' : '#8a5a32', { g: 12, op: 1 }); }
+  for (const hit of hits) hurtTarget(hit.t, hit.amount, hit.dx, hit.dy, { knock: 22 });
+}
+function shootSmg() {                                         // one round from the crate SMG
+  const h = heroes[selected], ax = player.aimX, ay = player.aimY, R = RULES.smg; h.snapAim(player.x, player.y, Math.atan2(ax, ay)); h.muzzleWorld(_m);
+  const muzzle = { x: _m.x, y: _m.z }, fx0 = player.x + ax * AIM_FOCUS - muzzle.x, fy0 = player.y + ay * AIM_FOCUS - muzzle.y, fl = Math.hypot(fx0, fy0) || 1, id = ++shotId;
+  launchBlast({ sim: pellets, from: player, muzzle, dir: { x: fx0 / fl, y: fy0 / fl }, angles: [R2(-R.spread, R.spread)], spec: { range: R.range, damage: R.damage, falloffStart: R.falloffStart, minDamage: R.minDamage }, speed: () => R.pelletSpeed * R2(0.95, 1.05), world: arena.world, targets, shot: id, onHit });
+  player.kb.x -= ax * 0.25; player.kb.y -= ay * 0.25; h.fire(); camera.kick(-ax * P.camKick * 3, -ay * P.camKick * 3);
+  fx.flash(_m.x, 0.8, _m.z, ax, ay, 1.5); fx.sparks(_m.x, _m.z, ax, ay, '#ffd88a', 2);
+  const px = -ay, py = ax; fx.casing(_m.x - ax * (h.muzzleReach - 0.5) + px * 0.2, 0.85, _m.z - ay * (h.muzzleReach - 0.5) + py * 0.2, px * R2(1.2, 2.4), R2(3, 4.5), py * R2(1.2, 2.4), true); audio.sfx.smg();
+}
+function onCrate(ev) {
+  const c = ev.crate;
+  if (ev.type === 'land') { camera.shake(0.3); fx.ring(c.x, c.y, 3.2, '#ffd23f', 0.5); for (let i = 0; i < 14; i++) fx.dust(c.x, c.y, Math.cos(i), Math.sin(i), 0.8); audio.sfx.hit(1); }
+  else if (ev.type === 'open') { special.give(c.contents); fx.sheet('aura', c.x, 1.0, c.y, 3.2, 0.6); fx.sheet('impact', c.x, 1.0, c.y, 2.2, 0.35); camera.shake(0.2); audio.sfx.clear(); audio.sfx.wave(); }
+}
 function onWaveEvent(e) {
-  if (e.type === 'wave') { spawner.begin(e.n, e.total, player); hud.banner('Wave ' + e.n, e.total + ' critters incoming'); audio.sfx.wave(); }
+  if (e.type === 'wave') { spawner.begin(e.n, e.total, player); hud.banner('Wave ' + e.n, e.total + ' critters incoming'); audio.sfx.wave(); if (crates.dueIn(e.n) && crates.drop(player, arena.world)) audio.sfx.clear(); }
   else if (e.type === 'spawn') for (const c of spawner.spawn(e.tier, player)) addCritter(c);
   else if (e.type === 'clear') {
     const bonus = RUN.waveBonus * e.n; score.state.points += bonus; let sub = '+' + bonus + ' bonus';
@@ -236,7 +289,8 @@ function simStep(h) {
   if (mode !== 'play') { input.consumeTap(); return; }      // taps made on menus must not fire a shot when play starts
   if (run.state === 'over') { input.consumeTap(); run.overT += h; return; }
   run.time += h;
-  const v = player.v; stepVelocity(v, snap.move, P, h);
+  const v = player.v, boosted = beastMode.active && heroes[selected].key === 'gumdrop', ms = P.maxSpeed; if (boosted) P.maxSpeed = ms * RULES.powers.chomp.speed;
+  stepVelocity(v, snap.move, P, h); P.maxSpeed = ms;
   const sp = Math.hypot(v.x, v.y), skid = HERO.skid;
   if (snap.move.mag > skid.minStick && sp > skid.minSpeed && (v.x * snap.move.x + v.y * snap.move.y) / (sp * snap.move.mag) < skid.against) { player.skidT -= h; if (player.skidT <= 0) { player.skidT = skid.every; fx.dust(player.x, player.y, v.x / sp, v.y / sp, 0.9); } }
   player.x += (v.x + player.kb.x) * h; player.y += (v.y + player.kb.y) * h;
@@ -261,7 +315,11 @@ function simStep(h) {
   if (snap.fire && !prevFire && (gun.reloading || gun.state.ammo <= 0)) haptics.dry();       // pulling a trigger that cannot fire: a small dry tick
   prevFire = snap.fire;
   const reloadKey = input.keys.has('KeyR') || !!snap.buttons[2]?.pressed;
-  for (const e of gun.update(h, { fire: snap.fire, reload: reloadKey })) {
+  const hero = heroes[selected], flaming = beastMode.active && hero.key === 'marshmallow' && run.state === 'playing', smgOn = special.active && !flaming && run.state === 'playing';
+  if ((hero.weapon === 'smg') !== smgOn) hero.setWeapon(smgOn ? 'smg' : 'shotgun');        // the SMG is in hand while it has rounds; the flamethrower beats it while rampaging
+  if (smgOn) { if (special.update(h, snap.fire)) shootSmg(); } else special.update(h, false);
+  if (flaming && snap.fire) flameStep(h);
+  for (const e of gun.update(h, { fire: snap.fire && !flaming && !smgOn, reload: reloadKey && !flaming && !smgOn })) {
     if (e.type === 'shot') { shoot(e.barrel, e.ammoLeft); tutorial.onShot(); }
     else if (e.type === 'reloadStart') audio.sfx.open();
     else if (e.type === 'reloadDone') haptics.reload('grab');                     // a tiny tick: the gun is ready
@@ -274,6 +332,8 @@ function simStep(h) {
       const got = clovers.step(h, player);
       if (got) { audio.sfx.hit(0.35); fx.sheet('aura', player.x, 1.0, player.y, 1.6, 0.4); if (beastMode.collect(got)) { audio.sfx.wave(); camera.shake(0.35); haptics.play('hurt'); } }
       beastMode.step(h);
+      if (beastMode.active) { if (hero.key === 'gumdrop') chompStep(h, rad); else if (hero.key === 'sprout') pulseStep(h); }
+      for (const ev of crates.step(h, player)) onCrate(ev);
     }
     routes.update(player.x, player.y);
     const ctx = { player: { x: player.x, y: player.y, r: rad }, world: arena.world, others: critters, nav: routes };
@@ -314,7 +374,7 @@ function choose(i) {
 // the button always names the hero that is selected right now, however it was selected (turntable, 1/2/3, controller)
 function updateModeButton() { $('#bMode').textContent = mode === 'compare' ? `Play as ${heroes[selected].d.name}` : 'Compare designs'; }
 function setMode(m) {
-  beastMode.reset(); clovers.reset(); cloverView.clear(); const was = mode; mode = m; updateModeButton();
+  beastMode.reset(); clovers.reset(); cloverView.clear(); special.reset(); crates.reset(); crateView.clear(); director.setSurge(false); wasBeast = false; const was = mode; mode = m; updateModeButton();
   if (was === 'compare' && m === 'play') haptics.menuConfirm();   // confirms the pick: a buzz that fades out over ~2s
   arena.setVisible(m === 'play'); turntable.setVisible(m === 'compare'); shotViz.setVisible(m === 'play');
   heroes.forEach((h, k) => { h.setVisible(m === 'compare' || k === selected); h.reloadPrev = -1; });
@@ -322,7 +382,7 @@ function setMode(m) {
   if (m === 'compare') { tutorial.cancel(); clearCritters(); run.state = 'idle'; hud.hideOver(); setDummies(true); }
   document.body.classList.toggle('in-run', m === 'play');
   if (m === 'compare') $('#panel').classList.add('collapsed');            // the tuning panel only opens when asked for
-  $('#bPlayNow').style.display = m === 'compare' ? 'block' : 'none'; hud.setVisible(false); halos.setVisible(m === 'play'); cloverView.setVisible(m === 'play');
+  $('#bPlayNow').style.display = m === 'compare' ? 'block' : 'none'; hud.setVisible(false); halos.setVisible(m === 'play'); cloverView.setVisible(m === 'play'); crateView.setVisible(m === 'play');
   document.body.classList.toggle('mode-compare', m === 'compare');
   $('#hint').innerHTML = m === 'compare' ? ''
     : '<b>WASD</b> move, mouse aims, <b>click</b> fires, <b>R</b> reloads, <b>C</b> compare, <b>1</b><b>2</b><b>3</b> switch design. The training range is in the north-west corner.<br>Controller: sticks move and aim, <b>RT</b> fires, <b>X</b> reloads, <b>B</b> back to the designs.';
@@ -375,7 +435,10 @@ choose(0); setMode('compare');
 
 /* beast mode: clovers fill it (src/game/clovers.js); ?beast adds B / controller Y to start or stop it by hand. The heroes' look is src/hero/beast.js. */
 function toggleBeast() { if (beastMode.active) beastMode.end(); else beastMode.start({ forever: mode === 'compare' }); }
-function updateBeast() { const on = beastMode.active, warn = beastMode.warning; heroes.forEach((h, k) => h.setBeast(on && (mode === 'compare' || k === selected), warn)); }
+function updateBeast() {
+  const on = beastMode.active, warn = beastMode.warning;
+  if (on !== wasBeast) { wasBeast = on; director.setSurge(on && mode === 'play' && run.mode === 'run'); pulseState.t = undefined; flameAcc = 0; }      // more critters come while a beast runs
+  heroes.forEach((h, k) => h.setBeast(on && (mode === 'compare' || k === selected), warn)); }
 
 /* ------------------------------ loop ------------------------------ */
 let last = performance.now(), acc = 0, clock = 0;
@@ -405,9 +468,9 @@ function frame(now) {
   for (const c of critters) views.get(c).update(dtv, clock, Math.hypot(c.x - player.x, c.y - player.y));
   if (mode === 'play') {
     const inRun = run.mode === 'run';
-    hud.update({ inRun, playing: run.state === 'playing', health, score, director, critters, player });
+    hud.update({ inRun, playing: run.state === 'playing', health, score, director, critters, player, crateList: crates.list, special: special.state, beast: beastMode.state, dt: dtv });
     tutorialView.update(tutorial.state.stage, player, snap);
-    halos.update(player); cloverView.update(dtv, clock, player, clovers.list, beastMode.state);
+    halos.update(player); cloverView.update(dtv, clock, player, clovers.list, beastMode.state); crateView.update(clock, crates.list);
     $('#vig').classList.toggle('low', run.mode === 'run' && run.state === 'playing' && health.state.hp === 1);        // the only health cue left: the screen edge stays faintly red on the last heart
     if (run.state === 'over' && run.overT > 3.2) setMode('compare');                                              // no game-over screen: after a moment you are back on the home screen with your result
     heroes[selected].root.visible = !inRun || !(health.invulnerable && run.state === 'playing' && Math.floor(clock * 14) % 2 === 0);      // the hero flickers while it cannot be hurt
@@ -419,4 +482,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // hooks for automated tests (harmless in play)
-window.__hero = { clovers, beastMode, spawner, tutorial, updateHud: () => hud.update({ inRun: run.mode === 'run', playing: run.state === 'playing', health, score, director, critters, player }), run, health, score, director, critters, startRun, resetRange, menuStep, player, heroes, input, snap, arena, stage, tuning, P, setMode, choose, simStep, gun, pellets, targets, views, stats, shoot, fx, audio, haptics, updatePelletVisuals: () => shotViz.updatePellets(pellets.pellets), state: () => ({ mode, selected }), steps: () => steps };
+window.__hero = { crates, special, clovers, beastMode, spawner, tutorial, updateHud: () => hud.update({ inRun: run.mode === 'run', playing: run.state === 'playing', health, score, director, critters, player }), run, health, score, director, critters, startRun, resetRange, menuStep, player, heroes, input, snap, arena, stage, tuning, P, setMode, choose, simStep, gun, pellets, targets, views, stats, shoot, fx, audio, haptics, updatePelletVisuals: () => shotViz.updatePellets(pellets.pellets), state: () => ({ mode, selected }), steps: () => steps };

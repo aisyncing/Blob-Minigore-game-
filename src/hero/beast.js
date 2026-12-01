@@ -48,6 +48,12 @@ function marshmallow(d, fx, hero) {
   });
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
   glow.rotation.x = -Math.PI / 2; glow.position.y = 0.05; glow.visible = false; hero.root.add(glow);
+  // the flamethrower: a nozzle on the end of the gun and a fuel tank on its back (the fire itself is main.js, from the muzzle)
+  const nozzle = new THREE.Group(); nozzle.visible = false; hero.muzzleBone?.add(nozzle);
+  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.36, 10), toon('#3a3f48')); pipe.position.y = 0.1; const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.05, 10), toon('#d9463e')); rim.position.y = 0.3;
+  const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.04, 10), new THREE.MeshBasicMaterial({ color: '#ffb347' })); tip.position.y = 0.34; nozzle.add(pipe, rim, tip);
+  const tank = new THREE.Group(); tank.visible = false; tank.position.set(0, 0.95, -0.72); d.body.add(tank);
+  const can = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.5, 6, 12), toon('#d9463e')); can.castShadow = true; const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.1, 8), toon('#3a3f48')); cap.position.y = 0.5; tank.add(can, cap);
   const ant = d.accessory; let ember = 0, smoke = 0; const w = {};
   return {
     size: 1.25,
@@ -63,6 +69,7 @@ function marshmallow(d, fx, hero) {
         const s = fl.k * 1.7 * ease(bc) * flick; fl.sp.scale.set(s * 0.62, s * 1.24, 1); fl.sp.material.opacity = sat(bc * 1.3);
         fl.sp.position.set(fl.base.x + Math.sin(t * 3 + fl.k) * 0.02, fl.base.y, fl.base.z);
       }
+      nozzle.visible = bc > 0.4; tip.material.color.set(Math.sin(t * 25) > 0 ? '#ffb347' : '#fff2a8'); tank.visible = live; tank.scale.setScalar(ease(bc * 1.5));
       if (ant) ant.rotation.z += Math.sin(t * 20) * 0.02 * bc;                                   // the antenna shivers in the heat
       if (live) {
         ember -= dt; if (ember <= 0) { ember = warn ? 0.14 : 0.05; const a = R2(0, 6.28), r = R2(0.1, 0.6); world(hero, Math.cos(a) * r, R2(1.2, 1.7), Math.sin(a) * r, w);
