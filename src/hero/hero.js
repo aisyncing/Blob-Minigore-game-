@@ -11,9 +11,6 @@ import { cloneRig } from './rigAsset.js';
 import { reloadPose, crossed } from './reload.js';
 import { toon, clamp, R2 } from '../engine/stage.js';
 
-// radians at full strength. guard: upper arm, forearm, hand of the free (left) arm, flung up and out beside the body; tuned by eye on the real rig
-const HIT_POSE = { lean: 0.2, kick: 0.06, hop: 0.05, guard: [[0.5, 0, 1.1], [-0.5, 0, 0], [0, 0, 0]] };
-const _q = new THREE.Quaternion(), _e = new THREE.Euler();
 const _v = new THREE.Vector3();
 
 export class Hero {
@@ -44,7 +41,6 @@ export class Hero {
     this.carried = [null, null]; this.rig.traverse(o => { if (o.isBone) return; const m = /^shell([AB])(_\d+)?$/.exec(o.name); if (m) this.carried[m[1] === 'A' ? 0 : 1] = o; });   // the loader renames the meshes' parent groups (shellA_1)
     if (!this.carried[0] || !this.carried[1]) throw new Error('hero rig: carried shells not found');
     this.reloadPrev = -1; this.onReloadStage = null;
-    this.hitPose = JSON.parse(JSON.stringify(HIT_POSE)); this.guardBones = ['upperArmL', 'foreArmL', 'handL'].map(n => this.rig.getObjectByName(n)); if (this.guardBones.some(b => !b)) throw new Error('hero rig: left arm bones not found');
     // animation state
     this.legYaw = Math.PI; this.aimYaw = Math.PI; this.phase = 0; this.stepN = 0; this.t = Math.random() * 10;
     this.s = 0; this.sv = 0; this.prevSpeed = 0; this.accSm = 0; this.lag = { x: 0, z: 0, vx: 0, vz: 0 };
@@ -109,21 +105,11 @@ export class Hero {
     set('reload', wR, Math.max(0, rl) * this.dur.reload); set('fire', wF, this.fireT); set('hold', wH, ((this.t % this.dur.hold) + this.dur.hold) % this.dur.hold);
     this.mixer.update(0);
     this.rig.position.y = bob * 0.5;
-    this.rig.rotation.x = 0;                                                                   // the flinch sets it afresh every frame (it must not pile up)
-    this.#hitReaction(s.hit);
     this.handShellsHidden = !pose.shellsInHand;
     this.carried.forEach((c, i) => { if (c) c.visible = !!need[i]; });
     const taken = this.beltByReach.slice(0, needN);
     for (const b of this.beltShells) b.sh.visible = !(pose.beltTaken && taken.includes(b));
     this.shadow.scale.setScalar(1 + this.s * 0.2);
-  }
-
-  /** Flinch: the body leans with the shove, the gun and arms jerk up, and the free hand comes up in front of the face. Applied on top of the clips, which rewrite the bones every frame. */
-  #hitReaction(h) {
-    if (!h || h.w <= 0) return;
-    this.pivot.rotation.x += clamp(h.dz * this.hitPose.lean * h.w, -0.5, 0.5); this.pivot.rotation.z -= clamp(h.dx * this.hitPose.lean * h.w, -0.5, 0.5);
-    this.rig.rotation.x = -this.hitPose.kick * h.kick; this.rig.position.y += this.hitPose.hop * h.kick;
-    this.guardBones.forEach((b, i) => { const e = this.hitPose.guard[i]; _q.setFromEuler(_e.set(e[0] * h.guard, e[1] * h.guard, e[2] * h.guard)); b.quaternion.multiply(_q); });
   }
 
   #footfall(side, speedF) {

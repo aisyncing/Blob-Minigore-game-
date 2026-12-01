@@ -1,5 +1,5 @@
 // Micro-benchmark of the fixed-step hot path (pure modules only, no rendering): a full 40-critter crowd chasing the hero,
-// two blasts of pellets in flight, auto-aim scanning every target, every step at 120 Hz.
+// two blasts of pellets in flight, aim assist scanning every target, every step at 120 Hz.
 //   node --expose-gc tools/bench.mjs
 import { buildWorld } from '../src/game/layout.js';
 import { Critter } from '../src/game/critters.js';
@@ -23,7 +23,7 @@ function scenario() {
       t += STEP;
       const ctx = { player, world, others: critters };
       for (const c of critters) c.step(STEP, ctx);
-      const aim = chooseAim(player, { x: Math.sin(t), y: -Math.cos(t) }, { x: 0, y: 0, mag: 0 }, true, critters, world, { mode: 'auto', range: 18 });
+      const aim = chooseAim(player, { x: Math.sin(t), y: -Math.cos(t) }, { x: 0, y: 0, mag: 0 }, true, critters, world, { mode: 'assist', coneDeg: 8, strength: 0.5, range: 18 });
       if (sim.pellets.length < 18) launchBlast({ sim, from: player, muzzle: { x: player.x + aim.x * 1.6, y: player.y + aim.y * 1.6 }, dir: { x: aim.x, y: aim.y }, angles: pelletPattern(9, 8 * Math.PI / 180, 0.25, rand), spec, speed: () => 55, world, targets: critters, shot: 1, onHit });
       sim.step(STEP, world, critters, onHit);
     },

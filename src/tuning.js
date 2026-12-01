@@ -41,7 +41,9 @@ export const DEFS = [
   { key: 'gun.reload',     page: 'hero', group: 'Shotgun', label: 'Reload time (s)',      min: 0.3, max: 2.5, step: 0.05, def: 0.7 },
   { key: 'gun.capacity',   page: 'hero', group: 'Shotgun', label: 'Shells (double barrel = 2)', min: 1, max: 2, step: 1, def: 2 },
   { key: 'gun.recoil',     page: 'hero', group: 'Shotgun', label: 'Recoil shove (u/s)',   min: 0,   max: 9,   step: 0.1,  def: 4 },
-  { key: 'aim.mode',       page: 'hero', group: 'Aim', label: 'Aiming (controller / arrows)', kind: 'select', options: ['Manual (stick aims and fires)', 'Auto-aim (hold fire)'], min: 0, max: 1, step: 1, def: 0 },
+  { key: 'assist.mode',    page: 'hero', group: 'Aim', label: 'Aim help (stick / arrows)', kind: 'select', options: ['Manual', 'Assist', 'Auto-aim'], min: 0, max: 2, step: 1, def: 1 },
+  { key: 'assist.cone',    page: 'hero', group: 'Aim', label: 'Assist cone (degrees)',    min: 0,   max: 20,  step: 0.5,  def: 8 },
+  { key: 'assist.strength',page: 'hero', group: 'Aim', label: 'Assist strength',          min: 0,   max: 1,   step: 0.05, def: 0.5 },
   { key: 'fx.camKick',     page: 'hero', group: 'Feedback', label: 'Camera kick',         min: 0,   max: 1.5, step: 0.05, def: 0.35 },
   { key: 'fx.hitPause',    page: 'hero', group: 'Feedback', label: 'Hit pause on kills (s)', min: 0, max: 0.12, step: 0.005, def: 0.03 },
   { key: 'fx.volume',      page: 'hero', group: 'Feedback', label: 'Volume',              min: 0,   max: 1,   step: 0.05, def: 0.6 },
@@ -60,7 +62,7 @@ export const DEFS = [
  *  (The controller lab still shows the stick and trigger ones.) */
 export const HIDDEN_IN_GAME = new Set(['move.turnAccel', 'aim.follow', 'legs.follow', 'anim.squash', 'anim.lean', 'anim.bob', 'anim.stepLen',
   'cam.tilt', 'cam.follow', 'cam.velLead', 'cam.aimLead', 'gun.pellets', 'gun.bias', 'gun.falloffStart', 'gun.minDamage', 'gun.pelletSpeed', 'gun.capacity',
-  'fx.hitPause', 'left.outer', 'left.curve', 'right.outer', 'right.curve', 'trigger.release']);
+  'assist.cone', 'fx.hitPause', 'left.outer', 'left.curve', 'right.outer', 'right.curve', 'trigger.release']);
 
 const STORE = 'blobshooter.tuning.v1';
 const listeners = new Set();

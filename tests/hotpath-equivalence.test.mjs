@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { segmentVsBox, segmentVsCircle, raycast, hasLineOfSight } from '../src/game/ballistics.js';
-import { aimAuto, threatScore } from '../src/game/assist.js';
+import { assistAim, chooseAim } from '../src/game/assist.js';
 import { buildWorld } from '../src/game/layout.js';
 
 /* ---------------- reference implementations (as they were before the rewrite) ---------------- */
@@ -30,18 +30,37 @@ function refRaycast(ax, ay, bx, by, world, targets = []) {
   return best;
 }
 const refLOS = (ax, ay, bx, by, world) => { for (const b of world.boxes) if (refSegmentVsBox(ax, ay, bx, by, b)) return false; for (const c of world.circles) if (segmentVsCircle(ax, ay, bx, by, c) !== null) return false; return true; };
-function refAimAuto(origin, targets, world, range = 18) {
+const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+const clamp01 = v => Math.max(0, Math.min(1, v));
+function refAssistAim(origin, dir, targets, world, { mode = 'assist', coneDeg = 8, strength = 0.5, range = 18 } = {}) {
+  const has = Math.hypot(dir.x, dir.y) > 1e-6;
+  if (mode === 'manual') return { x: dir.x, y: dir.y, aiming: has, target: null };
   const visible = [];
   for (const t of targets) {
     if (t.alive === false) continue;
     const dx = t.x - origin.x, dy = t.y - origin.y, d = Math.hypot(dx, dy);
     if (d < 0.01 || d > range) continue;
     if (!refLOS(origin.x, origin.y, t.x, t.y, world)) continue;
-    visible.push({ t, s: threatScore(t, d), bearing: Math.atan2(dx, dy) });
+    visible.push({ t, d, bearing: Math.atan2(dx, dy) });
   }
-  if (!visible.length) return { x: 0, y: 0, aiming: false, target: null };
-  visible.sort((a, b) => a.s - b.s); const n = visible[0];
-  return { x: Math.sin(n.bearing), y: Math.cos(n.bearing), aiming: true, target: n.t };
+  if (mode === 'auto' && !has) {
+    if (!visible.length) return { x: dir.x, y: dir.y, aiming: false, target: null };
+    visible.sort((a, b) => a.d - b.d); const n = visible[0];
+    return { x: Math.sin(n.bearing), y: Math.cos(n.bearing), aiming: true, target: n.t };
+  }
+  if (!has || !visible.length) return { x: dir.x, y: dir.y, aiming: has, target: null };
+  const yaw = Math.atan2(dir.x, dir.y), cone = coneDeg * Math.PI / 180;
+  let best = null, bestScore = Infinity;
+  for (const v of visible) {
+    const diff = Math.abs(wrap(v.bearing - yaw)), allowed = cone + Math.atan2(v.t.r, v.d);
+    if (diff > allowed) continue;
+    const score = diff / allowed + v.d / range * 0.25;
+    if (score < bestScore) { bestScore = score; best = { v, diff, allowed }; }
+  }
+  if (!best) return { x: dir.x, y: dir.y, aiming: true, target: null };
+  const pull = clamp01(strength) * Math.sqrt(1 - clamp01(best.diff / best.allowed));
+  const out = yaw + wrap(best.v.bearing - yaw) * pull;
+  return { x: Math.sin(out), y: Math.cos(out), aiming: true, target: best.v.t };
 }
 
 /* ---------------- random cases ---------------- */
@@ -76,16 +95,22 @@ test('raycast and line of sight: identical to the reference (same hit, same obje
 
 test('exact ties (two targets on the same spot) go to the first one in the list, as before', () => {
   const twins = [{ x: 0, y: -2, r: 0.7, alive: true }, { x: 0, y: -2, r: 0.7, alive: true }];   // 12 units away, inside the range
-  const origin = { x: 0, y: 10 }, open = { boxes: [], circles: [] };
-  assert.equal(aimAuto(origin, twins, open, 18).target, twins[0]);
+  for (const mode of ['assist', 'auto']) for (const dir of [{ x: 0, y: -1 }, { x: 0.05, y: -0.999 }, { x: 0, y: 0 }]) {
+    const o = { mode, coneDeg: 8, strength: 0.5, range: 18 }, origin = { x: 0, y: 10 }, open = { boxes: [], circles: [] };
+    const want = refAssistAim(origin, dir, twins, open, o).target, got = assistAim(origin, dir, twins, open, o).target;
+    assert.equal(got, want, `${mode} ${JSON.stringify(dir)}`); if (want) assert.equal(got, twins[0]);
+  }
   assert.equal(raycast(0, 10, 0, -20, { boxes: [], circles: [] }, twins).ref, twins[0]);
 });
 
-test('aimAuto: identical to the reference (threat order, sight, range) on many random crowds', () => {
+test('assistAim and chooseAim: identical to the reference for manual, assist and auto, with and without aim input', () => {
   for (let i = 0; i < 20000; i++) {
-    const targets = crowd(), origin = { x: R(-23, 23), y: R(-15, 15) }, range = R(6, 33);
-    for (const t of targets) { if (rnd() < 0.5) { t.tier = ['small', 'mid', 'big'][Math.floor(rnd() * 3)]; if (rnd() < 0.3) t.state = 'windup'; } }
-    const got = aimAuto(origin, targets, world, range), want = refAimAuto(origin, targets, world, range);
+    const targets = crowd(), origin = { x: R(-23, 23), y: R(-15, 15) }, a = rnd() * 6.3;
+    const dir = rnd() < 0.35 ? { x: 0, y: 0 } : { x: Math.sin(a), y: Math.cos(a) };
+    const opts = { mode: ['manual', 'assist', 'auto'][i % 3], coneDeg: R(0, 20), strength: R(0, 1), range: R(6, 33) };
+    const got = assistAim(origin, dir, targets, world, opts), want = refAssistAim(origin, dir, targets, world, opts);
     assert.equal(got.target, want.target, `case ${i}: same target`); assert.deepEqual(got, want, `case ${i}`);
+    const walk = rnd() < 0.5 ? { x: 0, y: 0, mag: 0 } : { x: 0.6, y: -0.6, mag: 0.85 }, fire = rnd() < 0.5;
+    assert.equal(chooseAim(origin, dir, walk, fire, targets, world, opts).source, ((g) => g.aiming ? (Math.hypot(dir.x, dir.y) > 1e-6 ? 'explicit' : 'auto') : fire && walk.mag > 0.2 ? 'walk' : 'none')(want));
   }
 });

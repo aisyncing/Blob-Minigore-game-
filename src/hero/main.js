@@ -16,7 +16,7 @@ import { resolveWorld, circleVsCircle } from '../game/collide.js';
 import { stepVelocity } from '../game/movement.js';
 import { PelletSim, pelletPattern } from '../game/pellets.js';
 import { createShotgun } from '../game/shotgun.js';
-import { chooseAim, wantsFire } from '../game/assist.js';
+import { chooseAim } from '../game/assist.js';
 import { launchBlast } from '../game/blast.js';
 import { Target } from '../game/targets.js';
 import { createDirector } from '../game/waves.js';
@@ -24,9 +24,6 @@ import { createNav } from '../game/nav.js';
 import { createSpawner } from '../game/spawn.js';
 import { createHealth, createScore } from '../game/run.js';
 import { createTutorial } from '../game/tutorial.js';
-import { arrivalShake } from './arrival.js';
-import { hitPose } from './hitReaction.js';
-import { createClawView } from './clawView.js';
 import { RULES } from '../game/rules.js';
 import { mouseAim } from '../input/process.js';
 import { createInput } from '../input/source.js';
@@ -83,7 +80,7 @@ function readTuning() {
   P.aimFollow = tuning.get('aim.follow'); P.legsFollow = tuning.get('legs.follow'); P.squash = tuning.get('anim.squash'); P.lean = tuning.get('anim.lean'); P.bob = tuning.get('anim.bob'); P.stepLen = tuning.get('anim.stepLen');
   P.pellets = tuning.get('gun.pellets'); P.spread = tuning.get('gun.spread') * Math.PI / 180; P.bias = tuning.get('gun.bias'); P.damage = tuning.get('gun.damage'); P.range = tuning.get('gun.range');
   P.falloffStart = tuning.get('gun.falloffStart'); P.minDamage = tuning.get('gun.minDamage'); P.pelletSpeed = tuning.get('gun.pelletSpeed'); P.interval = tuning.get('gun.interval'); P.reload = tuning.get('gun.reload');
-  P.capacity = tuning.get('gun.capacity'); P.recoil = tuning.get('gun.recoil'); P.aimMode = ['manual', 'auto'][tuning.get('aim.mode')];
+  P.capacity = tuning.get('gun.capacity'); P.recoil = tuning.get('gun.recoil'); P.assistMode = ['manual', 'assist', 'auto'][tuning.get('assist.mode')]; P.assistCone = tuning.get('assist.cone'); P.assistStrength = tuning.get('assist.strength');
   P.camKick = tuning.get('fx.camKick'); P.hitPause = tuning.get('fx.hitPause'); P.rumble = tuning.get('fx.rumble') > 0.5; P.numbers = tuning.get('fx.numbers') > 0.5;
   P.camDist = tuning.get('cam.dist'); P.camTilt = tuning.get('cam.tilt'); P.camFollow = tuning.get('cam.follow'); P.camVelLead = tuning.get('cam.velLead'); P.camAimLead = tuning.get('cam.aimLead');
 }
@@ -120,18 +117,17 @@ dualsense.autoConnect();                                                        
 
 /* ------------------------------ the run: waves of critters, hearts, score ------------------------------ */
 const health = createHealth(), score = createScore(), director = createDirector();
-const hud = createHud(stage.camera), tutorialView = createTutorialView(stage.camera), claws = createClawView(stage.camera);
+const hud = createHud(stage.camera), tutorialView = createTutorialView(stage.camera);
 const bestKey = 'blobshooter.best';
 const loadBest = () => { try { return +localStorage.getItem(bestKey) || 0; } catch { return 0; } };
 const tutorial = createTutorial(), tutorialOff = /[?&]tutorial=off/.test(location.search);   // the first-run lesson (move, then shoot); ?tutorial=off skips it (automated tests)
 const run = { mode: /[?&]practice/.test(location.search) ? 'practice' : 'run', state: 'idle', overT: 0, best: loadBest(), time: 0 };   // mode: 'run' (survival) or 'practice' (just the dummies)
 const syncTargets = () => { targets.length = dummies.length; for (const c of critters) if (c.alive) targets.push(c); };
-function addCritter(c) { critters.push(c); views.set(c, new CritterView(arena.group, c, arrivalFx)); return c; }
+function addCritter(c) { critters.push(c); views.set(c, new CritterView(arena.group, c)); return c; }
 function clearCritters() { for (const c of critters) { views.get(c)?.dispose(); views.delete(c); } critters.length = 0; syncTargets(); }
 function setDummies(on) { for (const t of dummies) { t.alive = on; t.hp = t.maxHp; t.respawnT = on ? 2.5 : 1e9; t.deadFor = 0; views.get(t).group.visible = on; if (on) views.get(t).respawn(); } }
 function resetPlayer() { player.x = SPAWN.x; player.y = SPAWN.y; player.v.x = player.v.y = 0; player.kb.x = player.kb.y = 0; player.speed = 0; gun.reset(); pellets.clear(); }
 function startRun() {
-  hitT = Infinity;
   clearCritters(); director.reset(); health.reset(); score.reset(); run.state = run.mode === 'run' ? 'playing' : 'idle'; run.overT = 0; run.time = 0; hud.reset();
   resetPlayer(); pauseT = 0;
   tutorial.cancel(); if (run.mode === 'run' && !tutorialOff) tutorial.begin();      // a run that is still in the lesson starts it over; a finished lesson stays finished
@@ -144,11 +140,9 @@ function endRun() {
   const pts = score.state.points, isBest = pts > run.best; if (isBest) { run.best = pts; try { localStorage.setItem(bestKey, String(pts)); } catch { /* ignore */ } }
   hud.showOver(`Wave ${Math.max(1, director.state.wave)} · ${score.state.kills} kills · ${pts.toLocaleString()} points`, isBest ? 'New best score!' : `Best: ${run.best.toLocaleString()}`); heroes[selected].root.visible = true;
 }
-const hitState = { w: 0, guard: 0, kick: 0, dx: 0, dz: 0 };   // the hero's flinch: seconds since the last hit and the direction it shoved
-let hitT = Infinity;
 function hurtPlayer(c) {
   if (!health.hit(1)) return;
-  const dx = player.x - c.x, dy = player.y - c.y, d = Math.hypot(dx, dy) || 1; hitT = 0; hitState.dx = dx / d; hitState.dz = dy / d; claws.slash(player, dx / d, dy / d); player.kb.x += dx / d * RUN.hurtShove; player.kb.y += dy / d * RUN.hurtShove;
+  const dx = player.x - c.x, dy = player.y - c.y, d = Math.hypot(dx, dy) || 1; player.kb.x += dx / d * RUN.hurtShove; player.kb.y += dy / d * RUN.hurtShove;
   camera.shake(0.55); pauseT = Math.max(pauseT, 0.05); audio.sfx.hurt(); haptics.play('hurt'); fx.sparks(player.x, player.y, dx / d, dy / d, '#ff6b6b', 8);
   const vg = $('#vig'); vg.classList.add('hurt'); setTimeout(() => vg.classList.remove('hurt'), 260);
   if (health.dead) endRun();
@@ -167,17 +161,6 @@ function dummyDied(tg) {
   for (let i = 0; i < 22; i++) { const a = Math.random() * 6.28, sp = R2(2, 6); fx.emit(tg.x, 1, tg.y, Math.cos(a) * sp, R2(2, 6), Math.sin(a) * sp, R2(0.5, 0.9), R2(0.08, 0.16), ['#e8c85a', '#c9a66b', '#fff6e8', '#e85d5d'][i & 3], { g: 14, op: 1 }); }
   fx.ring(tg.x, tg.y, 2.6, '#ffd23f', 0.5);
 }
-/** A critter arriving, as in Minigore: it breaks the ground in a spray of dirt, or lands from above with a thump and a ring; the camera shakes a little, less the further it is. */
-const arrivalFx = {
-  burst(c) {
-    for (let i = 0; i < 7; i++) { const a = Math.random() * 6.28, sp = R2(1.5, 3.6); fx.emit(c.x, 0.1, c.y, Math.cos(a) * sp, R2(2, 4.5), Math.sin(a) * sp, R2(0.35, 0.65), R2(0.06, 0.13), ['#8a6b43', '#6b5233', '#a98b5a'][i % 3], { g: 14, op: 1 }); }
-    fx.ring(c.x, c.y, c.r * 2.6, '#c9a66b', 0.35);
-  },
-  land(c, how) {
-    if (how === 'drop') { fx.ring(c.x, c.y, c.r * 3.4, '#c9a66b', 0.45); fx.dust(c.x, c.y, 1, 0, 0.7); fx.dust(c.x, c.y, -1, 0, 0.7); }
-    const d = Math.hypot(c.x - player.x, c.y - player.y), s = arrivalShake(c.tier, how, d); if (s > 0) camera.shake(s);
-  },
-};
 /** A critter's strike (landed or dodged): the giant's slam rings the ground and thumps the camera (less the further away it is); smaller ones kick up dust. */
 function strikeFx(c) {
   const dx = Math.sin(c.heading), dy = Math.cos(c.heading), hx = c.x + dx * c.r * 1.15, hy = c.y + dy * c.r * 1.15;
@@ -236,7 +219,7 @@ function onHit(h) {
 }
 
 /* ------------------------------ simulation (fixed 120 Hz) ------------------------------ */
-let prevFire = false, firing = false;
+let prevFire = false;
 function simStep(h) {
   if (mode !== 'play') { input.consumeTap(); return; }      // taps made on menus must not fire a shot when play starts
   if (run.state === 'over') { input.consumeTap(); run.overT += h; return; }
@@ -257,18 +240,16 @@ function simStep(h) {
   let explicit = { x: 0, y: 0 };
   if (snap.mouseAim) { const a = mouseAim(player, input.mouse, { x: player.aimX, y: player.aimY }); explicit = { x: a.x, y: a.y }; }
   else if (snap.aim.mag > 0.02) explicit = { x: snap.aim.x / snap.aim.mag, y: snap.aim.y / snap.aim.mag };
-  const aimMode = snap.mouseAim ? 'manual' : P.aimMode;
-  firing = wantsFire({ fire: snap.fire, aimMag: snap.aim.mag, mouseAim: snap.mouseAim }, aimMode);      // Minigore: in manual the aim stick fires too
-  const helped = chooseAim(player, explicit, snap.move, firing, targets, arena.world, { mode: aimMode, range: P.range + RULES.aim.rangePad });
-  if (helped.aiming) { player.aimX = helped.x; player.aimY = helped.y; player.hasAim = true; } else player.hasAim = firing;   // firing without any aim keeps the last direction
+  const helped = chooseAim(player, explicit, snap.move, snap.fire, targets, arena.world, { mode: snap.mouseAim ? 'manual' : P.assistMode, coneDeg: P.assistCone, strength: P.assistStrength, range: P.range + RULES.aim.rangePad });
+  if (helped.aiming) { player.aimX = helped.x; player.aimY = helped.y; player.hasAim = true; } else player.hasAim = snap.fire;   // firing without any aim keeps the last direction
   player.assistTarget = helped.target;
 
   // the gun
   gun.setParams({ capacity: P.capacity, interval: P.interval, reload: P.reload });      // a changed reload time only applies to the NEXT reload
-  if (firing && !prevFire && (gun.reloading || gun.state.ammo <= 0)) haptics.dry();       // pulling a trigger that cannot fire: a small dry tick
-  prevFire = firing;
+  if (snap.fire && !prevFire && (gun.reloading || gun.state.ammo <= 0)) haptics.dry();       // pulling a trigger that cannot fire: a small dry tick
+  prevFire = snap.fire;
   const reloadKey = input.keys.has('KeyR') || !!snap.buttons[2]?.pressed;
-  for (const e of gun.update(h, { fire: firing, reload: reloadKey })) {
+  for (const e of gun.update(h, { fire: snap.fire, reload: reloadKey })) {
     if (e.type === 'shot') { shoot(e.barrel, e.ammoLeft); tutorial.onShot(); }
     else if (e.type === 'reloadStart') audio.sfx.open();
     else if (e.type === 'reloadDone') haptics.reload('grab');                     // a tiny tick: the gun is ready
@@ -392,9 +373,8 @@ function frame(now) {
 
   if (mode === 'compare') turntable.update(dtv, clock, selected, P, view);
   else {
-    heroes[selected].update(dtv, { x: player.x, y: player.y, vx: player.vx, vy: player.vy, speed: player.speed, aimYaw: player.hasAim ? Math.atan2(player.aimX, player.aimY) : null, reload: gun.progress, spent: [gun.state.spent[1], gun.state.spent[0]], hit: Object.assign(hitState, hitPose(hitT)) }, P);
-    hitT += dtv;
-    shotViz.update({ player, aiming: player.hasAim || firing, mouseAim: snap.mouseAim, mouse: input.mouse, P, reach: muzzleReach(), pellets: pellets.pellets });   // aim cone shows spread, range, and the full-damage zone
+    heroes[selected].update(dtv, { x: player.x, y: player.y, vx: player.vx, vy: player.vy, speed: player.speed, aimYaw: player.hasAim ? Math.atan2(player.aimX, player.aimY) : null, reload: gun.progress, spent: [gun.state.spent[1], gun.state.spent[0]] }, P);
+    shotViz.update({ player, aiming: player.hasAim || snap.fire, mouseAim: snap.mouseAim, mouse: input.mouse, P, reach: muzzleReach(), pellets: pellets.pellets });   // aim cone shows spread, range, and the full-damage zone
     hud.ammo(gun, P.capacity);
   }
   for (const t of dummies) views.get(t).update(dtv, clock);
@@ -402,7 +382,7 @@ function frame(now) {
   if (mode === 'play') {
     const inRun = run.mode === 'run';
     hud.update({ inRun, playing: run.state === 'playing', health, score, director, critters, player });
-    tutorialView.update(tutorial.state.stage, player, snap, P.aimMode);
+    tutorialView.update(tutorial.state.stage, player, snap);
     heroes[selected].root.visible = !inRun || !(health.invulnerable && run.state === 'playing' && Math.floor(clock * 14) % 2 === 0);      // the hero flickers while it cannot be hurt
   }
   fx.update(dt); camera.update(Math.max(realDt, 1e-4), mode, { player, P, mouseAim: snap.mouseAim, mouse: input.mouse, aimMag: snap.aim.mag }); stage.render();

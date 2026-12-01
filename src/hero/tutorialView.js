@@ -14,13 +14,12 @@ export function createTutorialView(camera) {
   let device = null;                                   // the device the player last used: 'pad' | 'kb'
   return {
     /** stage: the tutorial's stage; snap: the input snapshot; player: {x, y} on the ground */
-    update(stage, player, snap, aimMode = 'manual') {
+    update(stage, player, snap) {
       const show = stage === 'move' || stage === 'shoot';
       put('show', show, v => el.classList.toggle('show', v));
       if (!show) return;                               // during the pause between the two steps the card fades out on its last picture
       if (snap.source === 'keyboard') device = 'kb'; else if (snap.source === 'controller') device = 'pad';
       put('dev', device || (snap.pad?.connected ? 'pad' : 'kb'), v => { el.dataset.dev = v; });
-      put('aim', aimMode, v => { el.dataset.aim = v; });
       put('step', stage, v => { el.dataset.step = v; cap.textContent = CAP[v]; });
       _v.set(player.x, 0, player.y).project(camera);
       const sx = (_v.x * 0.5 + 0.5) * innerWidth, sy = (-_v.y * 0.5 + 0.5) * innerHeight;

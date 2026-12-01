@@ -11,12 +11,12 @@ Everything needed to take over this project. Read this first, then `docs/iterati
 npm install
 npm run build          # dist/hero.html (the game), dist/index.html (controller lab), dist/hero-artifact.html (fragment for embedding)
 npm run serve          # http://localhost:8080/hero.html
-npm test               # 297 unit tests (node:test), a few seconds
+npm test               # 274 unit tests (node:test), a few seconds
 npm run test:browser   # Playwright tests with a simulated controller (slow; headless runs at only 4-10 fps)
 npm run golden -- out/new out/ref   # golden master: record a scripted session, compare against an earlier recording
 npm run bench          # simulation hot-path micro-benchmark (Node)
 npm run perf           # JS cost per frame in the real page, wave-10 crowd
-npm run bot            # headless survival bot: waves, hits, stuck critters, spawn distances (docs/iteration-4-plan.md); --aim perfect|auto|manual models the two Minigore aim modes (docs/iteration-5-plan.md)
+npm run bot            # headless survival bot: waves, hits, stuck critters, spawn distances (docs/iteration-4-plan.md)
 npm run perf:crowd     # real page at 40/100/150 critters: JS per frame, draw calls, triangles
 node tools/critter-lineup.mjs dist/hero.html out [poseFn]   # 6 critters (2 per size) in a fixed deterministic scene, for old-vs-new image diffs
 node tools/critter-sheet.mjs dist/hero.html out walk|attack # contact sheets: a walk cycle or an attack, 8-12 frames per size, from a low side camera
@@ -102,10 +102,3 @@ rumble / triggers. `src/hero/` is everything you see, plus `main.js`, which wire
 
 ## Git
 Branch `claude/bold-rubin-qa5cd9` holds all work (commits end with a Claude co-author trailer). Do not force-push; merge `main` into it if it diverges. Do not open a pull request unless the owner asks.
-
-## Iteration 5 (feel fixes) in short
-Plan and phase log: `docs/iteration-5-plan.md`; owner feedback and the order of what is next: `docs/roadmap-v2.md`.
-- Aiming copies Minigore: **Manual** (default; the right stick aims AND fires, release stops; RT also fires; the mouse is always manual) or **Auto-aim** (hold fire; a target is picked by threat first: wind-up beats giant beats mid beats mini, nearest breaks ties). One setting, `aim.mode`. The old cone/strength "assist" and its sliders are gone (`src/game/assist.js`: `aimAuto`, `wantsFire`, `chooseAim`). Tests that hold the aim stick and pull the trigger for ONE shot must use Auto-aim or release the stick (haptics-feel and range do).
-- Spawns: a bright ring closes in on the landing spot with a glowing fill (>= 1.1 s warning), then dirt bursts (climb) or the critter drops and lands with a ring, dust and a small capped camera shake (`src/hero/arrival.js`).
-- Being hit: the hero flinches (body lean, gun jerk, the free hand flung up and out; `src/hero/hitReaction.js` + `Hero.#hitReaction`), claw slashes flash on the hero (`clawView.js`), the screen edge goes red.
-- Not done (Iteration 7 and later): machine gun with unlimited ammo, weapon crates, dual wield, launchers, clover beast mode; enemy variety (Iteration 6); new arenas (8); nights, bosses and the long-term loop (9).
