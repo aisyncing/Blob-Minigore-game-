@@ -435,7 +435,7 @@ function choose(i) {
 // the button always names the hero that is selected right now, however it was selected (card, 1/2/3, controller)
 function updateModeButton() { $('#bMode').textContent = mode === 'compare' ? `Play as ${heroes[selected].d.name}` : mode === 'run' ? 'Compare designs' : 'Compare designs'; }
 function setMode(m) {
-  mode = m; gamePaused = false; updateModeButton();
+  beastT = 0; mode = m; gamePaused = false; updateModeButton();
   const inArena = m === 'play' || m === 'run';
   arena.setVisible(inArena); arena.startPad.visible = m === 'play'; showGroup.visible = m === 'compare'; aimGroup.visible = cross.visible = m === 'play'; tracer.visible = inArena;
   heroes.forEach((h, k) => { h.setVisible(m === 'compare' || k === selected); h.reloadPrev = -1; });
@@ -452,6 +452,7 @@ function setMode(m) {
 }
 /** a fresh survival run: full hearts, empty arena, hero back on the spawn */
 function startRun() {
+  beastT = 0;
   sess.reset(tuning.get('run.hearts') | 0 || 3); lock.target = null; fireHold = 0; gamePaused = false; runWeapon = 'pistol'; syncWeapon();
   furries.clear(); furries.setVisible(true); gun.reset(); pellets.clear();
   player.x = SPAWN.x; player.y = SPAWN.y; player.v.x = player.v.y = 0; player.kb.x = player.kb.y = 0; player.speed = 0; player.hasAim = false;
@@ -468,13 +469,14 @@ function updateHint() {
   $('#hint').innerHTML = mode === 'compare'
     ? '<b>1</b><b>2</b><b>3</b> choose · <b>Enter</b> or Play button to run. <b>Training</b> for the range.<br>Controller: <b>D-pad</b>/<b>LB</b><b>RB</b> choose · <b>A</b> play · <b>Y</b> training range.'
     : mode === 'run'
-    ? '<b>WASD</b> move · hold <b>click</b> to fire (it aims itself) · <b>Esc</b> pause<br>Controller: left stick moves · <b>R2</b> fires at the nearest furry · <b>Start</b> pause.'
+    ? '<b>WASD</b> move · hold <b>click</b> to fire (it aims itself) · <b>Esc</b> pause · <b>B</b> beast mode<br>Controller: <b>Y</b> beast mode · left stick moves · <b>R2</b> fires at the nearest furry · <b>Start</b> pause.'
     : '<b>WASD</b> move · mouse aims · <b>click</b> fires · <b>R</b> reloads · <b>C</b> back to hero select<br>Controller: sticks move and aim · <b>RT</b> fires · <b>B</b> back.';
 }
 $('#bMode').onclick = () => setMode(mode === 'compare' ? 'run' : 'compare');
 addEventListener('keydown', e => {
   if (e.repeat) return; audio.unlock();
   if (e.code === 'Digit1') choose(0); else if (e.code === 'Digit2') choose(1); else if (e.code === 'Digit3') choose(2);
+  else if (e.code === 'KeyB') toggleBeast();
   else if (e.code === 'KeyC') setMode(mode === 'compare' ? 'play' : 'compare');
   else if (e.code === 'Enter' && mode === 'compare') setMode('run');
   else if (e.code === 'Enter' && mode === 'play') setMode('run');
@@ -644,6 +646,14 @@ function updateCamera(dt) {
 }
 
 /* ------------------------------ loop ------------------------------ */
+/* beast mode: B (or Y on the controller, in play and run) toggles it. 12 s, with the last 3 s as a warning. Looks only for now: no invincibility or pickups yet. */
+const BEAST_SECONDS = 12, BEAST_WARN = 3; let beastT = 0, prevY = false;
+function toggleBeast() { beastT = beastT > 0 ? 0 : (mode === 'compare' ? 1e9 : BEAST_SECONDS); }
+function updateBeast(dt) {
+  if (mode !== 'compare' && !gamePaused) beastT = Math.max(0, beastT - dt);
+  const on = beastT > 0, warn = on && beastT < BEAST_WARN;
+  heroes.forEach((h, k) => h.setBeast(on && (mode === 'compare' || k === selected), warn));
+}
 const ft = []; let last = performance.now(), acc = 0, steps = 0, clock = 0;
 const _col = new THREE.Color(), _mat = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler();
 function frame(now) {
@@ -654,6 +664,8 @@ function frame(now) {
   clock += dt; acc += dt;
   if (input.mouse.inside) { const w = groundPoint(lastClient.x, lastClient.y); if (w) { input.mouse.x = w.x; input.mouse.y = w.y; } }
   input.sample(now); menuStep(); readTuning();
+  { const y = !!snap.buttons[3]?.pressed; if (y && !prevY && mode !== 'compare') toggleBeast(); prevY = y; }
+  updateBeast(dt);
   steps = 0; while (acc >= STEP) { simStep(STEP); acc -= STEP; steps++; }
   { const c = calib.update(realDt); if (c) driveCalibration(c); updateLights(realDt); }
   haptics.update({ weapon: weaponId(), mode: mode === 'run' && (gamePaused || sess.run.over) ? 'menu' : mode, reloading: gun.reloading, ammo: gun.state.ammo, capacity: P.capacity });      // adaptive trigger feel follows the gun

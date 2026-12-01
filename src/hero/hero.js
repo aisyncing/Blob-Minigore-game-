@@ -11,6 +11,7 @@ import { cloneRig } from './rigAsset.js';
 import { reloadPose, crossed, smooth as ease } from './reload.js';
 import { toon, clamp, R2 } from '../engine/stage.js';
 import { buildWeaponModel, torsoToGunRoot } from './weaponModels.js';
+import { createBeast } from './beast.js';
 
 const _v = new THREE.Vector3();
 
@@ -51,8 +52,12 @@ export class Hero {
     this.legYaw = Math.PI; this.aimYaw = Math.PI; this.phase = 0; this.stepN = 0; this.t = Math.random() * 10;
     this.s = 0; this.sv = 0; this.prevSpeed = 0; this.accSm = 0; this.lag = { x: 0, z: 0, vx: 0, vz: 0 };
     this.blinkT = 2; this.blinkHold = 0; this.onStep = null;
+    // beast mode: b is a springy 0..1 transformation progress (it overshoots a little for a pop)
+    this.beast = createBeast({ key: this.key }, fx, this); this.bOn = false; this.bWarn = false; this.b = 0; this.bv = 0;
     this.setVisible(false);
   }
+  /** Turn beast mode on or off. warn: it is about to wear off. */
+  setBeast(on, warn = false) { this.bOn = on; this.bWarn = on && warn; }
   setVisible(v) { this.root.visible = v; }
   /**
    * How battered the hero looks: 0 healthy, 1 lost the head piece (it flies off and lies on the ground), 2 and up bandaged as well.
@@ -145,6 +150,10 @@ export class Hero {
     this.blinkT -= dt; if (this.blinkT < 0) { this.blinkHold = 0.13; this.blinkT = R2(2, 4.5); } this.blinkHold = Math.max(0, this.blinkHold - dt);
     for (const m of this.d.blink) { m.userData.sy ??= m.scale.y; m.scale.y = m.userData.sy * (this.blinkHold > 0 ? 0.1 : 1); }
     this.d.secondary(dt, this.t, { lx, lz, speedF });
+    this.bv += (110 * ((this.bOn ? 1 : 0) - this.b) - 8 * this.bv) * dt; this.b += this.bv * dt;
+    if (!this.bOn && this.b < 0.002 && Math.abs(this.bv) < 0.02) this.b = this.bv = 0;
+    if (this.b !== 0 || this.bOn) this.beast.update(dt, this.t, this.b, this.bWarn, { lx, lz, speedF });
+    this.root.scale.setScalar(1 + (this.beast.size - 1) * this.b);
 
     // arms + gun: scrub the authored clips. Reload progress comes straight from the gun's state, so animation, sounds and ammo never drift apart.
     const rl = s.reload ?? -1, pose = reloadPose(rl);
