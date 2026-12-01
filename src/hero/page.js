@@ -1,7 +1,7 @@
 // The game page's markup: canvas, HUD, menus, the tuning panel and the controller setup screen. main.js mounts it; the modules
 // that drive each part look their elements up by id.
 export const PAGE = `
-<canvas id="c" tabindex="0"></canvas><div id="vig"></div>
+<canvas id="c" tabindex="0"></canvas><div id="vig"></div><div id="claw"><svg viewBox="0 0 120 120" width="120" height="120"><path d="M30 6 L58 114" /><path d="M56 2 L84 110" /><path d="M82 8 L108 116" /></svg></div>
 <div id="top">
   <button id="bMode" class="primary">Play</button>
   <button id="bPad">Controller</button>

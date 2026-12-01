@@ -28,7 +28,7 @@ assert.equal(rBlock(await lastR()), '25 28 00 04', 'ready, first barrel: weapon 
 const rep0 = await lastR(); assert.equal(rep0.data.length, 62, 'USB report: 62 bytes after the id'); assert.equal(rep0.data[0] & 0x03, 0, 'motors are not touched by the trigger report');
 
 // aim the player at nothing in particular; fire the FIRST barrel with the trigger
-await page.evaluate(() => { const H = __hero; H.targets.forEach(t => { t.alive = false; t.respawnT = 1e9; }); H.gun.reset(); window.__rumble = []; window.__hidLog.length = 0; for (const k of ['fx.vibShoot', 'fx.vibReload', 'fx.vibWalk']) __hero.tuning.set(k, 10); });
+await page.evaluate(() => { const H = __hero; H.tuning.set('aim.mode', 1); /* fire button only: in Manual the aim stick fires by itself */ H.targets.forEach(t => { t.alive = false; t.respawnT = 1e9; }); H.gun.reset(); window.__rumble = []; window.__hidLog.length = 0; for (const k of ['fx.vibShoot', 'fx.vibReload', 'fx.vibWalk']) __hero.tuning.set(k, 10); });
 await g.pad({ axes: [0, 0, 0, -1] }); await pullOnce();
 await page.waitForFunction(() => window.__motors().length >= 1);
 const first = (await rumbles())[0]; assert.ok(first.s >= 0.99 && first.w >= 0.69, 'first barrel: hard thump ' + JSON.stringify(first));

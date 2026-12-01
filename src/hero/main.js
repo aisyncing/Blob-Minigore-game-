@@ -25,6 +25,8 @@ import { createSpawner } from '../game/spawn.js';
 import { createHealth, createScore } from '../game/run.js';
 import { createTutorial } from '../game/tutorial.js';
 import { arrivalShake } from './arrival.js';
+import { hitPose } from './hitReaction.js';
+import { createClawView } from './clawView.js';
 import { RULES } from '../game/rules.js';
 import { mouseAim } from '../input/process.js';
 import { createInput } from '../input/source.js';
@@ -118,7 +120,7 @@ dualsense.autoConnect();                                                        
 
 /* ------------------------------ the run: waves of critters, hearts, score ------------------------------ */
 const health = createHealth(), score = createScore(), director = createDirector();
-const hud = createHud(stage.camera), tutorialView = createTutorialView(stage.camera);
+const hud = createHud(stage.camera), tutorialView = createTutorialView(stage.camera), claws = createClawView(stage.camera);
 const bestKey = 'blobshooter.best';
 const loadBest = () => { try { return +localStorage.getItem(bestKey) || 0; } catch { return 0; } };
 const tutorial = createTutorial(), tutorialOff = /[?&]tutorial=off/.test(location.search);   // the first-run lesson (move, then shoot); ?tutorial=off skips it (automated tests)
@@ -129,6 +131,7 @@ function clearCritters() { for (const c of critters) { views.get(c)?.dispose(); 
 function setDummies(on) { for (const t of dummies) { t.alive = on; t.hp = t.maxHp; t.respawnT = on ? 2.5 : 1e9; t.deadFor = 0; views.get(t).group.visible = on; if (on) views.get(t).respawn(); } }
 function resetPlayer() { player.x = SPAWN.x; player.y = SPAWN.y; player.v.x = player.v.y = 0; player.kb.x = player.kb.y = 0; player.speed = 0; gun.reset(); pellets.clear(); }
 function startRun() {
+  hitT = Infinity;
   clearCritters(); director.reset(); health.reset(); score.reset(); run.state = run.mode === 'run' ? 'playing' : 'idle'; run.overT = 0; run.time = 0; hud.reset();
   resetPlayer(); pauseT = 0;
   tutorial.cancel(); if (run.mode === 'run' && !tutorialOff) tutorial.begin();      // a run that is still in the lesson starts it over; a finished lesson stays finished
@@ -141,9 +144,11 @@ function endRun() {
   const pts = score.state.points, isBest = pts > run.best; if (isBest) { run.best = pts; try { localStorage.setItem(bestKey, String(pts)); } catch { /* ignore */ } }
   hud.showOver(`Wave ${Math.max(1, director.state.wave)} · ${score.state.kills} kills · ${pts.toLocaleString()} points`, isBest ? 'New best score!' : `Best: ${run.best.toLocaleString()}`); heroes[selected].root.visible = true;
 }
+const hitState = { w: 0, guard: 0, kick: 0, dx: 0, dz: 0 };   // the hero's flinch: seconds since the last hit and the direction it shoved
+let hitT = Infinity;
 function hurtPlayer(c) {
   if (!health.hit(1)) return;
-  const dx = player.x - c.x, dy = player.y - c.y, d = Math.hypot(dx, dy) || 1; player.kb.x += dx / d * RUN.hurtShove; player.kb.y += dy / d * RUN.hurtShove;
+  const dx = player.x - c.x, dy = player.y - c.y, d = Math.hypot(dx, dy) || 1; hitT = 0; hitState.dx = dx / d; hitState.dz = dy / d; claws.slash(player, dx / d, dy / d); player.kb.x += dx / d * RUN.hurtShove; player.kb.y += dy / d * RUN.hurtShove;
   camera.shake(0.55); pauseT = Math.max(pauseT, 0.05); audio.sfx.hurt(); haptics.play('hurt'); fx.sparks(player.x, player.y, dx / d, dy / d, '#ff6b6b', 8);
   const vg = $('#vig'); vg.classList.add('hurt'); setTimeout(() => vg.classList.remove('hurt'), 260);
   if (health.dead) endRun();
@@ -387,7 +392,8 @@ function frame(now) {
 
   if (mode === 'compare') turntable.update(dtv, clock, selected, P, view);
   else {
-    heroes[selected].update(dtv, { x: player.x, y: player.y, vx: player.vx, vy: player.vy, speed: player.speed, aimYaw: player.hasAim ? Math.atan2(player.aimX, player.aimY) : null, reload: gun.progress, spent: [gun.state.spent[1], gun.state.spent[0]] }, P);
+    heroes[selected].update(dtv, { x: player.x, y: player.y, vx: player.vx, vy: player.vy, speed: player.speed, aimYaw: player.hasAim ? Math.atan2(player.aimX, player.aimY) : null, reload: gun.progress, spent: [gun.state.spent[1], gun.state.spent[0]], hit: Object.assign(hitState, hitPose(hitT)) }, P);
+    hitT += dtv;
     shotViz.update({ player, aiming: player.hasAim || firing, mouseAim: snap.mouseAim, mouse: input.mouse, P, reach: muzzleReach(), pellets: pellets.pellets });   // aim cone shows spread, range, and the full-damage zone
     hud.ammo(gun, P.capacity);
   }
