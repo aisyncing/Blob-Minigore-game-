@@ -42,8 +42,8 @@ export function rumblePattern(name, scale = 1) {
   return p.map(s => ({ at: s.at, strong: c(s.strong), weak: c(s.weak), ms: s.ms }));
 }
 
-/** Which blast pattern for a shot: the first barrel (or a one-shell gun) hits hardest, the second is lighter. */
-export const barrelPattern = (ammoLeft, capacity) => (capacity > 1 && ammoLeft === 0 ? 'barrel2' : 'barrel1');
+/** Which blast pattern for a shot: the first barrel (or a one-shell gun) hits hardest, the second is lighter. A magazine gun (the pistol) hits the same every time. */
+export const barrelPattern = (ammoLeft, capacity) => (capacity === 2 && ammoLeft === 0 ? 'barrel2' : 'barrel1');
 
 /* ------------------------------ adaptive trigger feel ------------------------------ */
 const OFF = { effect: 'off' };
@@ -63,7 +63,7 @@ export function triggerPlan({ mode, reloading, ammo, capacity, kick = false }) {
   if (mode !== 'play') return { right: OFF, left: OFF };
   if (kick) return { right: TRIGGER_FEEL.kick, left: OFF };
   if (reloading || ammo <= 0) return { right: TRIGGER_FEEL.locked, left: OFF };
-  return { right: ammo >= capacity ? TRIGGER_FEEL.first : TRIGGER_FEEL.second, left: OFF };
+  return { right: ammo >= capacity || capacity > 2 ? TRIGGER_FEEL.first : TRIGGER_FEEL.second, left: OFF };     // a magazine gun keeps one steady wall
 }
 
 /* ------------------------------ the conductor ------------------------------ */

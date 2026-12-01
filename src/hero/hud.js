@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { $ } from './page.js';
 import { PALETTE } from './critter.js';
+import { isHorde } from '../game/waves.js';
 
 const HEART = '<svg viewBox="0 0 24 22" width="26" height="24"><path d="M12 21C5 15 1 11.5 1 7a5.5 5.5 0 0 1 11-1.2A5.5 5.5 0 0 1 23 7c0 4.500-4 8-11 14z"/></svg>';
 const ARROWS = 14, PINS = 3;
@@ -77,7 +78,7 @@ export function createHud(camera) {
       put('points', Math.round(shown), p => { el.score.textContent = p.toLocaleString(); if (p > 0) { el.scoreBox.classList.add('pop'); setTimeout(() => el.scoreBox.classList.remove('pop'), 120); } });
       put('combo', score.state.chain >= 2 ? `x${score.mult} · ${score.state.chain} chain` : '', c => { el.combo.textContent = c; });
       const left = critters.reduce((n, c) => n + (c.state === 'dead' ? 0 : 1), 0) + director.state.queue.length, w = director.state.wave;
-      put('wave', w ? `Wave ${w} · ${left} left` : 'Get ready', t => { el.wave.textContent = t; });
+      put('wave', w ? `WAVE ${w}${isHorde(w) ? ' · HORDE' : ''} · ${left} left` : 'GET READY', t => { el.wave.textContent = t; el.wave.classList.toggle('horde', /HORDE/.test(t)); });
       arrows(critters, player); crates(crateList, player);
     },
     banner(title, sub = '') { const b = el.banner; b.querySelector('b').textContent = title; b.querySelector('small').textContent = sub; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); },

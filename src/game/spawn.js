@@ -12,7 +12,7 @@
 // inside the arena and not within `clearance` of any wall or prop; reachable by that size (when a route map is given); and every critter
 // gets a visible warning of at least one second before it appears (`warn`). A pattern that cannot place a critter falls back to scatter.
 import { RULES } from './rules.js';
-import { Critter, TIERS } from './critters.js';
+import { Critter, TIERS, rampAt, lungeChance } from './critters.js';
 
 export const PATTERNS = ['zones', 'scatter', 'ring', 'line', 'cluster'];
 /** How many spawn areas are open at once in wave n: one in wave 1, then more every other wave, up to four. */
@@ -105,10 +105,14 @@ export function createSpawner({ world, nav = null, rand = Math.random, rules = R
     /** One critter of this size arrives now. Returns an array (one Critter), placed by the wave's pattern, with the fairness rules applied. */
     spawn(tier, p) {
       let pos = PLACE[wave.pattern](tier, p) || (wave.pattern !== 'zones' ? zones(tier, p) : null) || ring(tier, p) || scatter(tier, p);      // anything that cannot be placed falls back to a zone near the hero, then the ring, and only then to random
-      if (!pos) pos = { x: R2(bd.minX + R.edgeMargin, bd.maxX - R.edgeMargin), y: R2(bd.minY + R.edgeMargin, bd.maxY - R.edgeMargin) };   // nowhere valid at all (cannot happen in the real arena): the original last resort
+      if (!pos) {                                                    // nothing passed every rule (a giant near a wall, say): any open spot at least minDistance away, else the open spot furthest from the hero
+        let bestD = -1; for (let i = 0; i < 80; i++) { const x = R2(bd.minX + R.edgeMargin, bd.maxX - R.edgeMargin), y = R2(bd.minY + R.edgeMargin, bd.maxY - R.edgeMargin); if (!clearSpot(x, y, TIERS[tier].r)) continue; const d = Math.hypot(x - p.x, y - p.y); if (d > bestD) { bestD = d; pos = { x, y }; if (d >= R.minDistance) break; } }
+        if (!pos) pos = { x: R2(bd.minX + R.edgeMargin, bd.maxX - R.edgeMargin), y: R2(bd.minY + R.edgeMargin, bd.maxY - R.edgeMargin) };       // nowhere open at all (cannot happen in the real arena)
+      }
       wave.idx++; wave.placed.push({ x: pos.x, y: pos.y, r: TIERS[tier].r, t: wave.clock });
       const drop = wave.n >= R.dropFromWave && rand() < R.dropChance;
-      return [new Critter({ tier, x: pos.x, y: pos.y, warn: R.warn, rise: drop ? R.dropRise : 0.45, entrance: drop ? 'drop' : 'rise', rand })];
+      const k = rampAt(wave.n), lunge = tier !== 'big' && rand() < lungeChance(wave.n);       // later waves: faster, tougher, and some of them pounce
+      return [new Critter({ tier, x: pos.x, y: pos.y, warn: R.warn, rise: drop ? R.dropRise : 0.45, entrance: drop ? 'drop' : 'rise', speedK: k.speed, hpK: k.hp, lunge, rand })];
     },
   };
 }

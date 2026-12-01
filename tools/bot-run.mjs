@@ -1,10 +1,10 @@
 // Headless survival bot: plays whole runs of the real game rules (director, critters, hearts, collisions) at 120 Hz with no rendering, many
-// runs in seconds, and reports what a designer needs: how far a kiting shotgun bot gets, hits taken per wave, how long waves take to clear,
+// runs in seconds, and reports what a designer needs: how far a kiting pistol bot gets, hits taken per wave, how long waves take to clear,
 // critters that get STUCK (alive and chasing but not getting anywhere), and how close/fast spawns are to the player.
 //   node tools/bot-run.mjs [--seeds 10] [--seconds 180] [--skill good|average|sloppy|passive] [--json]
 // The bot is simple on purpose: it backs away from the crowd, keeps ~7 units off, and fires at the nearest critter it can see.
 import { buildWorld, BOUNDS, SPAWN } from '../src/game/layout.js';
-import { createDirector } from '../src/game/waves.js';
+import { createDirector, paceFor } from '../src/game/waves.js';
 import { createHealth } from '../src/game/run.js';
 import { RULES } from '../src/game/rules.js';
 import { resolveWorld } from '../src/game/collide.js';
@@ -14,8 +14,9 @@ import { createNav } from '../src/game/nav.js';
 import { createSpawner } from '../src/game/spawn.js';
 
 // how the bot plays: flee = distance at which it backs away from critters, engage = distance it walks toward the crowd when nothing is near,
-// gun = seconds between blasts, noise = size of its random wobble (a human is never a perfect kiter)
-export const SKILLS = { good: { flee: 8, engage: 9, gun: 0.45, noise: 0 }, passive: { flee: 0, engage: 1e9, gun: 0.8, noise: 0 }, average: { flee: 5.5, engage: 7, gun: 0.6, noise: 0.6 }, sloppy: { flee: 3.5, engage: 6, gun: 0.8, noise: 1 } };
+// gun = seconds between shots, acc = how often a shot at point-blank is a hit (it falls off with distance, and a spraying player is worse), noise = size of its random wobble (a human is never a perfect kiter)
+export const SKILLS = { good: { flee: 8, engage: 9, gun: 0.26, acc: 1.0, noise: 0 }, passive: { flee: 0, engage: 1e9, gun: 0.36, acc: 0.92, noise: 0 }, average: { flee: 5.5, engage: 7, gun: 0.3, acc: 0.8, noise: 0.6 }, sloppy: { flee: 3.5, engage: 6, gun: 0.36, acc: 0.58, noise: 1 } };
+export const PISTOL = { damage: 18, mag: 9, reload: 1.1, range: 14 };
 const STEP = 1 / RULES.sim.hz, PLAYER_R = 0.6;
 const mulberry = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const live = c => c.state === 'chase' || c.state === 'windup' || c.state === 'recover';
@@ -24,12 +25,12 @@ const live = c => c.state === 'chase' || c.state === 'windup' || c.state === 're
 export function runBot({ seed = 1, seconds = 180, skill = 'good', hooks = {} } = {}) {
   const K = SKILLS[skill]; let wobX = 0, wobY = 0, wobT = 0;
   const rand = mulberry(seed), R2 = (a, b) => a + rand() * (b - a), world = buildWorld();
-  const p = { x: SPAWN.x, y: SPAWN.y, r: PLAYER_R, v: { x: 0, y: 0 } }, health = createHealth(), director = hooks.director ? hooks.director(rand) : createDirector({ rand });
+  const p = { x: SPAWN.x, y: SPAWN.y, r: PLAYER_R, v: { x: 0, y: 0 } }, health = createHealth(), director = hooks.director ? hooks.director(rand) : createDirector({ rand, pace: paceFor });
   const critters = [], nav = hooks.nav === false ? null : createNav(world);
   const spawner = createSpawner({ world, nav, rand });
   const spawn = hooks.spawn || ((tier, { p }) => spawner.spawn(tier, p));
   const m = { seed, skill, endedBy: 'time', t: 0, wave: 0, kills: 0, hits: 0, shots: 0, spawns: 0, minSpawnDist: Infinity, closeSpawns: 0, ambushHits: 0, stuck: [], waves: [], patterns: [], drops: 0, peakLive: 0 };
-  let cur = null, gunT = 0, t = 0;
+  let cur = null, gunT = 0, t = 0, mag = PISTOL.mag, reloadT = 0;
   const born = new Map(), anchor = new Map(), flagged = new Set();
   for (; t < seconds; t += STEP) {
     // ---- the bot: back away from the crowd, hold ~7 units from the nearest, shoot the nearest critter in sight
@@ -41,11 +42,12 @@ export function runBot({ seed = 1, seconds = 180, skill = 'good', hooks = {} } =
     const edge = 3.5; if (p.x < BOUNDS.minX + edge) sx += 0.6; if (p.x > BOUNDS.maxX - edge) sx -= 0.6; if (p.y < BOUNDS.minY + edge) sy += 0.6; if (p.y > BOUNDS.maxY - edge) sy -= 0.6;
     const sm = Math.hypot(sx, sy); stepVelocity(p.v, sm > 1e-6 ? { x: sx / sm, y: sy / sm, mag: Math.min(1, sm) } : { x: 0, y: 0, mag: 0 }, MOVE_DEFAULTS, STEP);
     p.x += p.v.x * STEP; p.y += p.v.y * STEP; resolveWorld(p, p.v, p.r, world);
-    gunT -= STEP;
-    if (gunT <= 0 && near && nd < 13 && hasLineOfSight(p.x, p.y, near.x, near.y, world)) {
-      gunT = K.gun; m.shots++;
-      const dmg = Math.max(10, 70 * Math.min(1, 3.5 / nd) * (1 - nd / 16));            // a blast: heavy up close, thin at range
-      if (near.damage(dmg).killed) { m.kills++; for (const k of near.splits(rand)) critters.push(k); }
+    gunT -= STEP; reloadT -= STEP;
+    if (gunT <= 0 && reloadT <= 0 && near && nd < PISTOL.range && hasLineOfSight(p.x, p.y, near.x, near.y, world)) {
+      gunT = K.gun; m.shots++; mag--;
+      const hitP = K.acc * Math.max(0.3, 1 - nd / 26) * (K.gun < 0.3 ? 0.85 : 1);                // further away, and faster tapping, miss more
+      if (rand() < hitP && near.damage(PISTOL.damage).killed) { m.kills++; for (const k of near.splits(rand)) critters.push(k); }
+      if (mag <= 0) { mag = PISTOL.mag; reloadT = PISTOL.reload; }
     }
     // ---- the game
     health.update(STEP); let liveN = 0;

@@ -6,6 +6,12 @@
 // only if you are still within its reach at that instant), then RECOVERS before it moves on again. States: chase -> windup -> recover -> chase.
 import { resolveWorld } from './collide.js';
 import { wrapAngle as wrap } from '../engine/math.js';
+import { RULES } from './rules.js';
+
+/** What wave n does to every critter: faster and tougher as the run goes on. */
+export const rampAt = (n, R = RULES.ramp) => ({ speed: Math.min(R.speed.max, 1 + R.speed.per * Math.max(0, n - 1)), hp: Math.min(R.hp.max, 1 + R.hp.per * Math.max(0, n - 1)) });
+/** The chance that a spawned small or mid critter knows how to pounce in wave n. */
+export const lungeChance = (n, R = RULES.ramp.lunge) => (n < R.from ? 0 : Math.min(R.max, R.base + R.per * (n - R.from)));
 
 export const TIERS = {
   big:   { r: 1.2,  hp: 64, speed: 2.5, score: 30, split: 'mid',   splitN: 2, mass: 3.0, atk: { windup: 0.5,  recover: 0.45, reach: 0.9 } },      // slow, heavy slam
@@ -21,13 +27,13 @@ const _wp = { x: 0, y: 0 };                          // seconds from the start o
 export class Critter {
   /** warn: seconds the spawn marker shows; rise: seconds it takes to climb out (harmless and untouchable until then).
    *  entrance: 'rise' (out of the ground) or 'drop' (falls in from above; a shadow grows during the warning). Logic is identical, only the look differs. */
-  constructor({ tier = 'mid', x, y, warn = 1.1, rise = 0.45, kbx = 0, kby = 0, entrance = 'rise', rand = Math.random }) {
-    const d = TIERS[tier];
+  constructor({ tier = 'mid', x, y, warn = 1.1, rise = 0.45, kbx = 0, kby = 0, entrance = 'rise', speedK = 1, hpK = 1, lunge = false, rand = Math.random }) {
+    const d = TIERS[tier], hp = Math.round(d.hp * hpK);
     // Every field is assigned right here, one by one, on purpose: V8 sizes the object from these assignments and keeps it in its fast layout.
     // Building it with one big Object.assign (or adding fields later) pushed it into slow dictionary mode, which made the whole crowd about 3x slower.
-    this.kind = 'critter'; this.tier = tier; this.def = d; this.r = d.r; this.maxHp = d.hp; this.hp = d.hp; this.x = x; this.y = y; this.alive = false;
+    this.kind = 'critter'; this.tier = tier; this.def = d; this.r = d.r; this.maxHp = hp; this.hp = hp; this.speedK = speedK; this.hpK = hpK; this.lunge = lunge; this.lungeCd = 1.2 + rand() * 1.6; this.dashT = 0; this.lunging = false; this.burnT = 0; this.burnFx = 0; this.x = x; this.y = y; this.alive = false;
     this.state = warn > 0 ? 'warn' : rise > 0 ? 'rise' : 'chase'; this.t = warn > 0 ? warn : rise; this.warnT = warn; this.riseT = rise;
-    this.kb = { x: kbx, y: kby }; this.actDur = 0; this.heading = 0; this.speed = d.speed * (0.88 + rand() * 0.24); this.attackCd = 0.4;
+    this.kb = { x: kbx, y: kby }; this.actDur = 0; this.heading = 0; this.speed = d.speed * speedK * (0.88 + rand() * 0.24); this.attackCd = 0.4;
     this.detour = 0; this.detourSide = rand() < 0.5 ? -1 : 1; this.sndT = 0; this.dmgAcc = 0; this.dmgT = 0; this.dmgKill = false; this.spin = rand() * 10;
     this.direct = true; this.entrance = entrance; this.navT = 0; this.goneAt = undefined;                // goneAt: set by the game when the corpse is removed
     this.navT = (this.spin % 1) * NAV_RECHECK;                  // stagger the path checks without drawing another random number
@@ -64,8 +70,10 @@ export class Critter {
       if (!this.direct) { const w = nav.waypoint(this.tier, this.x, this.y, _wp); if (w) want = Math.atan2(w.x - this.x, w.y - this.y); }
     }
     if (this.detour > 0) { this.detour -= dt; if (!nav || this.direct) want += this.detourSide * 1.25; }
-    this.heading += wrap(want - this.heading) * Math.min(1, dt * (acting ? 2.8 : 7));         // keeps eyes on the player, but slowly, while attacking
-    let vx = Math.sin(this.heading) * this.speed * go, vy = Math.cos(this.heading) * this.speed * go;
+    const LG = RULES.ramp.lunge, dashing = this.dashT > 0; if (dashing) this.dashT -= dt;
+    this.heading += wrap(want - this.heading) * Math.min(1, dt * (dashing ? 1.2 : acting ? 2.8 : 7));         // keeps eyes on the player, but slowly, while attacking; a dash cannot steer
+    const run = this.speed * (dashing ? LG.speed : 1);
+    let vx = Math.sin(this.heading) * run * go, vy = Math.cos(this.heading) * run * go;
     // keep apart from neighbours so a swarm spreads into a crowd, not one stack
     for (const o of others) {
       if (o === this || !o.alive) continue;
@@ -79,12 +87,16 @@ export class Critter {
     if (impact > 0.01 && this.detour <= 0 && dist > this.r + player.r + 0.6) this.detour = 0.45;       // stuck on a wall: slide round it
     const ax = player.x - this.x, ay = player.y - this.y, ad = Math.hypot(ax, ay) || 1e-6, min = this.r + player.r;
     if (ad < min) { this.x -= ax / ad * (min - ad); this.y -= ay / ad * (min - ad); }          // never inside the hero: crowd round, do not overlap
-    this.attackCd -= dt;
+    this.attackCd -= dt; this.lungeCd -= dt;
     if (this.state === 'chase') {
-      if (ad <= min + A.reach * 0.75 && this.attackCd <= 0) { this.state = 'windup'; this.t = this.actDur = A.windup; this.attackCd = ATTACK_COOLDOWN; }
+      if (ad <= min + A.reach * 0.75 && this.attackCd <= 0) { this.state = 'windup'; this.t = this.actDur = A.windup; this.attackCd = ATTACK_COOLDOWN; this.lunging = false; }
+      else if (this.lunge && !dashing && this.lungeCd <= 0 && this.direct && ad > LG.near && ad < LG.far) {       // a pounce: crouch where it stands (the warning), then dash
+        this.state = 'windup'; this.t = this.actDur = LG.windup; this.lunging = true; this.lungeCd = LG.gap[0] + (this.spin % 1) * (LG.gap[1] - LG.gap[0]); this.spin += 0.37;
+      }
     } else if (this.state === 'windup') {
       this.t -= dt;
-      if (this.t <= 0) {                                                                 // the strike: lands only if the player is still in reach right now
+      if (this.t <= 0 && this.lunging) { this.lunging = false; this.state = 'chase'; this.dashT = LG.dash; this.attackCd = Math.max(this.attackCd, 0.2); }
+      else if (this.t <= 0) {                                                                 // the strike: lands only if the player is still in reach right now
         const hit = ad <= min + A.reach;
         this.state = 'recover'; this.t = this.actDur = A.recover;
         if (hit) { this.kb.x -= ax / ad * 3.5; this.kb.y -= ay / ad * 3.5; }                // a landed bite throws the critter back a little
@@ -102,7 +114,7 @@ export class Critter {
     const out = [], base = rand() * Math.PI * 2;
     for (let i = 0; i < this.def.splitN; i++) {
       const a = base + i * (Math.PI * 2 / this.def.splitN) + (rand() - 0.5) * 0.5;
-      out.push(new Critter({ tier: this.def.split, x: this.x + Math.sin(a) * this.r * 0.4, y: this.y + Math.cos(a) * this.r * 0.4, warn: 0, rise: 0.2, kbx: Math.sin(a) * 5.5, kby: Math.cos(a) * 5.5, rand }));
+      out.push(new Critter({ tier: this.def.split, speedK: this.speedK, hpK: this.hpK, lunge: this.lunge, x: this.x + Math.sin(a) * this.r * 0.4, y: this.y + Math.cos(a) * this.r * 0.4, warn: 0, rise: 0.2, kbx: Math.sin(a) * 5.5, kby: Math.cos(a) * 5.5, rand }));
     }
     return out;
   }

@@ -1,9 +1,10 @@
-// Findings 2, 3 and 7, driven through the real simStep with the input snapshot set by hand (render loop frozen for determinism).
+// Findings 2, 3 and 7 (now with the pistol: one bullet a shot), driven through the real simStep with the input snapshot set by hand (render loop frozen for determinism).
 import assert from 'node:assert/strict';
 import { openGame, freeze, scene } from './harness.mjs';
 const g = await openGame(); const { page } = g; await freeze(page);
 const RAD = [0.66, 0.56, 0.64], NAMES = ['Gumdrop', 'Sprout', 'Marshmallow'];
 const set = (fn, arg) => page.evaluate(fn, arg);
+await set(() => { const b = __hero.rules.pistol.bloom; b.moving = 0; b.perShot = 0; __hero.tuning.set('gun.spread', 0); __hero.tuning.set('gun.pellets', 1); });     // deterministic: a perfectly accurate pistol
 
 // record every pellet spawn and every muzzle flash
 await set(() => { const H = __hero; H.rec = { spawns: [], flashes: [] };
@@ -19,7 +20,7 @@ for (const hero of [0, 1, 2]) {
   await set(() => { __hero.simStep(1 / 120); __hero.simStep(1 / 120); __hero.simStep(1 / 120); });
   const d = await set(() => { const s = __hero.rec.spawns[0]; return s && [s.dx, s.dy]; });
   assert.ok(d && d[1] < -0.9 && Math.abs(d[0]) < 0.3, `F2 ${NAMES[hero]}: first pellet heads north at the dummy, got ${d}`);
-  await runUntilShots(1); assert.ok((await set(() => __hero.stats.hits)) >= 3, 'F2: the first blast really hits the dummy');
+  await runUntilShots(1); assert.ok((await set(() => __hero.stats.hits)) >= 1, 'F2: the first shot really hits the dummy');
 }
 { // explicit right stick (east) wins over the north target
   await scene(page, { hero: 0, px: 0, py: 6, dummy: { x: 0, y: -2 }, tune: { 'assist.mode': 2 } });
@@ -41,26 +42,18 @@ for (const hero of [0, 1, 2]) {
 console.log('ok finding 2');
 
 // ---------- finding 3
-for (const hero of [0, 1, 2]) for (const deg of [12, -12]) for (const barrel of [0, 1]) {
+for (const hero of [0, 1, 2]) for (const deg of [12, -12]) {
   const a = deg * Math.PI / 180, d = RAD[hero] + 0.55 + 0.001;
   await scene(page, { hero, aim: [0, -1], dummy: { x: Math.sin(a) * d, y: -Math.cos(a) * d } });
-  // the gun is carried at the character's right side now, so "right against the gun" is measured from where the barrels really are
+  // the gun is carried at the character's right side, so "right against the gun" is measured from where the muzzle really is
   await set(({ hero, a }) => { const H = __hero, m = H.heroes[hero].muzzleWorld(), t = H.targets[0]; t.x = m.x + Math.sin(a) * 0.62; t.y = m.z - Math.cos(a) * 0.62; }, { hero, a });
-  await set(() => { __hero.gun.state.nextBarrel = 0; });
-  const barrelUsed = await set(b => { const H = __hero; if (b) { /* burn the first barrel into the air */ } return 0; }, barrel);
-  if (barrel) { // fire barrel 0 at nothing first by moving the dummy away, then bring it back for barrel 1
-    await set(() => { const t = __hero.targets[0]; t.__x = t.x; t.__y = t.y; t.x = 50; t.y = 50; });
-    await fireStick({ aim: { x: 0, y: -1, mag: 1 } }); await runUntilShots(1);
-    await set(() => { const t = __hero.targets[0]; t.x = t.__x; t.y = t.__y; const s = __hero.stats; s.hits = 0; s.damage = 0; __hero.pellets.clear(); __hero.gun.state.interval ??= 0; });
-    await set(() => { for (let i = 0; i < 60; i++) __hero.simStep(1 / 120); });
-  }
   const before = await set(() => __hero.stats.shots);
   await fireStick({ aim: { x: 0, y: -1, mag: 1 } }); await runUntilShots(before + 1);
-  const r = await set(() => ({ hits: __hero.stats.hits, dmg: Math.round(__hero.stats.damage), hp: __hero.targets[0].hp, last: __hero.stats.last }));
-  assert.equal(r.hits, 9, `F3 ${NAMES[hero]} ${deg}° barrel ${barrel}: all 9 pellets hit (each exactly once), got ${r.hits}`);
-  assert.equal(r.last.hits, 9);
+  const r = await set(() => ({ hits: __hero.stats.hits, last: __hero.stats.last }));
+  assert.equal(r.hits, 1, `F3 ${NAMES[hero]} ${deg}°: the bullet hits the dummy standing against the gun exactly once, got ${r.hits}`);
+  assert.equal(r.last.hits, 1);
 }
-console.log('ok finding 3 (3 heroes x +-12 degrees x both barrels)');
+console.log('ok finding 3 (3 heroes x +-12 degrees)');
 { // wall closer than the dummy
   await scene(page, { hero: 1, aim: [0, -1], dummy: { x: 0.2, y: -1.5 } });   // clear of the wall (the gun now sits off to the side, so the ray to the muzzle meets a dummy that overlaps the wall first)
   await set(() => __hero.arena.world.boxes.push({ x: 0, y: -0.75, hw: 2, hh: 0.08, tmp: 1 }));
@@ -82,11 +75,11 @@ async function reverseAndFire(hero, moving) {
 }
 for (const hero of [0, 1, 2]) for (const moving of [false, true]) {
   const r = await reverseAndFire(hero, moving), tag = `F7 ${NAMES[hero]} ${moving ? 'moving' : 'still'}`;
-  assert.equal(r.n, 9, tag + ': 9 pellets'); assert.ok(r.aim.y > 0.99, tag + ': aim reversed instantly (responsive)');
+  assert.equal(r.n, 1, tag + ': one bullet'); assert.ok(r.aim.y > 0.99, tag + ': aim reversed instantly (responsive)');
   assert.ok(Math.hypot(r.origin.x - r.flash.x, r.origin.y - r.flash.z) < 0.1, `${tag}: pellet origin matches flash (${JSON.stringify(r.origin)} vs ${JSON.stringify(r.flash)})`);
   assert.ok(Math.hypot(r.muzzle.x - r.flash.x, r.muzzle.z - r.flash.z) < 1e-6, tag + ': flash is at the visible muzzle');
   const fwd = (r.muzzle.x - r.player.x) * r.aim.x + (r.muzzle.z - r.player.y) * r.aim.y, side = (r.muzzle.x - r.player.x) * -r.aim.y + (r.muzzle.z - r.player.y) * r.aim.x;
-  assert.ok(Math.abs(fwd - 1.64) < 0.08 && Math.abs(Math.abs(side) - 0.52) < 0.08, `${tag}: visible gun is out in front of the body, carried 0.52 to the side, parallel to the aim (fwd ${fwd.toFixed(2)}, side ${side.toFixed(2)})`);
+  assert.ok(fwd > 1.0 && fwd < 1.7 && Math.abs(Math.abs(side) - 0.52) < 0.1, `${tag}: visible gun is out in front of the body, carried 0.52 to the side, parallel to the aim (fwd ${fwd.toFixed(2)}, side ${side.toFixed(2)})`);
   assert.ok(Math.abs(Math.sin(r.yaw) - r.aim.x) < 1e-3 && Math.abs(Math.cos(r.yaw) - r.aim.y) < 1e-3, tag + ': torso (gun) faces the aim');
 }
 console.log('ok finding 7 (3 heroes x still/moving)');

@@ -20,8 +20,12 @@ test('a hook can replace the spawner (so later iterations are measured with the 
   assert.ok(calls >= 1 && r.spawns === 0 && r.kills === 0);
 });
 
-test('difficulty: wave 1 is survivable by a player who never moves; a sloppy player gets well into the game; a good one is rarely hurt early', () => {
+test('difficulty: wave 1 is survivable by a player who never moves; early waves are easy for a good player; the run climbs until it bites', () => {
   for (const seed of [1, 2, 3, 4, 5, 6]) { const r = runBot({ seed, seconds: 45, skill: 'passive' }); assert.ok(r.waves[0].clearS !== null && r.waves[0].hits === 0, `seed ${seed}: a motionless player clears wave 1 untouched (${JSON.stringify(r.waves[0])})`); }
-  for (const seed of [1, 2, 3]) { const r = runBot({ seed, seconds: 150, skill: 'sloppy' }); assert.ok(r.wave >= 5, `seed ${seed}: the sloppy player reaches wave ${r.wave}`); }
-  for (const seed of [1, 2, 3]) { const r = runBot({ seed, seconds: 100, skill: 'good' }); assert.ok(r.waves.slice(0, 3).every(w => w.hits === 0) && r.waves.slice(0, 5).reduce((a, w) => a + w.hits, 0) <= 2, `seed ${seed}: the good player is untouched through wave 3 and bitten at most twice through wave 5 (spawns come from several sides now)`); }
+  for (const seed of [1, 2, 3]) { const r = runBot({ seed, seconds: 150, skill: 'sloppy' }); assert.ok(r.wave >= 3, `seed ${seed}: the sloppy player reaches wave ${r.wave}`); }
+  const early = [], late = [];
+  for (const seed of [1, 2, 3, 4]) { const r = runBot({ seed, seconds: 300, skill: 'good' }); early.push(r.waves.slice(0, 3).reduce((a, w) => a + w.hits, 0)); late.push(r.waves.slice(3, 7).reduce((a, w) => a + w.hits, 0)); assert.ok(r.waves.slice(0, 2).every(w => w.hits === 0), `seed ${seed}: waves 1 and 2 never touch a good player`); }
+  const sum = a => a.reduce((x, y) => x + y, 0);
+  assert.ok(sum(early) <= 4, `a good player is rarely bitten through wave 3 (${early})`);
+  assert.ok(sum(late) > sum(early), `waves 4-7 hurt more than waves 1-3: ${late} vs ${early}: the run has a climb`);
 });

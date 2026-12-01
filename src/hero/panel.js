@@ -37,7 +37,7 @@ export function createPanel(ctx) {
     sync.forEach(f => f());
   }
   const gameDefs = DEFS.filter(d => d.page === 'hero' && !HIDDEN_IN_GAME.has(d.key) && !VIBES.includes(d.key));
-  addControls($('#sliders'), gameDefs, ['Movement', 'Shotgun']);
+  addControls($('#sliders'), gameDefs, ['Movement', 'Pistol']);
   addControls($('#vibSliders'), VIBES.map(k => ({ ...DEFS.find(d => d.key === k), group: '' })).map(d => ({ ...d, label: d.label.replace(/^Vibration: /, '').replace(' (0-10)', '').replace(/^./, c => c.toUpperCase()) })));
   addControls($('#inputSliders'), DEFS.filter(d => d.page === undefined && d.group !== 'Feel pad' && !HIDDEN_IN_GAME.has(d.key)));
   function updateStats() {

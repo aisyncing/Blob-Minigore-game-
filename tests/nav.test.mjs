@@ -87,7 +87,7 @@ test('whole runs with the bot: no critter gets stuck and no wave stalls', () => 
     const r = runBot({ seed, seconds: 120 });
     assert.equal(r.stuck.length, 0, `seed ${seed}: stuck ${JSON.stringify(r.stuck)}`);
     assert.ok(r.waves.slice(0, -1).every(w => w.clearS !== null && w.clearS < 60), `seed ${seed}: every wave before the last clears in under a minute`);
-    assert.ok(r.wave >= 5, `seed ${seed} gets to wave ${r.wave}`);
+    assert.ok(r.wave >= 4, `seed ${seed} gets to wave ${r.wave}`);
   }
 });
 

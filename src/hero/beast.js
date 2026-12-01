@@ -48,8 +48,8 @@ function marshmallow(d, fx, hero) {
   });
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
   glow.rotation.x = -Math.PI / 2; glow.position.y = 0.05; glow.visible = false; hero.root.add(glow);
-  // the flamethrower: a nozzle on the end of the gun and a fuel tank on its back (the fire itself is main.js, from the muzzle)
-  const nozzle = new THREE.Group(); nozzle.visible = false; hero.muzzleBone?.add(nozzle);
+  // the flamethrower: a nozzle on the end of the pistol and a fuel tank on its back (the fire itself is main.js, from the muzzle)
+  const nozzle = new THREE.Group(); nozzle.visible = false; nozzle.rotation.x = Math.PI / 2; hero.guns.pistol.muzzle.add(nozzle);      // on the pistol's muzzle (torso space: z is forward, the pipe points along its own y)
   const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.36, 10), toon('#3a3f48')); pipe.position.y = 0.1; const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.05, 10), toon('#d9463e')); rim.position.y = 0.3;
   const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.04, 10), new THREE.MeshBasicMaterial({ color: '#ffb347' })); tip.position.y = 0.34; nozzle.add(pipe, rim, tip);
   const tank = new THREE.Group(); tank.visible = false; tank.position.set(0, 0.95, -0.72); d.body.add(tank);

@@ -1,4 +1,4 @@
-// The game: pick a design on the turntable, then survive waves of furry critters in the arena with a double-barrelled shotgun.
+// The game: pick a design on the turntable, then survive waves of furry critters in the arena with a pistol (and what the airdrops bring).
 // A training range (north-west, still and patrolling dummies and a pattern board) doubles as the practice mode.
 //
 // This file wires the pieces together and owns the fixed 120 Hz simulation step and the run (waves, hearts, score). The pieces:
@@ -19,7 +19,7 @@ import { createShotgun } from '../game/shotgun.js';
 import { chooseAim } from '../game/assist.js';
 import { launchBlast } from '../game/blast.js';
 import { Target } from '../game/targets.js';
-import { createDirector } from '../game/waves.js';
+import { createDirector, paceFor, isHorde } from '../game/waves.js';
 import { createNav } from '../game/nav.js';
 import { createSpawner } from '../game/spawn.js';
 import { createHealth, createScore } from '../game/run.js';
@@ -65,7 +65,7 @@ const arena = createArena(stage);
 const routes = createNav(arena.world);                        // critters' route map round the walls (src/game/nav.js)
 const spawner = createSpawner({ world: arena.world, nav: routes });   // where and how critters arrive (src/game/spawn.js)
 const halos = createHaloView(stage.scene, spawner);                   // the halo on the ground that announces each spawn area
-const rig = await loadRig();                                  // arms + shotgun authored in Blender
+const rig = await loadRig();                                  // arms authored in Blender, plus the pistol and the crate SMG from the supplied models
 const heroes = DESIGNS.map(d => new Hero(d, stage, fx, rig));
 const clovers = createClovers(), beastMode = createBeast(), cloverView = createCloverView(stage.scene);   // Iteration 6: dropped clovers, the meter and beast mode (src/game/clovers.js)
 const special = createSpecial(), crates = createCrates(), crateView = createCrateView(stage.scene, rig.smg), pulseState = {};   // the crate weapon, airdrops, the root pulse's timer
@@ -92,12 +92,13 @@ function readTuning() {
   P.aimFollow = tuning.get('aim.follow'); P.legsFollow = tuning.get('legs.follow'); P.squash = tuning.get('anim.squash'); P.lean = tuning.get('anim.lean'); P.bob = tuning.get('anim.bob'); P.stepLen = tuning.get('anim.stepLen');
   P.pellets = tuning.get('gun.pellets'); P.spread = tuning.get('gun.spread') * Math.PI / 180; P.bias = tuning.get('gun.bias'); P.damage = tuning.get('gun.damage'); P.range = tuning.get('gun.range');
   P.falloffStart = tuning.get('gun.falloffStart'); P.minDamage = tuning.get('gun.minDamage'); P.pelletSpeed = tuning.get('gun.pelletSpeed'); P.interval = tuning.get('gun.interval'); P.reload = tuning.get('gun.reload');
-  P.capacity = tuning.get('gun.capacity'); P.recoil = tuning.get('gun.recoil'); P.assistMode = ['manual', 'assist', 'auto'][tuning.get('assist.mode')]; P.assistCone = tuning.get('assist.cone'); P.assistStrength = tuning.get('assist.strength');
+  P.hold = tuning.get('gun.hold'); P.capacity = tuning.get('gun.capacity'); P.recoil = tuning.get('gun.recoil'); P.assistMode = ['manual', 'assist', 'auto'][tuning.get('assist.mode')]; P.assistCone = tuning.get('assist.cone'); P.assistStrength = tuning.get('assist.strength');
   P.camKick = tuning.get('fx.camKick'); P.hitPause = tuning.get('fx.hitPause'); P.rumble = tuning.get('fx.rumble') > 0.5; P.numbers = tuning.get('fx.numbers') > 0.5;
   P.camDist = tuning.get('cam.dist'); P.camTilt = tuning.get('cam.tilt'); P.camFollow = tuning.get('cam.follow'); P.camVelLead = tuning.get('cam.velLead'); P.camAimLead = tuning.get('cam.aimLead');
 }
 readTuning(); tuning.onChange(readTuning);
-const gun = createShotgun({ capacity: P.capacity, interval: P.interval, reload: P.reload });
+const gun = createShotgun({ capacity: P.capacity, interval: P.interval, reload: P.reload, hold: P.hold });
+const BLOOM = RULES.pistol.bloom, DEG = Math.PI / 180; let bloom = 0, bloomRest = 0;      // the pistol loses its aim the longer you hold the trigger down (radians, seconds)
 const pellets = new PelletSim();
 const stats = { shots: 0, pellets: 0, hits: 0, damage: 0, kills: 0, recent: new Map(), last: null };
 let shotId = 0, pauseT = 0;
@@ -128,7 +129,7 @@ addEventListener('pagehide', releaseTriggers); document.addEventListener('visibi
 dualsense.autoConnect();                                                        // a controller allowed before reconnects by itself
 
 /* ------------------------------ the run: waves of critters, hearts, score ------------------------------ */
-const health = createHealth(), score = createScore(), director = createDirector();
+const health = createHealth(), score = createScore(), director = createDirector({ pace: paceFor });
 const hud = createHud(stage.camera), tutorialView = createTutorialView(stage.camera);
 const bestKey = 'blobshooter.best';
 const loadBest = () => { try { return +localStorage.getItem(bestKey) || 0; } catch { return 0; } };
@@ -138,7 +139,7 @@ const syncTargets = () => { targets.length = dummies.length; for (const c of cri
 function addCritter(c) { critters.push(c); views.set(c, new CritterView(arena.group, c)); return c; }
 function clearCritters() { for (const c of critters) { views.get(c)?.dispose(); views.delete(c); } critters.length = 0; syncTargets(); }
 function setDummies(on) { for (const t of dummies) { t.alive = on; t.hp = t.maxHp; t.respawnT = on ? 2.5 : 1e9; t.deadFor = 0; views.get(t).group.visible = on; if (on) views.get(t).respawn(); } }
-function resetPlayer() { player.x = SPAWN.x; player.y = SPAWN.y; player.v.x = player.v.y = 0; player.kb.x = player.kb.y = 0; player.speed = 0; gun.reset(); pellets.clear(); }
+function resetPlayer() { bloom = bloomRest = 0; player.x = SPAWN.x; player.y = SPAWN.y; player.v.x = player.v.y = 0; player.kb.x = player.kb.y = 0; player.speed = 0; gun.reset(); pellets.clear(); }
 function startRun() {
   beastMode.reset(); clovers.reset(); cloverView.clear(); special.reset(); crates.reset(); crateView.clear(); director.setSurge(false); wasBeast = false;
   clearCritters(); spawner.halos.length = 0; director.reset(); health.reset(); score.reset(); run.state = run.mode === 'run' ? 'playing' : 'idle'; run.overT = 0; run.time = 0; hud.reset();
@@ -192,17 +193,28 @@ function hurtTarget(t, amount, dx, dy, { knock = 0 } = {}) {
   if (r.killed) { stats.kills++; v.kill(); audio.sfx.pop(); haptics.hit(true, smart()); if (t.kind === 'critter') critterDied(t); else dummyDied(t); }
   return r;
 }
-const FLAME = ['#fff4b0', '#ffd25a', '#ffb347', '#ff8a2a', '#ff5a2a'];
-function flameStep(h) {                                       // Marshmallow's beast: a flamethrower instead of the shotgun
-  const hero = heroes[selected]; hero.snapAim(player.x, player.y, Math.atan2(player.aimX, player.aimY)); hero.muzzleWorld(_m);
-  for (const hit of flameHits(player, { x: player.aimX, y: player.aimY }, targets, h)) hurtTarget(hit.t, hit.amount, hit.dx, hit.dy);
-  flameAcc += h * 150; const R = RULES.powers.flame;
+let glowT = 0, embT = 0;
+function flameStep(h) {                                       // Marshmallow's beast: a flamethrower instead of the pistol. The stream is the supplied fire sheet, drawn as overlapping flames over smoke and embers (src/engine/fx.js)
+  const hero = heroes[selected], ax = player.aimX, ay = player.aimY, R = RULES.powers.flame; hero.snapAim(player.x, player.y, Math.atan2(ax, ay)); hero.muzzleWorld(_m);
+  for (const hit of flameHits(player, { x: ax, y: ay }, targets, h)) { hurtTarget(hit.t, hit.amount, hit.dx, hit.dy); if (hit.t.kind === 'critter' && hit.t.alive) hit.t.burnT = R.burn; }       // anything the stream touches keeps burning for a moment
+  flameAcc += h * R.puffs;
   while (flameAcc >= 1) {
-    flameAcc--; const spread = R2(-R.half, R.half) * 0.85, c = Math.cos(spread), s = Math.sin(spread), dx = player.aimX * c - player.aimY * s, dy = player.aimX * s + player.aimY * c, sp = R2(11, 15);
-    fx.emit(_m.x, 0.8, _m.z, dx * sp, R2(0.2, 1.1), dy * sp, R2(0.32, 0.55), R2(0.12, 0.2), FLAME[(Math.random() * FLAME.length) | 0], { grow: 2.6, g: -1.5, op: 0.9 });
+    flameAcc--; const a = R2(-R.half, R.half) * 0.9, c = Math.cos(a), s = Math.sin(a), dx = ax * c - ay * s, dy = ax * s + ay * c, sp = R2(13, 18), hot = Math.random() < 0.3 ? 0.75 : 1;
+    fx.tongue(_m.x + dx * 0.2, 0.45 + R2(0, 0.25), _m.z + dy * 0.2, dx, dy, sp, R2(0.38, 0.55), R2(1.0, 1.5), { grow: 2.1, drag: 0.8, hot, len: R2(1.6, 2.2) });
+    if (Math.random() < 0.45) fx.flame(_m.x + dx * R2(0.6, 2.2), 0.4, _m.z + dy * R2(0.6, 2.2), dx * sp * 0.8, R2(0.3, 1.0), dy * sp * 0.8, R2(0.4, 0.58), R2(1.0, 1.5), { grow: 1.9, drag: 0.8, lift: 1.1, hot: 0.9 });     // upright flames add height and body to the stream
   }
-  if (Math.random() < h * 9) fx.emit(_m.x + player.aimX * 3, 1.0, _m.z + player.aimY * 3, R2(-0.4, 0.4), R2(0.8, 1.6), R2(-0.4, 0.4), R2(0.7, 1.1), R2(0.18, 0.3), '#4a4540', { grow: 2.4, op: 0.35 });   // smoke
+  if ((glowT -= h) <= 0) { glowT = 0.045; fx.glow(_m.x + ax * 0.5, 0.65, _m.z + ay * 0.5, 0.16, R2(0.9, 1.3)); }          // the white-hot start of the jet
+  if (Math.random() < h * 16) { const d = R2(2.5, R.range * 0.95), a = R2(-R.half, R.half); fx.smokePuff(_m.x + (ax * Math.cos(a) - ay * Math.sin(a)) * d, 1.0, _m.z + (ax * Math.sin(a) + ay * Math.cos(a)) * d, ax * R2(0.5, 2) + R2(-0.5, 0.5), R2(0.8, 1.5), ay * R2(0.5, 2) + R2(-0.5, 0.5), R2(1.0, 1.6), R2(1.1, 1.8), R2(0.7, 1)); }   // dark smoke over the far part of the stream
+  if (Math.random() < h * 26) { const d = R2(1, R.range * 0.8), a = R2(-R.half, R.half) * 1.4, dx = ax * Math.cos(a) - ay * Math.sin(a), dy = ax * Math.sin(a) + ay * Math.cos(a); fx.emit(_m.x + dx * d, R2(0.5, 1.1), _m.z + dy * d, dx * R2(2, 6) + R2(-1.2, 1.2), R2(0.8, 2.2), dy * R2(2, 6) + R2(-1.2, 1.2), R2(0.5, 1.0), R2(0.03, 0.06), Math.random() < 0.5 ? '#ffd27a' : '#ff8a3a', { g: -2.5, op: 1 }); }   // embers
+  fx.fireGlow(_m.x + ax * 3.2, 1.2, _m.z + ay * 3.2, true);
   flameSndT -= h; if (flameSndT <= 0) { flameSndT = 0.11; audio.sfx.flame(); } camera.shake(0.05);
+}
+/** anything the flame set alight keeps burning for a moment after the stream moves on: a little damage and a small fire on its back */
+function burnStep(h) {
+  for (const c of critters) {
+    if (c.burnT <= 0 || !c.alive) continue; c.burnT -= h; hurtTarget(c, RULES.powers.flame.burnDps * h, 0, 0);
+    if (c.alive && (c.burnFx -= h) <= 0) { c.burnFx = 0.07; fx.flame(c.x + R2(-0.3, 0.3) * c.r, 0.2, c.y + R2(-0.3, 0.3) * c.r, R2(-0.4, 0.4), R2(0.2, 0.8), R2(-0.4, 0.4), R2(0.35, 0.5), c.r * R2(0.9, 1.3), { grow: 1.2, drag: 2, lift: 1.3, hot: 0.9 }); }
+  }
 }
 function chompStep(h, rad) {                                  // Gumdrop's beast: eats whatever it touches
   for (const hit of chompHits(player, rad, targets, h)) {
@@ -245,26 +257,29 @@ function onWaveEvent(e) {
 const _m = new THREE.Vector3(), AIM_FOCUS = 7;      // how far ahead the side-carried gun's shots cross the centre aim line
 const muzzleReach = () => heroes[selected].muzzleReach;
 
-function shoot(barrel, ammoLeft = 1) {
+function shoot(_barrel, ammoLeft = 1) {
   const h = heroes[selected], ax = player.aimX, ay = player.aimY;
-  // the visible gun takes the exact aim and position of this shot first, so the flash, the gun and the pellet origin are one and the same place
+  // the visible gun takes the exact aim and position of this shot first, so the flash, the gun and the bullet's start are one and the same place
   h.snapAim(player.x, player.y, Math.atan2(ax, ay)); h.muzzleWorld(_m);
-  const side = barrel ? 0.078 : -0.078, px = -ay, py = ax;                              // barrels sit left/right of the centre line
-  const muzzle = { x: _m.x + px * side, y: _m.z + py * side };
+  const muzzle = { x: _m.x, y: _m.z };
   const id = ++shotId, spec = { range: P.range, damage: P.damage, falloffStart: P.falloffStart, minDamage: P.minDamage };
   const st = { id, fired: P.pellets, hits: 0, damage: 0, nearest: Infinity, kills: 0, t: performance.now() }; stats.recent.set(id, st); stats.last = st; stats.shots++; stats.pellets += P.pellets;
   if (stats.recent.size > 6) stats.recent.delete(stats.recent.keys().next().value);
-  // anything between the player and the muzzle (a dummy against the gun, a wall) is resolved before the pellets start flying
-  // the gun is carried at the side, so its barrels point slightly inward: the shot crosses the aim line out in front, where you are aiming
+  // anything between the player and the muzzle (a dummy against the gun, a wall) is resolved before the bullet starts flying; the gun is carried at the
+  // side, so the shot angles inward and crosses the aim line out in front, where you are aiming
   const fx0 = player.x + ax * AIM_FOCUS - muzzle.x, fy0 = player.y + ay * AIM_FOCUS - muzzle.y, fl = Math.hypot(fx0, fy0) || 1, dir = { x: fx0 / fl, y: fy0 / fl };
-  launchBlast({ sim: pellets, from: player, muzzle, dir, angles: pelletPattern(P.pellets, P.spread, P.bias), spec, speed: () => P.pelletSpeed * R2(0.94, 1.06), world: arena.world, targets, shot: id, onHit });
+  // the spread of this shot: the gun's own, plus what holding the trigger has built up, plus running (a pistol is never accurate on the move)
+  const moving = Math.min(1, player.speed / P.maxSpeed), spreadNow = P.spread + bloom + moving * BLOOM.moving * DEG;
+  launchBlast({ sim: pellets, from: player, muzzle, dir, angles: pelletPattern(P.pellets, spreadNow, P.bias), spec, speed: () => P.pelletSpeed * R2(0.97, 1.03), world: arena.world, targets, shot: id, onHit });
+  bloom = Math.min(BLOOM.max * DEG, bloom + BLOOM.perShot * DEG); bloomRest = BLOOM.still;
   // recoil on the hero, kick on the gun and camera
   player.kb.x -= ax * P.recoil; player.kb.y -= ay * P.recoil; h.fire();
-  const kbm = Math.hypot(player.kb.x, player.kb.y); if (kbm > HERO.maxShove) { player.kb.x *= HERO.maxShove / kbm; player.kb.y *= HERO.maxShove / kbm; }   // rapid fire can't stack a shove without limit
-  camera.kick(-ax * P.camKick * 14, -ay * P.camKick * 14);
-  // the muzzle flash is drawn where the pellets start
-  fx.wad(_m.x, 0.8, _m.z, ax, ay); fx.flash(_m.x, 0.8, _m.z, ax, ay); fx.smoke(_m.x, 0.8, _m.z, ax, ay); fx.sparks(_m.x, _m.z, ax, ay, '#ffd88a', 6);
-  audio.sfx.blast(barrel); haptics.shot(ammoLeft, P.capacity);                // first barrel thumps harder than the second; the trigger buzzes briefly
+  const kbm = Math.hypot(player.kb.x, player.kb.y); if (kbm > HERO.maxShove) { player.kb.x *= HERO.maxShove / kbm; player.kb.y *= HERO.maxShove / kbm; }
+  camera.kick(-ax * P.camKick * 5, -ay * P.camKick * 5);
+  // the muzzle flash is drawn where the bullet starts; a brass casing flips out of the ejection port
+  fx.flash(_m.x, 0.8, _m.z, ax, ay, 1.5); fx.sparks(_m.x, _m.z, ax, ay, '#ffd88a', 3);
+  const px = -ay, py = ax; fx.casing(_m.x - ax * (h.muzzleReach - 0.55) + px * 0.18, 0.85, _m.z - ay * (h.muzzleReach - 0.55) + py * 0.18, px * R2(1.4, 2.4), R2(3, 4.5), py * R2(1.4, 2.4), true);
+  audio.sfx.pistol(); haptics.shot(ammoLeft, P.capacity);                    // the trigger buzzes briefly; the last round thumps harder
 }
 function onHit(h) {
   const st = stats.recent.get(h.shot);
@@ -311,18 +326,19 @@ function simStep(h) {
   player.assistTarget = helped.target;
 
   // the gun
-  gun.setParams({ capacity: P.capacity, interval: P.interval, reload: P.reload });      // a changed reload time only applies to the NEXT reload
-  if (snap.fire && !prevFire && (gun.reloading || gun.state.ammo <= 0)) haptics.dry();       // pulling a trigger that cannot fire: a small dry tick
+  gun.setParams({ capacity: P.capacity, interval: P.interval, reload: P.reload, hold: P.hold });      // a changed reload time only applies to the NEXT reload
+  if (snap.fire && !prevFire && (gun.reloading || gun.state.ammo <= 0)) { haptics.dry(); audio.sfx.dry(); }       // pulling a trigger that cannot fire: a small dry tick
+  if ((bloomRest -= h) <= 0) bloom = Math.max(0, bloom - BLOOM.recover * DEG * h);                           // the aim settles again once you ease off
   prevFire = snap.fire;
   const reloadKey = input.keys.has('KeyR') || !!snap.buttons[2]?.pressed;
   const hero = heroes[selected], flaming = beastMode.active && hero.key === 'marshmallow' && run.state === 'playing', smgOn = special.active && !flaming && run.state === 'playing';
-  if ((hero.weapon === 'smg') !== smgOn) hero.setWeapon(smgOn ? 'smg' : 'shotgun');        // the SMG is in hand while it has rounds; the flamethrower beats it while rampaging
+  if ((hero.weapon === 'smg') !== smgOn) hero.setWeapon(smgOn ? 'smg' : 'pistol');        // the SMG is in hand while it has rounds; the flamethrower beats it while rampaging
   if (smgOn) { if (special.update(h, snap.fire)) shootSmg(); } else special.update(h, false);
   if (flaming && snap.fire) flameStep(h);
   for (const e of gun.update(h, { fire: snap.fire && !flaming && !smgOn, reload: reloadKey && !flaming && !smgOn })) {
     if (e.type === 'shot') { shoot(e.barrel, e.ammoLeft); tutorial.onShot(); }
     else if (e.type === 'reloadStart') audio.sfx.open();
-    else if (e.type === 'reloadDone') haptics.reload('grab');                     // a tiny tick: the gun is ready
+    else if (e.type === 'reloadDone') { heroes[selected].finishReload(); haptics.reload('grab'); }                     // a tiny tick: the gun is ready
   }
   input.consumeTap();                                        // this step has now seen any tap; fire falls back to the real held state
   pellets.step(h, arena.world, targets, onHit);
@@ -335,6 +351,7 @@ function simStep(h) {
       if (beastMode.active) { if (hero.key === 'gumdrop') chompStep(h, rad); else if (hero.key === 'sprout') pulseStep(h); }
       for (const ev of crates.step(h, player)) onCrate(ev);
     }
+    burnStep(h);
     routes.update(player.x, player.y);
     const ctx = { player: { x: player.x, y: player.y, r: rad }, world: arena.world, others: critters, nav: routes };
     for (const c of critters) { const res = c.step(h, ctx); if (res) { strikeFx(c); if (res === 'attack' && run.state === 'playing') hurtPlayer(c); } }   // 'attack' landed, 'whiff' dodged
@@ -482,4 +499,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // hooks for automated tests (harmless in play)
-window.__hero = { crates, special, clovers, beastMode, spawner, tutorial, updateHud: () => hud.update({ inRun: run.mode === 'run', playing: run.state === 'playing', health, score, director, critters, player }), run, health, score, director, critters, startRun, resetRange, menuStep, player, heroes, input, snap, arena, stage, tuning, P, setMode, choose, simStep, gun, pellets, targets, views, stats, shoot, fx, audio, haptics, updatePelletVisuals: () => shotViz.updatePellets(pellets.pellets), state: () => ({ mode, selected }), steps: () => steps };
+window.__hero = { rules: RULES, crates, special, clovers, beastMode, spawner, tutorial, updateHud: () => hud.update({ inRun: run.mode === 'run', playing: run.state === 'playing', health, score, director, critters, player }), run, health, score, director, critters, startRun, resetRange, menuStep, player, heroes, input, snap, arena, stage, tuning, P, setMode, choose, simStep, gun, pellets, targets, views, stats, shoot, fx, audio, haptics, updatePelletVisuals: () => shotViz.updatePellets(pellets.pellets), state: () => ({ mode, selected }), steps: () => steps };

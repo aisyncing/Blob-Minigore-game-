@@ -12,6 +12,7 @@ import { reloadPose, crossed } from './reload.js';
 import { toon, clamp, R2 } from '../engine/stage.js';
 import { createBeast } from './beast.js';
 import { buildSmg, torsoToGunRoot } from './smgModel.js';
+import { buildPistol } from './pistolModel.js';
 
 const _v = new THREE.Vector3();
 const SIDE_X = 0.52;     // the gun is carried at the character's right side, this far out from the middle (it used to point straight at the face)
@@ -32,15 +33,16 @@ export class Hero {
     this.muzzleBone = this.rig.getObjectByName('muzzle'); this.chamberBones = [this.rig.getObjectByName('chamberL'), this.rig.getObjectByName('chamberR')];
     this.bones = { root: this.rig.getObjectByName('root'), arms: ['L', 'R'].map(k => ['upperArm', 'foreArm', 'hand'].map(n => this.rig.getObjectByName(n + k))) };
     this.sideG = 1;                                                         // 1 = gun carried at the side, 0 = in the middle (the gun comes across to reload)
-    // the crate SMG rides on the same gun bone; the shotgun's own meshes and its shells are hidden while it is in hand
-    this.weapon = 'shotgun'; this.muzzleReach = this.meta.muzzle_fwd; this.fireT = 99; this.wReload = 0;
-    this.smg = rig.smg ? buildSmg(rig.smg) : null;
-    if (this.smg) { const mount = new THREE.Group(); mount.matrixAutoUpdate = false; mount.matrix.copy(torsoToGunRoot()); this.rig.getObjectByName('gunRoot').add(mount); mount.add(this.smg.group); this.smg.setVisible(false); }
-    this.shotgunParts = []; this.rig.traverse(o => { if (o.isMesh && /^(gunBarrels|gunStock)/.test(o.name)) this.shotgunParts.push(o); });
+    // the pistol (the hero's gun) and the crate SMG ride on the rig's gun bone, in torso space; the authored shotgun meshes and shells stay hidden
+    this.weapon = 'pistol'; this.fireT = 99; this.wReload = 0;
+    this.guns = { pistol: buildPistol(rig.pistol), smg: rig.smg ? buildSmg(rig.smg) : null }; this.muzzleReach = this.guns.pistol.muzzleReach;
+    for (const g of Object.values(this.guns)) if (g) { const mount = new THREE.Group(); mount.matrixAutoUpdate = false; mount.matrix.copy(torsoToGunRoot()); this.rig.getObjectByName('gunRoot').add(mount); mount.add(g.group); g.setVisible(false); }
+    this.guns.pistol.setVisible(true);
+    this.shotgunParts = []; this.rig.traverse(o => { if (o.isMesh && /^(gunBarrels|gunStock)/.test(o.name)) { this.shotgunParts.push(o); o.visible = false; } });
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.85, 24), new THREE.MeshBasicMaterial({ color: '#050a08', transparent: true, opacity: 0.35, depthWrite: false }));
     this.shadow.rotation.x = -Math.PI / 2; this.shadow.position.y = 0.03; this.root.add(this.shadow);
     // belt of spare shells around the waist; the free hand fetches from the left-front slots during a reload
-    this.belt = new THREE.Group(); this.belt.position.y = this.d.belt.y; this.pivot.add(this.belt);
+    this.belt = new THREE.Group(); this.belt.position.y = this.d.belt.y; this.pivot.add(this.belt); this.belt.visible = false;    // (the shotgun's shell belt: kept for the rig, not shown)
     const strap = new THREE.Mesh(new THREE.TorusGeometry(this.d.belt.r, 0.045, 6, 30), toon('#6b4426')); strap.rotation.x = Math.PI / 2; strap.castShadow = true; this.belt.add(strap);
     this.beltShells = [];
     for (let i = 0; i < 8; i++) { const a = (-105 + i * 30) * Math.PI / 180, sh = buildShell(0.8); sh.position.set(Math.sin(a) * (this.d.belt.r + 0.03), -0.06, Math.cos(a) * (this.d.belt.r + 0.03)); sh.rotation.set(0, 0, 0); this.belt.add(sh); this.beltShells.push({ sh, a }); }
@@ -50,7 +52,7 @@ export class Hero {
     // the two carried shells in the rig: A goes to chamber 0 (L), B to chamber 1 (R); only the ones this reload needs are drawn
     this.carried = [null, null]; this.rig.traverse(o => { if (o.isBone) return; const m = /^shell([AB])(_\d+)?$/.exec(o.name); if (m) this.carried[m[1] === 'A' ? 0 : 1] = o; });   // the loader renames the meshes' parent groups (shellA_1)
     if (!this.carried[0] || !this.carried[1]) throw new Error('hero rig: carried shells not found');
-    this.reloadPrev = -1; this.onReloadStage = null;
+    this.reloadPrev = -1; this.reloadDone = false; this.onReloadStage = null;
     // animation state
     this.legYaw = Math.PI; this.aimYaw = Math.PI; this.phase = 0; this.stepN = 0; this.t = Math.random() * 10;
     this.s = 0; this.sv = 0; this.prevSpeed = 0; this.accSm = 0; this.lag = { x: 0, z: 0, vx: 0, vz: 0 };
@@ -60,12 +62,11 @@ export class Hero {
     this.setVisible(false);
   }
   setVisible(v) { this.root.visible = v; }
-  /** 'shotgun' | 'smg' (the crate weapon). */
+  /** 'pistol' (the hero's own gun) | 'smg' (the crate weapon). */
   setWeapon(id) {
-    if (id === 'smg' && !this.smg) id = 'shotgun';
-    this.weapon = id; const sg = id === 'shotgun';
-    for (const m of this.shotgunParts) m.visible = sg; this.belt.visible = sg; this.smg?.setVisible(!sg);
-    this.muzzleReach = sg ? this.meta.muzzle_fwd : this.smg.muzzleReach;
+    if (id === 'smg' && !this.guns.smg) id = 'pistol';
+    this.weapon = id; for (const [k, g] of Object.entries(this.guns)) g?.setVisible(k === id);
+    this.muzzleReach = this.guns[id].muzzleReach;
   }
   /** Turn beast mode on or off. warn: it is about to wear off. */
   setBeast(on, warn = false) {
@@ -124,26 +125,23 @@ export class Hero {
     if (this.b !== 0 || this.bOn) this.beast.update(dt, this.t, this.b, this.bWarn, { lx, lz, speedF });
     this.root.scale.setScalar(1 + (this.beast.size - 1) * this.b);
 
-    // arms + gun: scrub the authored clips. Reload progress comes straight from the gun's state, so animation, sounds and ammo never drift apart.
-    const rl = s.reload ?? -1, pose = reloadPose(rl);
-    const need = s.spent ?? [true, true], needN = (need[0] ? 1 : 0) + (need[1] ? 1 : 0);     // which chambers are empty: that is all this reload ejects, fetches and loads
-    for (const stage of crossed(this.reloadPrev, rl)) this.#reloadStage(stage, need);
+    // arms + gun: scrub the authored hold / fire clips. The reload is the gun's own (tips up, the magazine drops and a fresh one goes in), driven by the gun's state
+    // so the animation, the sounds and the ammo never drift apart.
+    const rl = s.reload ?? -1, pistol = this.weapon === 'pistol';
+    const finished = rl < 0 && this.reloadPrev >= 0 && this.reloadDone;          // a reload that ENDS between two slow frames still plays its last beats (one that was cut short does not)
+    for (const stage of crossed(this.reloadPrev, finished ? 1 : rl)) this.#reloadStage(stage);
+    this.reloadDone = false;
     this.reloadPrev = rl;
     this.fireT += dt;
-    this.wReload += ((rl >= 0 ? 1 : 0) - this.wReload) * smooth(40, dt);                       // blend in/out over a few frames; the poses match at both ends anyway
-    const sg = this.weapon === 'shotgun', ft = this.fireT * (sg ? 1 : 3);                   // the SMG fires fast: a short, light version of the kick
-    const wFire = ft < this.dur.fire ? (sg ? 1 : 0.4) : 0, wR = this.wReload, wF = (1 - wR) * wFire, wH = 1 - wR - wF;
+    const ft = this.fireT * (pistol ? 2.4 : 3), wF = ft < this.dur.fire ? (pistol ? 0.5 : 0.4) : 0, wH = 1 - wF;             // a short, light version of the authored kick
     const set = (name, w, t) => { const a = this.act[name]; a.setEffectiveWeight(Math.max(0, w)); a.time = clamp(t, 0, this.dur[name] - 1e-3); };
-    set('reload', wR, Math.max(0, rl) * this.dur.reload); set('fire', wF, ft); set('hold', wH, ((this.t % this.dur.hold) + this.dur.hold) % this.dur.hold);
+    set('reload', 0, 0); set('fire', wF, ft); set('hold', wH, ((this.t % this.dur.hold) + this.dur.hold) % this.dur.hold);
     this.#restoreAuthored();                                              // the mixer only writes a bone when the authored value changes, so hand it back what it wrote
     this.mixer.update(0);
-    this.sideG += ((rl >= 0 ? 0 : 1) - this.sideG) * smooth(12, dt); this.#sideHold(this.sideG);
-    this.smg?.update(dt);
+    this.#sideHold(1);
+    this.guns[this.weapon].update(dt, rl);
     this.rig.position.y = bob * 0.5;
-    this.handShellsHidden = !pose.shellsInHand;
-    this.carried.forEach((c, i) => { if (c) c.visible = sg && !!need[i]; });
-    const taken = this.beltByReach.slice(0, needN);
-    for (const b of this.beltShells) b.sh.visible = !(pose.beltTaken && taken.includes(b));
+    this.carried.forEach(c => { if (c) c.visible = false; });
     this.shadow.scale.setScalar(1 + this.s * 0.2);
   }
 
@@ -160,9 +158,9 @@ export class Hero {
     this.rig.updateWorldMatrix(true, true);
     this.rig.getWorldQuaternion(_q); const k = this.rig.getWorldScale(_a).x;
     const shift = _b.set(-dx, 0, 0).applyQuaternion(_q).multiplyScalar(k).clone();
-    for (const [up, fore, hand] of arms) {
+    arms.forEach(([up, fore, hand], i) => {
       const S = up.getWorldPosition(_a).clone(), E = fore.getWorldPosition(_c).clone(), H = hand.getWorldPosition(_d).clone(), hq = hand.getWorldQuaternion(_q2).clone();
-      const T = H.clone().add(shift), l1 = E.distanceTo(S), l2 = H.distanceTo(E);
+      const T = (i === 0 && this.weapon === 'pistol') ? this.guns.pistol.support.getWorldPosition(new THREE.Vector3()) : H.clone().add(shift), l1 = E.distanceTo(S), l2 = H.distanceTo(E);
       const dir = _e.copy(T).sub(S), d = Math.min(dir.length(), (l1 + l2) * 0.999); dir.normalize();
       const along = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - along * along));
       const pole = _f.copy(E).sub(S); pole.addScaledVector(dir, -pole.dot(dir)); if (pole.lengthSq() < 1e-8) pole.set(0, -1, 0); pole.normalize();
@@ -170,7 +168,7 @@ export class Hero {
       this.#aim(up, S, E, E2);
       this.#aim(fore, E2, hand.getWorldPosition(_d).clone(), Tc);
       fore.getWorldQuaternion(_q); hand.quaternion.copy(_q.invert().multiply(hq)); hand.updateWorldMatrix(false, true);
-    }
+    });
   }
   #restoreAuthored() { if (this.saved) for (const { o, p, q } of this.saved) { o.position.copy(p); o.quaternion.copy(q); } }
   /** turn `bone` (pivoting at `from`) so the point that was at `tipNow` ends up at `tipNew` */
@@ -186,20 +184,13 @@ export class Hero {
     this.onStep?.(side, speedF);
   }
 
-  #reloadStage(stage, need) {
-    if (stage === 'eject') {
-      this.root.updateMatrixWorld(true); const cos = Math.cos(this.aimYaw), sin = Math.sin(this.aimYaw);
-      for (let i = 0; i < 2; i++) {
-        if (!need[i]) continue;
-        const w = this.chamberBones[i].getWorldPosition(new THREE.Vector3()), side = i === 0 ? -1 : 1;     // chambers pop up and out to either side, then tumble to the ground
-        this.fx?.casing(w.x, w.y, w.z, -cos * side * R2(0.8, 1.6) + sin * R2(-1.4, -0.4), R2(4, 5.5), sin * side * R2(0.8, 1.6) + cos * R2(-1.4, -0.4));
-      }
-    }
-    this.onReloadStage?.(stage, this);
-  }
+  #reloadStage(stage) { this.onReloadStage?.(stage, this); }
+
+  /** The gun says its reload completed (so the last beats are played even if no frame was drawn while it ended). */
+  finishReload() { this.reloadDone = true; }
 
   /** Pull the trigger visually: plays the authored fire clip (recoil of gun and arms). */
-  fire() { this.fireT = 0; this.smg?.kick(); }
+  fire() { this.fireT = 0; this.guns[this.weapon].kick(); }
 
   /**
    * Put the visible hero exactly where the simulation says it is, aimed along `yaw`, right now. Called at the instant of firing so the gun,
@@ -209,5 +200,5 @@ export class Hero {
   snapAim(x, y, yaw) { this.aimYaw = yaw; this.root.position.set(x, 0, y); this.torso.rotation.y = yaw; this.root.updateMatrixWorld(true); }
 
   /** World position of the muzzle (where the pellets and the flash start). */
-  muzzleWorld(out = new THREE.Vector3()) { this.root.updateMatrixWorld(true); return (this.weapon === 'smg' ? this.smg.muzzle : this.muzzleBone).getWorldPosition(out); }
+  muzzleWorld(out = new THREE.Vector3()) { this.root.updateMatrixWorld(true); return this.guns[this.weapon].muzzle.getWorldPosition(out); }
 }

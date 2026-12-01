@@ -29,6 +29,17 @@ export const RULES = {
     zone: { min: 10.5, max: 13, radius: 3, batch: 1.6 },   // zones: where a spawn area sits relative to the hero (distance), how wide it is, how long one area keeps taking critters before a fresh one is picked
     unlock: { zones: 1, ring: 3, cluster: 5, line: 99, scatter: 99 },   // first wave each pattern can appear in. Zones and the ring follow the hero; the old edge line and random scatter are off (scatter is only the last-resort fallback)
   },
+  ramp: {                   // how the game climbs (Iteration 7): every wave the critters are faster and tougher, some pounce, and the pauses shrink
+    speed: { per: 0.025, max: 1.4 },       // critter speed x (1 + per * (wave - 1)), up to max
+    hp: { per: 0.04, max: 1.6 },          // critter health, the same way
+    lunge: { from: 3, base: 0.25, per: 0.07, max: 0.75, windup: 0.32, dash: 0.38, speed: 2.5, gap: [2.2, 3.8], near: 2.6, far: 5.4 },   // small and mid critters learn to POUNCE: a short crouch (the telegraph), then a fast dash at you
+    overlap: { from: 4, base: 2, per: 0.5, max: 6 },   // from this wave the next one starts while a few critters are still alive, so there is no safe breather (the number left = base + per * wave, capped)
+    rest: { first: 3.2, min: 1.2, per: 0.25 },         // seconds between waves: first.. shrinking per wave down to min
+    horde: 5,                                          // every 5th wave is a horde wave (bigger, called out in the wave tag)
+  },
+  pistol: {                 // the hero's gun (Iteration 7): one bullet a pull, a small magazine, and it loses its aim if you just hold the trigger down
+    bloom: { perShot: 1.4, max: 6, recover: 5.5, still: 0.1, moving: 2.5 },   // degrees: extra spread added per shot / the most it can reach / lost per second / seconds you must ease off before it starts to settle / extra while running flat out
+  },
   smg: {                   // the crate weapon (src/game/special.js): fast, light, no reload, runs out
     ammo: 150, interval: 0.075, damage: 11, spread: 2.4 * Math.PI / 180, range: 17, falloffStart: 8, minDamage: 0.4, pelletSpeed: 75,
   },
@@ -39,7 +50,7 @@ export const RULES = {
     near: 5, far: 9,                // lands this far from the hero: close enough to fetch, far enough to take a few steps
   },
   powers: {                 // what each beast does besides looking scary (src/game/powers.js)
-    flame: { range: 7.5, half: 0.34, dps: 62 },                       // Marshmallow: a flamethrower in place of the shotgun
+    flame: { range: 7.5, half: 0.34, dps: 62, puffs: 75, burn: 1.0, burnDps: 12 },                       // Marshmallow: a flamethrower in place of the pistol
     chomp: { reach: 0.45, killHp: 30, bigDamage: 40, every: 0.28, speed: 1.22 },   // Gumdrop: eats what it touches, runs faster
     pulse: { radius: 5.4, damage: 24, every: 1.1 },                    // Sprout: roots burst out all round it
   },
