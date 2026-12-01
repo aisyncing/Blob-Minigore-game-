@@ -50,7 +50,7 @@ function marshmallow(d, fx, hero) {
   glow.rotation.x = -Math.PI / 2; glow.position.y = 0.05; glow.visible = false; hero.root.add(glow);
   const ant = d.accessory; let ember = 0, smoke = 0; const w = {};
   return {
-    size: 1.32,
+    size: 1.25,
     update(dt, t, b, warn, ctx) {
       const bc = sat(b), live = bc > 0.02;
       toast.visible = live; toast.material.opacity = bc * (warn ? 0.7 + 0.3 * Math.sin(t * 16) : 1);
@@ -85,7 +85,7 @@ function gumdrop(d, fx, hero) {
   const dome = d.body.children[0], mat = selfLit(neutralBlob()), shell = overlay(dome, mat, 1.012), tint = new THREE.Color(), feetMats = d.feet.map(f => f.material);
   const feetBase = feetMats.map(m => m.color.clone()); let sparkle = 0; const w = {};
   return {
-    size: 1.16,
+    size: 1.15,
     update(dt, t, b, warn) {
       const bc = sat(b), live = bc > 0.02;
       shell.visible = live; mat.opacity = bc;
@@ -118,7 +118,7 @@ function sprout(d, fx, hero) {
   });
   let leaf = 0; const w = {};
   return {
-    size: 1.28,
+    size: 1.2,
     update(dt, t, b, warn, ctx) {
       const bc = sat(b), live = bc > 0.02;
       bark.visible = live; bark.material.opacity = ease(bc * 1.5);
@@ -139,5 +139,27 @@ function sprout(d, fx, hero) {
   };
 }
 
+/* ---------------------------------------------------------------- angrier, for every hero: slanted brows, narrowed eyes, a little shudder */
+function angry(d) {
+  const brows = d.blink.map(eye => {
+    const r = (eye.geometry.parameters?.radius ?? 0.15) * Math.max(eye.scale.x, eye.scale.y) * 1.0, side = Math.sign(eye.position.x) || 1;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(r * 2.6, r * 0.55, r * 0.5), new THREE.MeshBasicMaterial({ color: '#2a1020' }));
+    m.position.set(eye.position.x, eye.position.y + r * 1.55, eye.position.z + r * 0.25); m.rotation.z = side * 0.5; m.visible = false; eye.parent.add(m);
+    return { m, eye, side, r };
+  });
+  return (t, b) => {
+    const bc = sat(b), a = ease(bc * 1.4);
+    for (const { m, eye, side, r } of brows) {
+      m.visible = bc > 0.04; m.scale.set(a, a * (1 + 0.15 * Math.sin(t * 9 + side)), 1); m.rotation.z = side * (0.5 + 0.08 * Math.sin(t * 9));
+      m.position.y = eye.position.y + r * (1.55 - 0.25 * a);                                  // the brows drop down into a frown
+      eye.userData.base ??= eye.userData.sy ?? eye.scale.y; eye.userData.sy = eye.userData.base * (1 - 0.3 * a);   // narrowed eyes (hero.js reads sy for blinking)
+    }
+    d.body.position.x = Math.sin(t * 38) * 0.012 * a;                                         // a seething tremble
+  };
+}
+
 const MAKERS = { gumdrop, sprout, marshmallow };
-export function createBeast(design, fx, hero) { return (MAKERS[design.key] ?? (() => ({ size: 1.2, update() {} })))(hero.d, fx, hero); }
+export function createBeast(design, fx, hero) {
+  const base = (MAKERS[design.key] ?? (() => ({ size: 1.2, update() {} })))(hero.d, fx, hero), mad = angry(hero.d);
+  return { size: base.size, update(dt, t, b, warn, ctx) { base.update(dt, t, b, warn, ctx); mad(t, b); } };
+}

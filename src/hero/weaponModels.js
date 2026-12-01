@@ -10,6 +10,10 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { toon } from '../engine/stage.js';
 
+// The SMG can come from a supplied model (src/assets/weapons/stylized_smg_mac10.glb); the procedural one below is the fallback.
+let smgAsset = null; export function setSmgAsset(scene) { smgAsset = scene; }
+const SMG_SCALE = 1.1, SMG_GRIP = { y: 0.66, z: 0.49 };      // the model is ~1.4 long, +x is forward: scaled so the hands land on its grip and handguard, placed so the grip is where the authored right hand is
+
 const GRIP_PIVOT = new THREE.Vector3(0, 0.63, 0.27);            // the gun tips about the right hand
 const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const seg = (p, a, b) => (p - a) / (b - a);
@@ -29,7 +33,7 @@ export function buildWeaponModel(kind) {
   const group = new THREE.Group(), body = new THREE.Group(); group.add(body);
   const T = c => toon(c);
   const muzzle = new THREE.Object3D(); body.add(muzzle);
-  let slide, mag, muzzleReach, kickDecay, kickBack;
+  let slide, mag, muzzleReach, kickDecay, kickBack, slideZ0 = 0;
 
   if (kind === 'pistol') {
     const P = PAL.pistol, steel = T(P.slide), frame = T(P.frame), wood = T(P.grip), gold = T(P.accent), dark = T(P.dark);
@@ -48,6 +52,13 @@ export function buildWeaponModel(kind) {
     shape(body, rbox(0.03, 0.03, 0.17, 0.008), frame, 0, 0.55, 0.385);                                      // trigger guard (bottom)
     shape(body, rbox(0.025, 0.07, 0.025, 0.006), dark, 0, 0.6, 0.35, 0.25);                                 // trigger
     muzzle.position.set(0, 0.78, 1.37); muzzleReach = 1.37; kickDecay = 13; kickBack = 0.075;
+  } else if (smgAsset) {
+    // a model from the file: each part rides in a holder placed in torso space, so the reload and recoil below move it exactly like the built one
+    const holder = name => { const g = new THREE.Group(); g.position.set(0, SMG_GRIP.y, SMG_GRIP.z); body.add(g); smgAsset.updateMatrixWorld(true); const src = smgAsset.getObjectByName(name), part = src.clone(true); part.matrixAutoUpdate = false; part.matrix.copy(src.matrixWorld);   // the file's own scale and offsets live on its parent nodes
+      const m = new THREE.Group(); m.rotation.set(0, -Math.PI / 2, 0); m.scale.setScalar(SMG_SCALE); m.add(part); m.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.add(m); return g; };
+    for (const n of ['Base_Material_0', 'Trigger_Material_0']) holder(n);
+    slide = holder('Bolt_Material_0'); mag = holder('Mag_Material_0'); slideZ0 = SMG_GRIP.z;
+    muzzle.position.set(0, SMG_GRIP.y + 0.19, SMG_GRIP.z + 0.65 * SMG_SCALE); muzzleReach = muzzle.position.z; kickDecay = 24; kickBack = 0.045;      // the folded stock is left out: it would poke through the body
   } else {
     const P = PAL.smg, bodyM = T(P.body), guard = T(P.guard), grip = T(P.grip), orange = T(P.accent), dark = T(P.dark);
     shape(body, rbox(0.145, 0.19, 0.58, 0.04), bodyM, 0, 0.745, 0.5);                                         // receiver
@@ -88,7 +99,7 @@ export function buildWeaponModel(kind) {
       // tip about the right hand
       e.set(tip, 0, roll, 'XYZ'); q.setFromEuler(e); v.copy(GRIP_PIVOT).applyQuaternion(q); body.quaternion.copy(q); body.position.copy(GRIP_PIVOT).sub(v);
       mag.position.set(magRest.x, magRest.y + magY * 0.6, magRest.z - Math.min(0, magY) * 0.15); mag.visible = magShow;
-      slide.position.z = -kickBack * kick - (kind === 'pistol' ? 0.14 : 0.07) * rack;
+      slide.position.z = slideZ0 - kickBack * kick - (kind === 'pistol' ? 0.14 : 0.07) * rack;
     },
   };
 }

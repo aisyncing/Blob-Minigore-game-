@@ -296,7 +296,7 @@ function onHit(h) {
     const e = h.ref;
     const res = sess.hit(e, h.damage, h.dx, h.dy);
     stats.hits++; stats.damage += res.dealt; if (st) { st.hits++; st.damage += res.dealt; st.nearest = Math.min(st.nearest, h.dist); }
-    furries.hit(e, h.nx, h.ny);
+    furries.hit(e, h.nx, h.ny); fx.sheet('impact', h.x, 0.8, h.y, res.killed ? 1.5 : 0.8, res.killed ? 0.35 : 0.22);
     if (!(e.sndT > 0)) { audio.sfx.hit(0.6); e.sndT = 0.05; }
     if (res.killed) {
       stats.kills++; if (st) st.kills++;
