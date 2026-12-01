@@ -45,3 +45,8 @@ Level reference images and a 3D model (a GLB, never received); Godot port decisi
 
 ## History note
 Iteration 5 (Minigore-style aiming where the right stick fires + auto-aim with threat priority, spawn ring + dirt burst + landing shake, hero flinch with claw slashes) was built, then **reverted at the owner's request** (revert commit 871990b; the work is still in git history, commits 3b30efe..08336ce, restorable with `git revert 871990b`). The roadmap in `docs/roadmap-v2.md` still lists those wishes; renumber when planning.
+
+## Added after Iteration 4 (branch `claude/modest-wozniak-2q7wqc`, built on the bold-rubin code)
+- **Gun carried at the character's right side** (`src/hero/hero.js` `#sideHold`, `SIDE_X` 0.52): the authored rig is shifted out and each arm is solved with two-bone IK so the hands still reach it; the gun comes back to centre for a reload. Shots leave the side muzzle and converge on the centre aim line 7 units ahead (`AIM_FOCUS` in `main.js`). `tests/browser/aim-and-shot.mjs` was adapted to the new muzzle position.
+- **Beast mode, visuals only** (`src/hero/beast.js`, B key or controller Y, 12 s, last 3 s warns): Marshmallow toasts and burns (fire sheet), Gumdrop cycles the Pac-Man ghost colours then goes frightened blue/white, Sprout becomes a tree; every hero gets angry brows and gets 15-25% bigger. No invincibility, pickups or scoring yet (that is Iteration 6).
+- **Supplied art** in `src/assets/fx` (fire, aura, explosion, impact sheets; `fx.sheet()` plays the 4x4 ones) and `src/assets/weapons` (`stylized_smg_mac10.glb`, `Guns.blend`: not used here, this branch has no SMG or pistol).

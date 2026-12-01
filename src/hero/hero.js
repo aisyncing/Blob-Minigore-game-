@@ -10,8 +10,11 @@ import { buildShell } from './gun.js';
 import { cloneRig } from './rigAsset.js';
 import { reloadPose, crossed } from './reload.js';
 import { toon, clamp, R2 } from '../engine/stage.js';
+import { createBeast } from './beast.js';
 
 const _v = new THREE.Vector3();
+const SIDE_X = 0.52;     // the gun is carried at the character's right side, this far out from the middle (it used to point straight at the face)
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _f = new THREE.Vector3();
 
 export class Hero {
   constructor(design, stage, fx, rig) {
@@ -26,6 +29,8 @@ export class Hero {
     for (const name of ['hold', 'fire', 'reload']) { const a = this.mixer.clipAction(rig.clips[name]); a.play(); a.paused = true; a.setEffectiveWeight(name === 'hold' ? 1 : 0); this.act[name] = a; }
     this.dur = { hold: rig.clips.hold.duration, fire: rig.clips.fire.duration, reload: rig.clips.reload.duration };
     this.muzzleBone = this.rig.getObjectByName('muzzle'); this.chamberBones = [this.rig.getObjectByName('chamberL'), this.rig.getObjectByName('chamberR')];
+    this.bones = { root: this.rig.getObjectByName('root'), arms: ['L', 'R'].map(k => ['upperArm', 'foreArm', 'hand'].map(n => this.rig.getObjectByName(n + k))) };
+    this.sideG = 1;                                                         // 1 = gun carried at the side, 0 = in the middle (the gun comes across to reload)
     this.muzzleReach = this.meta.muzzle_fwd; this.fireT = 99; this.wReload = 0;
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.85, 24), new THREE.MeshBasicMaterial({ color: '#050a08', transparent: true, opacity: 0.35, depthWrite: false }));
     this.shadow.rotation.x = -Math.PI / 2; this.shadow.position.y = 0.03; this.root.add(this.shadow);
@@ -45,9 +50,19 @@ export class Hero {
     this.legYaw = Math.PI; this.aimYaw = Math.PI; this.phase = 0; this.stepN = 0; this.t = Math.random() * 10;
     this.s = 0; this.sv = 0; this.prevSpeed = 0; this.accSm = 0; this.lag = { x: 0, z: 0, vx: 0, vz: 0 };
     this.blinkT = 2; this.blinkHold = 0; this.onStep = null;
+    // beast mode: b is a springy 0..1 transformation progress (it overshoots a little for a pop)
+    this.beast = createBeast({ key: this.key }, fx, this); this.bOn = false; this.bWarn = false; this.b = 0; this.bv = 0;
     this.setVisible(false);
   }
   setVisible(v) { this.root.visible = v; }
+  /** Turn beast mode on or off. warn: it is about to wear off. */
+  setBeast(on, warn = false) {
+    if (on && !this.bOn && this.root.visible) {                              // the moment it changes: a burst from the supplied sprite sheets
+      const x = this.root.position.x, z = this.root.position.z;
+      if (this.key === 'marshmallow') this.fx?.sheet('explosion', x, 1.3, z, 4.2, 0.7); else this.fx?.sheet('aura', x, 1.1, z, 4.6, 0.8);
+    }
+    this.bOn = on; this.bWarn = on && warn;
+  }
   get radius() { return this.d.radius; }
 
   /**
@@ -92,6 +107,10 @@ export class Hero {
     this.blinkT -= dt; if (this.blinkT < 0) { this.blinkHold = 0.13; this.blinkT = R2(2, 4.5); } this.blinkHold = Math.max(0, this.blinkHold - dt);
     for (const m of this.d.blink) { m.userData.sy ??= m.scale.y; m.scale.y = m.userData.sy * (this.blinkHold > 0 ? 0.1 : 1); }
     this.d.secondary(dt, this.t, { lx, lz, speedF });
+    this.bv += (110 * ((this.bOn ? 1 : 0) - this.b) - 8 * this.bv) * dt; this.b += this.bv * dt;
+    if (!this.bOn && this.b < 0.002 && Math.abs(this.bv) < 0.02) this.b = this.bv = 0;
+    if (this.b !== 0 || this.bOn) this.beast.update(dt, this.t, this.b, this.bWarn, { lx, lz, speedF });
+    this.root.scale.setScalar(1 + (this.beast.size - 1) * this.b);
 
     // arms + gun: scrub the authored clips. Reload progress comes straight from the gun's state, so animation, sounds and ammo never drift apart.
     const rl = s.reload ?? -1, pose = reloadPose(rl);
@@ -103,13 +122,48 @@ export class Hero {
     const wFire = this.fireT < this.dur.fire ? 1 : 0, wR = this.wReload, wF = (1 - wR) * wFire, wH = 1 - wR - wF;
     const set = (name, w, t) => { const a = this.act[name]; a.setEffectiveWeight(Math.max(0, w)); a.time = clamp(t, 0, this.dur[name] - 1e-3); };
     set('reload', wR, Math.max(0, rl) * this.dur.reload); set('fire', wF, this.fireT); set('hold', wH, ((this.t % this.dur.hold) + this.dur.hold) % this.dur.hold);
+    this.#restoreAuthored();                                              // the mixer only writes a bone when the authored value changes, so hand it back what it wrote
     this.mixer.update(0);
+    this.sideG += ((rl >= 0 ? 0 : 1) - this.sideG) * smooth(12, dt); this.#sideHold(this.sideG);
     this.rig.position.y = bob * 0.5;
     this.handShellsHidden = !pose.shellsInHand;
     this.carried.forEach((c, i) => { if (c) c.visible = !!need[i]; });
     const taken = this.beltByReach.slice(0, needN);
     for (const b of this.beltShells) b.sh.visible = !(pose.beltTaken && taken.includes(b));
     this.shadow.scale.setScalar(1 + this.s * 0.2);
+  }
+
+  /**
+   * Carry the gun at the right side. The authored pose holds it dead centre with both hands. Shift the whole rig out to the side, put the
+   * shoulders back on the body, and solve each arm (two bones) so the hands still reach the gun. Hand orientation stays as authored.
+   */
+  #sideHold(g) {
+    const { root, arms } = this.bones, dx = SIDE_X * g;
+    this.saved = [root, ...arms.flat()].map(o => ({ o, p: o.position.clone(), q: o.quaternion.clone() }));   // the authored pose, before we bend it
+    if (dx < 1e-3) return;
+    root.position.x -= dx;                                                  // local -x is the character's right
+    for (const [up] of arms) up.position.x += dx;
+    this.rig.updateWorldMatrix(true, true);
+    this.rig.getWorldQuaternion(_q); const k = this.rig.getWorldScale(_a).x;
+    const shift = _b.set(-dx, 0, 0).applyQuaternion(_q).multiplyScalar(k).clone();
+    for (const [up, fore, hand] of arms) {
+      const S = up.getWorldPosition(_a).clone(), E = fore.getWorldPosition(_c).clone(), H = hand.getWorldPosition(_d).clone(), hq = hand.getWorldQuaternion(_q2).clone();
+      const T = H.clone().add(shift), l1 = E.distanceTo(S), l2 = H.distanceTo(E);
+      const dir = _e.copy(T).sub(S), d = Math.min(dir.length(), (l1 + l2) * 0.999); dir.normalize();
+      const along = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - along * along));
+      const pole = _f.copy(E).sub(S); pole.addScaledVector(dir, -pole.dot(dir)); if (pole.lengthSq() < 1e-8) pole.set(0, -1, 0); pole.normalize();
+      const E2 = S.clone().addScaledVector(dir, along).addScaledVector(pole, h), Tc = S.clone().addScaledVector(dir, d);
+      this.#aim(up, S, E, E2);
+      this.#aim(fore, E2, hand.getWorldPosition(_d).clone(), Tc);
+      fore.getWorldQuaternion(_q); hand.quaternion.copy(_q.invert().multiply(hq)); hand.updateWorldMatrix(false, true);
+    }
+  }
+  #restoreAuthored() { if (this.saved) for (const { o, p, q } of this.saved) { o.position.copy(p); o.quaternion.copy(q); } }
+  /** turn `bone` (pivoting at `from`) so the point that was at `tipNow` ends up at `tipNew` */
+  #aim(bone, from, tipNow, tipNew) {
+    _q.setFromUnitVectors(tipNow.clone().sub(from).normalize(), tipNew.clone().sub(from).normalize());
+    bone.getWorldQuaternion(_q2).premultiply(_q);
+    bone.parent.getWorldQuaternion(_q).invert(); bone.quaternion.copy(_q.multiply(_q2)); bone.updateWorldMatrix(false, true);
   }
 
   #footfall(side, speedF) {

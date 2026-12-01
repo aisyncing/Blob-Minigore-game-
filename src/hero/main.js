@@ -59,6 +59,7 @@ const routes = createNav(arena.world);                        // critters' route
 const spawner = createSpawner({ world: arena.world, nav: routes });   // where and how critters arrive (src/game/spawn.js)
 const rig = await loadRig();                                  // arms + shotgun authored in Blender
 const heroes = DESIGNS.map(d => new Hero(d, stage, fx, rig));
+let beastT = 0, prevY = false;                                   // beast mode time left; was the controller's Y down last frame
 let selected = 0, mode = 'compare';
 const turntable = createTurntable({ scene: stage.scene, camera: stage.camera, heroes, labels: $('#turntableNames') });
 
@@ -128,6 +129,7 @@ function clearCritters() { for (const c of critters) { views.get(c)?.dispose(); 
 function setDummies(on) { for (const t of dummies) { t.alive = on; t.hp = t.maxHp; t.respawnT = on ? 2.5 : 1e9; t.deadFor = 0; views.get(t).group.visible = on; if (on) views.get(t).respawn(); } }
 function resetPlayer() { player.x = SPAWN.x; player.y = SPAWN.y; player.v.x = player.v.y = 0; player.kb.x = player.kb.y = 0; player.speed = 0; gun.reset(); pellets.clear(); }
 function startRun() {
+  beastT = 0;
   clearCritters(); director.reset(); health.reset(); score.reset(); run.state = run.mode === 'run' ? 'playing' : 'idle'; run.overT = 0; run.time = 0; hud.reset();
   resetPlayer(); pauseT = 0;
   tutorial.cancel(); if (run.mode === 'run' && !tutorialOff) tutorial.begin();      // a run that is still in the lesson starts it over; a finished lesson stays finished
@@ -179,7 +181,7 @@ function onWaveEvent(e) {
 }
 
 /* ------------------------------ shooting ------------------------------ */
-const _m = new THREE.Vector3();
+const _m = new THREE.Vector3(), AIM_FOCUS = 7;      // how far ahead the side-carried gun's shots cross the centre aim line
 const muzzleReach = () => heroes[selected].muzzleReach;
 
 function shoot(barrel, ammoLeft = 1) {
@@ -192,7 +194,9 @@ function shoot(barrel, ammoLeft = 1) {
   const st = { id, fired: P.pellets, hits: 0, damage: 0, nearest: Infinity, kills: 0, t: performance.now() }; stats.recent.set(id, st); stats.last = st; stats.shots++; stats.pellets += P.pellets;
   if (stats.recent.size > 6) stats.recent.delete(stats.recent.keys().next().value);
   // anything between the player and the muzzle (a dummy against the gun, a wall) is resolved before the pellets start flying
-  launchBlast({ sim: pellets, from: player, muzzle, dir: { x: ax, y: ay }, angles: pelletPattern(P.pellets, P.spread, P.bias), spec, speed: () => P.pelletSpeed * R2(0.94, 1.06), world: arena.world, targets, shot: id, onHit });
+  // the gun is carried at the side, so its barrels point slightly inward: the shot crosses the aim line out in front, where you are aiming
+  const fx0 = player.x + ax * AIM_FOCUS - muzzle.x, fy0 = player.y + ay * AIM_FOCUS - muzzle.y, fl = Math.hypot(fx0, fy0) || 1, dir = { x: fx0 / fl, y: fy0 / fl };
+  launchBlast({ sim: pellets, from: player, muzzle, dir, angles: pelletPattern(P.pellets, P.spread, P.bias), spec, speed: () => P.pelletSpeed * R2(0.94, 1.06), world: arena.world, targets, shot: id, onHit });
   // recoil on the hero, kick on the gun and camera
   player.kb.x -= ax * P.recoil; player.kb.y -= ay * P.recoil; h.fire();
   const kbm = Math.hypot(player.kb.x, player.kb.y); if (kbm > HERO.maxShove) { player.kb.x *= HERO.maxShove / kbm; player.kb.y *= HERO.maxShove / kbm; }   // rapid fire can't stack a shove without limit
@@ -207,7 +211,7 @@ function onHit(h) {
     const tg = h.ref, v = views.get(tg), r = tg.damage(h.damage);
     haptics.hit(r.killed, smart());
     stats.hits++; stats.damage += r.dealt; if (st) { st.hits++; st.damage += r.dealt; st.nearest = Math.min(st.nearest, h.dist); }
-    v.hit(h.dx, h.dy, h.damage); tg.knock?.(h.dx, h.dy, h.damage); fx.sparks(h.x, h.y, h.nx, h.ny, '#fff2c4', 2);
+    v.hit(h.dx, h.dy, h.damage); tg.knock?.(h.dx, h.dy, h.damage); fx.sheet('impact', h.x, 0.8, h.y, r.killed ? 1.5 : 0.8, r.killed ? 0.35 : 0.22); fx.sparks(h.x, h.y, h.nx, h.ny, '#fff2c4', 2);
     for (let i = 0; i < 2; i++) fx.emit(h.x, 0.9, h.y, h.nx * R2(1, 3) + R2(-1, 1), R2(0.5, 2), h.ny * R2(1, 3) + R2(-1, 1), R2(0.25, 0.4), R2(0.06, 0.11), '#e8c85a', { g: 9, op: 0.95 });
     tg.dmgAcc = (tg.dmgAcc || 0) + r.dealt; tg.dmgT = FEEDBACK.numberDelay; tg.dmgKill = tg.dmgKill || r.killed;
     if (!(tg.sndT > 0)) { audio.sfx.hit(clamp(h.damage / 12, 0.3, 1)); tg.sndT = FEEDBACK.hitSoundGap; }
@@ -297,7 +301,7 @@ function choose(i) {
 // the button always names the hero that is selected right now, however it was selected (turntable, 1/2/3, controller)
 function updateModeButton() { $('#bMode').textContent = mode === 'compare' ? `Play as ${heroes[selected].d.name}` : 'Compare designs'; }
 function setMode(m) {
-  const was = mode; mode = m; updateModeButton();
+  beastT = 0; const was = mode; mode = m; updateModeButton();
   if (was === 'compare' && m === 'play') haptics.menuConfirm();   // confirms the pick: a buzz that fades out over ~2s
   arena.setVisible(m === 'play'); turntable.setVisible(m === 'compare'); shotViz.setVisible(m === 'play');
   heroes.forEach((h, k) => { h.setVisible(m === 'compare' || k === selected); h.reloadPrev = -1; });
@@ -319,7 +323,8 @@ addEventListener('keydown', e => {
   if (e.repeat) return; audio.unlock();
   if (setupUp()) { if (e.code === 'Enter' && !e.target.closest?.('button,input,select,summary')) startFocus(); return; }    // the setup screen is left on purpose: Start, A, or Enter
   if (mode === 'play' && run.state === 'over' && e.code === 'Enter' && run.overT > RUN.retryAfter) { startRun(); return; }
-  if (e.code === 'Digit1') choose(0); else if (e.code === 'Digit2') choose(1); else if (e.code === 'Digit3') choose(2);
+  if (e.code === 'KeyB') toggleBeast();
+  else if (e.code === 'Digit1') choose(0); else if (e.code === 'Digit2') choose(1); else if (e.code === 'Digit3') choose(2);
   else if (e.code === 'KeyC') setMode(mode === 'compare' ? 'play' : 'compare');
   else if (e.code === 'Enter' && mode === 'compare') setMode('play');
 });
@@ -355,6 +360,15 @@ const ft = []; let steps = 0;
 const panel = createPanel({ snap, haptics, dualsense, arena, stats, pellets, player, hero: () => heroes[selected], mode: () => mode, setupUp, frameTimes: ft, steps: () => steps, onResetRange: resetRange });
 choose(0); setMode('compare');
 
+/* beast mode: B (or Y on the controller, while playing) toggles it. 12 s, with the last 3 s as a warning. Looks only for now: no invincibility or pickups yet. */
+const BEAST_SECONDS = 12, BEAST_WARN = 3;
+function toggleBeast() { beastT = beastT > 0 ? 0 : (mode === 'compare' ? 1e9 : BEAST_SECONDS); }
+function updateBeast(dt) {
+  if (mode !== 'compare') beastT = Math.max(0, beastT - dt);
+  const on = beastT > 0, warn = on && beastT < BEAST_WARN;
+  heroes.forEach((h, k) => h.setBeast(on && (mode === 'compare' || k === selected), warn));
+}
+
 /* ------------------------------ loop ------------------------------ */
 let last = performance.now(), acc = 0, clock = 0;
 function frame(now) {
@@ -365,6 +379,8 @@ function frame(now) {
   clock += dt; acc += dt;
   if (input.mouse.inside) { const w = groundPoint(lastClient.x, lastClient.y); if (w) { input.mouse.x = w.x; input.mouse.y = w.y; } }
   input.sample(now); menuStep();
+  { const y = !!snap.buttons[3]?.pressed; if (y && !prevY && mode !== 'compare') toggleBeast(); prevY = y; }
+  updateBeast(dt);
   if (mode === 'play' && run.mode === 'run' && run.state === 'playing') tutorial.update(realDt, { moveMag: snap.move.mag, gunReady: !gun.reloading && gun.state.ammo > 0 });
   steps = 0; while (acc >= STEP) { simStep(STEP); acc -= STEP; steps++; }
   haptics.update({ mode, reloading: gun.reloading, ammo: gun.state.ammo, capacity: P.capacity });      // adaptive trigger feel follows the gun

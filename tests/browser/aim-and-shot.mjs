@@ -44,6 +44,8 @@ console.log('ok finding 2');
 for (const hero of [0, 1, 2]) for (const deg of [12, -12]) for (const barrel of [0, 1]) {
   const a = deg * Math.PI / 180, d = RAD[hero] + 0.55 + 0.001;
   await scene(page, { hero, aim: [0, -1], dummy: { x: Math.sin(a) * d, y: -Math.cos(a) * d } });
+  // the gun is carried at the character's right side now, so "right against the gun" is measured from where the barrels really are
+  await set(({ hero, a }) => { const H = __hero, m = H.heroes[hero].muzzleWorld(), t = H.targets[0]; t.x = m.x + Math.sin(a) * 0.62; t.y = m.z - Math.cos(a) * 0.62; }, { hero, a });
   await set(() => { __hero.gun.state.nextBarrel = 0; });
   const barrelUsed = await set(b => { const H = __hero; if (b) { /* burn the first barrel into the air */ } return 0; }, barrel);
   if (barrel) { // fire barrel 0 at nothing first by moving the dummy away, then bring it back for barrel 1
@@ -60,7 +62,7 @@ for (const hero of [0, 1, 2]) for (const deg of [12, -12]) for (const barrel of 
 }
 console.log('ok finding 3 (3 heroes x +-12 degrees x both barrels)');
 { // wall closer than the dummy
-  await scene(page, { hero: 1, aim: [0, -1], dummy: { x: 0.2, y: -1.2 } });
+  await scene(page, { hero: 1, aim: [0, -1], dummy: { x: 0.2, y: -1.5 } });   // clear of the wall (the gun now sits off to the side, so the ray to the muzzle meets a dummy that overlaps the wall first)
   await set(() => __hero.arena.world.boxes.push({ x: 0, y: -0.75, hw: 2, hh: 0.08, tmp: 1 }));
   await fireStick({ aim: { x: 0, y: -1, mag: 1 } }); await runUntilShots(1);
   const r = await set(() => ({ hits: __hero.stats.hits, hp: __hero.targets[0].hp, max: __hero.targets[0].maxHp }));
@@ -84,7 +86,7 @@ for (const hero of [0, 1, 2]) for (const moving of [false, true]) {
   assert.ok(Math.hypot(r.origin.x - r.flash.x, r.origin.y - r.flash.z) < 0.1, `${tag}: pellet origin matches flash (${JSON.stringify(r.origin)} vs ${JSON.stringify(r.flash)})`);
   assert.ok(Math.hypot(r.muzzle.x - r.flash.x, r.muzzle.z - r.flash.z) < 1e-6, tag + ': flash is at the visible muzzle');
   const fwd = (r.muzzle.x - r.player.x) * r.aim.x + (r.muzzle.z - r.player.y) * r.aim.y, side = (r.muzzle.x - r.player.x) * -r.aim.y + (r.muzzle.z - r.player.y) * r.aim.x;
-  assert.ok(Math.abs(fwd - 1.64) < 0.08 && Math.abs(side) < 0.08, `${tag}: visible gun is out in front of the body, aimed along the shot (fwd ${fwd.toFixed(2)}, side ${side.toFixed(2)})`);
+  assert.ok(Math.abs(fwd - 1.64) < 0.08 && Math.abs(Math.abs(side) - 0.52) < 0.08, `${tag}: visible gun is out in front of the body, carried 0.52 to the side, parallel to the aim (fwd ${fwd.toFixed(2)}, side ${side.toFixed(2)})`);
   assert.ok(Math.abs(Math.sin(r.yaw) - r.aim.x) < 1e-3 && Math.abs(Math.cos(r.yaw) - r.aim.y) < 1e-3, tag + ': torso (gun) faces the aim');
 }
 console.log('ok finding 7 (3 heroes x still/moving)');

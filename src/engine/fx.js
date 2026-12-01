@@ -1,6 +1,9 @@
 // Small pooled effects: dust puffs and expanding ground rings. No allocation per effect.
 import * as THREE from 'three';
 import { R2 } from './stage.js';
+import auraUrl from '../assets/fx/aura_blue_4x4.png';
+import explosionUrl from '../assets/fx/explosion_4x4.png';
+import impactUrl from '../assets/fx/impact_burst_4x4.png';
 
 export function createFx(scene) {
   const geo = new THREE.SphereGeometry(1, 7, 5);
@@ -65,7 +68,27 @@ export function createFx(scene) {
   /* ---- the wad: the little cardboard/plastic disc that follows the pellets out of the barrel, then drops ---- */
   const wads = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.025, 10), new THREE.MeshBasicMaterial({ color: '#d9463e', transparent: true })); m.visible = false; scene.add(m); return { m, life: 0, v: new THREE.Vector3(), spin: 0 }; });
   function wad(x, y, z, dx, dz) { const w = wads.find(q => q.life <= 0) || wads[0]; w.m.position.set(x, y, z); w.v.set(dx * 16 + R2(-0.6, 0.6), R2(1.2, 2.2), dz * 16 + R2(-0.6, 0.6)); w.spin = R2(-14, 14); w.life = 1.4; w.m.visible = true; w.m.material.opacity = 1; w.m.rotation.set(R2(0, 1), 0, R2(0, 1)); }
+  /* ---- sprite sheets: 4x4 frames played once as a camera-facing sprite (supplied art in src/assets/fx) ---- */
+  const SHEETS = { aura: { url: auraUrl, additive: true }, explosion: { url: explosionUrl }, impact: { url: impactUrl } };
+  for (const sh of Object.values(SHEETS)) {
+    const img = new Image(); img.src = sh.url;
+    sh.pool = Array.from({ length: 6 }, () => {
+      const map = new THREE.Texture(img); map.colorSpace = THREE.SRGBColorSpace; map.repeat.set(0.25, 0.25);
+      if (img.complete && img.naturalWidth) map.needsUpdate = true; else img.addEventListener('load', () => { map.needsUpdate = true; });
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, blending: sh.additive ? THREE.AdditiveBlending : THREE.NormalBlending }));
+      sp.visible = false; sp.renderOrder = 4; scene.add(sp); return { sp, map, life: 0, max: 1, size: 1 };
+    });
+  }
+  /** play a sheet once: 'aura' | 'explosion' | 'impact'. size is the sprite's width in world units. */
+  function sheet(name, x, y, z, size = 2, life = 0.6) {
+    const sh = SHEETS[name]; if (!sh) return; const s = sh.pool.find(q => q.life <= 0) || sh.pool[0];
+    s.sp.position.set(x, y, z); s.life = s.max = life; s.size = size; s.sp.visible = true; s.sp.scale.setScalar(size);
+  }
   function update(dt) {
+    for (const sh of Object.values(SHEETS)) for (const s of sh.pool) {
+      if (s.life <= 0) continue; s.life -= dt; if (s.life <= 0) { s.sp.visible = false; continue; }
+      const f = Math.min(15, Math.floor((1 - s.life / s.max) * 16)); s.map.offset.set((f % 4) / 4, 1 - (Math.floor(f / 4) + 1) / 4);
+    }
     for (const p of parts) {
       if (p.life <= 0) continue; p.life -= dt; if (p.life <= 0) { p.m.visible = false; continue; }
       const t = 1 - p.life / p.max; p.v.y -= p.g * dt; p.m.position.addScaledVector(p.v, dt); if (p.m.position.y < 0.05) { p.m.position.y = 0.05; p.v.y = 0; }
@@ -86,5 +109,5 @@ export function createFx(scene) {
       const t = 1 - r.life / r.max; r.m.scale.setScalar(r.size * (0.35 + t * 1.2)); r.m.material.opacity = 0.9 * (1 - t) * (1 - t);
     }
   }
-  return { emit, ring, dust, flash, smoke, sparks, casing, wad, number, update };
+  return { emit, ring, dust, flash, smoke, sparks, casing, wad, number, sheet, update };
 }
