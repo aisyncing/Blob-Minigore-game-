@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Health bar preview</title>
+<style>
+:root{ --font:'Fredoka','Baloo 2','Trebuchet MS',ui-rounded,system-ui,sans-serif; --cream:#fff6e8; --ink:#17323a; --gold:#ffd23f; }
+*{box-sizing:border-box} html,body{margin:0;height:100%}
+body{font-family:var(--font);background:#0c1512;color:#e9f1ee;display:flex;flex-direction:column}
+#stage{position:relative;flex:1;min-height:320px;background:url(__BG__) center/cover;overflow:hidden}
+#stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,rgba(20,30,60,0) 45%,rgba(6,10,26,.62) 100%)}
+#stage.low::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;box-shadow:inset 0 0 150px 30px rgba(255,40,70,.26)}
+#score{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:2;text-align:center;font-weight:700;font-size:26px;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.7)}
+#score small{display:block;font-size:11px;letter-spacing:.18em;font-weight:600;opacity:.85}
+
+/* ---------- the bar ---------- */
+.hb{--s:1.15; --c:#5fe28a; --f:1; --ring:#ff6fb1; position:absolute;left:max(16px,env(safe-area-inset-left,0px));top:max(34px,calc(env(safe-area-inset-top,0px) + 22px));z-index:3;
+  width:min(calc(360px*var(--s)),calc(100vw - 32px));height:calc(104px*var(--s));font-size:calc(1px*var(--s)*16);pointer-events:none}
+.hb[data-hero=gumdrop]{--ring:#ff6fb1;--glow:#ff9fcf} .hb[data-hero=sprout]{--ring:#59c97a;--glow:#9af0b0} .hb[data-hero=marshmallow]{--ring:#7fb8ff;--glow:#bfe0ff}
+
+/* the bar slides out from behind the portrait */
+.bar{position:absolute;left:calc(52px*var(--s));right:0;top:calc(40px*var(--s));height:calc(30px*var(--s));border-radius:999px;
+  background:linear-gradient(#2c5058,#10282d);border:calc(3px*var(--s)) solid var(--cream);box-shadow:0 calc(4px*var(--s)) 0 rgba(0,0,0,.38),0 0 0 calc(2px*var(--s)) rgba(23,50,58,.9);overflow:hidden}
+.bar .trough{position:absolute;inset:calc(2px*var(--s));left:calc(40px*var(--s));border-radius:999px;background:#0a1b1f;box-shadow:inset 0 calc(3px*var(--s)) calc(5px*var(--s)) rgba(0,0,0,.7);overflow:hidden}
+.bar .trail,.bar .fill{position:absolute;inset:0;transform-origin:left;border-radius:999px}
+.bar .trail{background:rgba(255,255,255,.9);transform:scaleX(var(--f));transition:transform .55s ease-out .5s}
+.bar .fill{transform:scaleX(var(--f));transition:transform .3s cubic-bezier(.3,1.5,.5,1),background .3s;
+  background:
+    radial-gradient(circle at 18% 35%,rgba(255,255,255,.22) 0 2.2px,transparent 3.2px) 0 0/22px 13px,
+    radial-gradient(circle at 70% 65%,rgba(255,255,255,.14) 0 1.8px,transparent 2.8px) 0 0/17px 11px,
+    linear-gradient(var(--fc,var(--c)),color-mix(in srgb,var(--fc,var(--c)) 62%,#000))}
+.bar .fill::after{content:"";position:absolute;left:calc(8px*var(--s));right:calc(8px*var(--s));top:calc(3px*var(--s));height:calc(6px*var(--s));border-radius:999px;background:linear-gradient(rgba(255,255,255,.65),rgba(255,255,255,.15))}  /* the jelly shine */
+.bar .notches{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(20% - 2px),rgba(8,24,28,.55) calc(20% - 2px) 20%)}   /* one notch per hit you can take */
+.beastTag{position:absolute;inset:0;display:none;place-items:center;font-weight:700;font-size:.7em;letter-spacing:.34em;color:#fff6e8;-webkit-text-stroke:calc(3px*var(--s)) #5a3a00;paint-order:stroke fill;padding-left:calc(40px*var(--s))}
+
+/* the name sits on top of the bar, like a nameplate */
+.name{position:absolute;left:calc(88px*var(--s));top:calc(7px*var(--s));font-weight:700;font-size:1.55em;line-height:1;letter-spacing:.02em;color:var(--gold);
+  -webkit-text-stroke:calc(4px*var(--s)) var(--ink);paint-order:stroke fill;text-shadow:0 calc(3px*var(--s)) 0 var(--ink)}
+
+/* the portrait: a rounded diamond, the hero pops out of the top of it */
+.portrait{position:absolute;left:0;top:calc(2px*var(--s));width:calc(100px*var(--s));height:calc(100px*var(--s))}
+.diamond{position:absolute;left:calc(11px*var(--s));top:calc(11px*var(--s));width:calc(78px*var(--s));height:calc(78px*var(--s));transform:rotate(45deg);border-radius:calc(20px*var(--s));
+  background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--ring) 55%,#2a5560),#0f2a31 75%);border:calc(5px*var(--s)) solid var(--cream);
+  box-shadow:0 0 0 calc(3px*var(--s)) var(--ring),0 calc(6px*var(--s)) 0 calc(3px*var(--s)) rgba(0,0,0,.4),inset 0 0 calc(12px*var(--s)) rgba(0,0,0,.45)}
+.pic{position:absolute;left:calc(-14px*var(--s));top:calc(-24px*var(--s));width:calc(128px*var(--s));height:calc(128px*var(--s));
+  clip-path:polygon(-30% -60%,130% -60%,130% 56%,87% 56%,50% 92%,13% 56%,-30% 56%)}   /* hat, sprout and antenna may stick out of the top; the bottom follows the diamond */
+.hb[data-hero=marshmallow] .pic img{transform:translateY(-9%) scale(.93)}
+.pic img{width:100%;height:100%;display:block;filter:drop-shadow(0 calc(3px*var(--s)) calc(3px*var(--s)) rgba(0,0,0,.35))}
+.shine{position:absolute;left:calc(14px*var(--s));top:calc(8px*var(--s));width:calc(26px*var(--s));height:calc(8px*var(--s));border-radius:999px;background:rgba(255,255,255,.55);transform:rotate(-38deg);pointer-events:none}
+
+/* states: hit shakes it, low pulses it, beast turns it gold */
+.hb.hit{animation:hit .34s} .hb.hit .diamond{box-shadow:0 0 0 calc(3px*var(--s)) #ff5d5d,0 0 calc(18px*var(--s)) #ff5d5d,0 calc(6px*var(--s)) 0 calc(3px*var(--s)) rgba(0,0,0,.4)}
+.hb.low .portrait,.hb.low .bar{animation:low .7s ease-in-out infinite} .hb.low .bar{border-color:#ffd0d0}
+.hb.beast{--fc:#ffc83d} .hb.beast .bar{border-color:#ffe9a0;animation:glow 1s ease-in-out infinite alternate} .hb.beast .diamond{box-shadow:0 0 0 calc(3px*var(--s)) #ffc83d,0 0 calc(22px*var(--s)) #ffc83d,0 calc(6px*var(--s)) 0 calc(3px*var(--s)) rgba(0,0,0,.4)}
+.hb.beast .beastTag{display:grid}
+.hb.dead .pic img{filter:grayscale(.9) brightness(.7)}
+@keyframes hit{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}45%{transform:translateX(6px)}70%{transform:translateX(-3px)}}
+@keyframes low{50%{transform:scale(1.05)}} @keyframes glow{from{box-shadow:0 0 6px rgba(255,200,60,.5),0 4px 0 rgba(0,0,0,.38)}to{box-shadow:0 0 20px rgba(255,200,60,.95),0 4px 0 rgba(0,0,0,.38)}}
+.hb.beast .portrait{animation:bob 1s ease-in-out infinite alternate} @keyframes bob{to{transform:translateY(-3px)}}
+
+/* ---------- the preview controls (not part of the game) ---------- */
+#ctl{padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:#10201f;border-top:1px solid #2c3d42;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:center}
+#ctl .g{display:flex;gap:6px;align-items:center} #ctl span.l{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#9bb0b0;margin-right:2px}
+button{font:inherit;font-weight:600;font-size:13px;border:1px solid #2c3d42;border-radius:10px;padding:8px 13px;background:#1d2a2e;color:#e9f1ee;cursor:pointer;min-height:36px}
+button[aria-pressed=true]{background:#ff6fb1;color:#2a0f1d;border-color:#ff6fb1} button:hover{border-color:#ff6fb1} button:focus-visible{outline:2px solid #ffd23f;outline-offset:2px}
+@media (max-width:520px){.hb{--s:.8}}
+#note{width:100%;text-align:center;font-size:12px;color:#9bb0b0}
+</style></head><body>
+<div id="stage">
+  <div id="score">0<small>WAVE 3 · 14 LEFT</small></div>
+  <div class="hb" id="hb" data-hero="gumdrop">
+    <div class="bar"><div class="trough"><div class="trail"></div><div class="fill"></div><div class="notches"></div></div><span class="beastTag">BEAST</span></div>
+    <div class="name" id="nm">Gumdrop</div>
+    <div class="portrait"><div class="diamond"></div><div class="pic"><img id="pic" alt="" src=""></div></div>
+  </div>
+</div>
+<div id="ctl">
+  <div class="g"><span class="l">Hero</span><button data-h="gumdrop" aria-pressed="true">Gumdrop</button><button data-h="sprout" aria-pressed="false">Sprout</button><button data-h="marshmallow" aria-pressed="false">Marshmallow</button></div>
+  <div class="g"><span class="l">Health</span><button id="bHit">Take a hit</button><button id="bHeal">Heal</button><button id="bBeast" aria-pressed="false">Beast mode</button><button id="bBig" aria-pressed="false">Bigger</button></div>
+  <div id="note">Preview only: this is not in the game yet. The bar has one notch for each of your 5 hits.</div>
+</div>
+<script>
+const P = __PORTS__, NAMES = { gumdrop: 'Gumdrop', sprout: 'Sprout', marshmallow: 'Marshmallow' };
+const hb = document.getElementById('hb'), stage = document.getElementById('stage'), MAX = 5; let hp = MAX, hero = 'gumdrop', invuln = 0;
+function render(hit) {
+  const f = hp / MAX; hb.style.setProperty('--f', f); hb.style.setProperty('--c', f > 0.6 ? '#5fe28a' : f > 0.35 ? '#ffd23f' : '#ff5d5d');
+  hb.classList.toggle('low', hp > 0 && hp <= 1); stage.classList.toggle('low', hp > 0 && hp <= 1); hb.classList.toggle('dead', hp <= 0);
+  if (hit) { hb.classList.remove('hit'); void hb.offsetWidth; hb.classList.add('hit'); }
+}
+function setHero(h) { hero = h; hb.dataset.hero = h; document.getElementById('nm').textContent = NAMES[h]; document.getElementById('pic').src = P[h]; document.querySelectorAll('[data-h]').forEach(b => b.setAttribute('aria-pressed', b.dataset.h === h)); }
+document.querySelectorAll('[data-h]').forEach(b => b.onclick = () => setHero(b.dataset.h));
+document.getElementById('bHit').onclick = () => { if (hp <= 0) hp = MAX; else if (performance.now() > invuln) { hp--; invuln = performance.now() + 350; } render(true); };
+document.getElementById('bHeal').onclick = () => { hp = Math.min(MAX, hp + 1); render(); };
+document.getElementById('bBeast').onclick = e => { const on = !hb.classList.contains('beast'); hb.classList.toggle('beast', on); e.target.setAttribute('aria-pressed', on); };
+document.getElementById('bBig').onclick = e => { const on = e.target.getAttribute('aria-pressed') !== 'true'; hb.style.setProperty('--s', on ? 1.35 : 1); e.target.setAttribute('aria-pressed', on); };
+addEventListener('keydown', e => { if (e.key === 'h') document.getElementById('bHit').click(); });
+setHero('gumdrop'); render();
+</script></body></html>
