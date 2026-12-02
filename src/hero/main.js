@@ -16,7 +16,7 @@ import { resolveWorld, circleVsCircle } from '../game/collide.js';
 import { stepVelocity } from '../game/movement.js';
 import { PelletSim, pelletPattern } from '../game/pellets.js';
 import { createShotgun } from '../game/shotgun.js';
-import { chooseAim } from '../game/assist.js';
+import { chooseAim, createAutoGate, limitSwing } from '../game/assist.js';
 import { launchBlast } from '../game/blast.js';
 import { Target } from '../game/targets.js';
 import { createDirector, paceFor, isHorde } from '../game/waves.js';
@@ -48,6 +48,7 @@ import { createLoadout, weaponStats } from '../game/loadout.js';
 import { GrenadeSim, blastDamage } from '../game/grenades.js';
 import { createGrenadeView } from './grenadeView.js';
 import { createCrates } from '../game/crates.js';
+import { createCamp } from '../game/camp.js';
 import { createClovers, createBeast } from '../game/clovers.js';
 import { createCameraRig } from './camera.js';
 import { createPanel } from './panel.js';
@@ -71,6 +72,7 @@ const rig = await loadRig();                                  // arms authored i
 const heroes = DESIGNS.map(d => new Hero(d, stage, fx, rig));
 const clovers = createClovers(), beastMode = createBeast(), cloverView = createCloverView(stage.scene);   // Iteration 6: dropped clovers, the meter and beast mode (src/game/clovers.js)
 const loadout = createLoadout(), crates = createCrates(), crateView = createCrateView(stage.scene, rig), pulseState = {};   // the crate weapons in hand, airdrops, the root pulse's timer
+const camp = createCamp(); let campRing = 0; const autoGate = createAutoGate(RULES.aim.auto);          // standing still is punished (src/game/camp.js); the gate: Auto-aim is only on while you move
 const grenades = new GrenadeSim(), grenadeView = createGrenadeView(stage.scene);
 let flameAcc = 0, flameSndT = 0, wasBeast = false;
 const cheats = /[?&]beast/.test(location.search); let prevY = false;   // ?beast keeps the B key / controller Y shortcut that starts beast mode by hand
@@ -143,7 +145,7 @@ function clearCritters() { for (const c of critters) { views.get(c)?.dispose(); 
 function setDummies(on) { for (const t of dummies) { t.alive = on; t.hp = t.maxHp; t.respawnT = on ? 2.5 : 1e9; t.deadFor = 0; views.get(t).group.visible = on; if (on) views.get(t).respawn(); } }
 function resetPlayer() { player.x = SPAWN.x; player.y = SPAWN.y; player.v.x = player.v.y = 0; player.kb.x = player.kb.y = 0; player.speed = 0; gun.reset(); pellets.clear(); }
 function startRun() {
-  beastMode.reset(); clovers.reset(); cloverView.clear(); loadout.reset(); grenades.clear(); grenadeView.clear(); crates.reset(); crateView.clear(); director.setSurge(false); wasBeast = false;
+  beastMode.reset(); clovers.reset(); cloverView.clear(); loadout.reset(); camp.reset(); grenades.clear(); grenadeView.clear(); crates.reset(); crateView.clear(); director.setSurge(false); wasBeast = false;
   clearCritters(); spawner.halos.length = 0; director.reset(); health.reset(); score.reset(); run.state = run.mode === 'run' ? 'playing' : 'idle'; run.overT = 0; run.time = 0; hud.reset();
   resetPlayer(); pauseT = 0;
   tutorial.cancel(); if (run.mode === 'run' && !tutorialOff) tutorial.begin();      // a run that is still in the lesson starts it over; a finished lesson stays finished
@@ -215,6 +217,7 @@ function flameStep(h) {                                       // Marshmallow's b
 /** anything the flame set alight keeps burning for a moment after the stream moves on: a little damage and a small fire on its back */
 function burnStep(h) {
   for (const c of critters) {
+    if (c.hot && c.alive && c.state !== 'warn' && (c.burnFx -= h) <= 0) { c.burnFx = 0.06; fx.flame(c.x + R2(-0.2, 0.2) * c.r, 0.25, c.y + R2(-0.2, 0.2) * c.r, R2(-0.3, 0.3), R2(0.2, 0.7), R2(-0.3, 0.3), R2(0.25, 0.4), c.r * R2(0.8, 1.2), { grow: 1.2, drag: 2, lift: 1.3, hot: 0.9 }); }      // a hot critter trails fire
     if (c.burnT <= 0 || !c.alive) continue; c.burnT -= h; hurtTarget(c, RULES.powers.flame.burnDps * h, 0, 0);
     if (c.alive && (c.burnFx -= h) <= 0) { c.burnFx = 0.07; fx.flame(c.x + R2(-0.3, 0.3) * c.r, 0.2, c.y + R2(-0.3, 0.3) * c.r, R2(-0.4, 0.4), R2(0.2, 0.8), R2(-0.4, 0.4), R2(0.35, 0.5), c.r * R2(0.9, 1.3), { grow: 1.2, drag: 2, lift: 1.3, hot: 0.9 }); }
   }
@@ -263,7 +266,7 @@ function onCrate(ev) {
 }
 function onWaveEvent(e) {
   if (e.type === 'wave') { spawner.begin(e.n, e.total, player); hud.banner('Wave ' + e.n, e.total + ' critters incoming'); audio.sfx.wave(); if (crates.dueIn(e.n) && crates.drop(player, arena.world)) audio.sfx.clear(); }
-  else if (e.type === 'spawn') for (const c of spawner.spawn(e.tier, player)) addCritter(c);
+  else if (e.type === 'spawn') for (const c of spawner.spawn(e.tier, player, { camp: camp.active ? RULES.camp.spawn : null })) addCritter(c);
   else if (e.type === 'clear') {
     const bonus = RUN.waveBonus * e.n; score.state.points += bonus; let sub = '+' + bonus + ' bonus';
     if (e.n % RUN.healEvery === 0 && health.state.hp < health.state.max) { health.heal(1); sub += ' · +1 heart'; }
@@ -337,7 +340,14 @@ function simStep(h) {
   let explicit = { x: 0, y: 0 };
   if (snap.mouseAim) { const a = mouseAim(player, input.mouse, { x: player.aimX, y: player.aimY }); explicit = { x: a.x, y: a.y }; }
   else if (snap.aim.mag > 0.02) explicit = { x: snap.aim.x / snap.aim.mag, y: snap.aim.y / snap.aim.mag };
-  const helped = chooseAim(player, explicit, snap.move, snap.fire, targets, arena.world, { mode: snap.mouseAim ? 'manual' : P.assistMode, coneDeg: P.assistCone, strength: P.assistStrength, range: P.range + RULES.aim.rangePad });
+  // Auto-aim mode is deliberately limited (Iteration 9): it only locks on critters within AUTO.range, only while you are moving (it stays on AUTO.grace seconds after you stop), and
+  // it swings between targets at a limited speed. Standing still means aiming with the stick yourself.
+  const AUTO = RULES.aim.auto, autoMode = !snap.mouseAim && P.assistMode === 'auto';
+  const autoOn = autoGate.update(h, player.speed);
+  const helped = chooseAim(player, explicit, snap.move, snap.fire, targets, arena.world, { mode: snap.mouseAim ? 'manual' : autoMode && !autoOn ? 'manual' : P.assistMode, coneDeg: P.assistCone, strength: P.assistStrength, range: autoMode ? AUTO.range : P.range + RULES.aim.rangePad });
+  if (helped.source === 'auto' && (player.aimX || player.aimY)) {                  // the aim turns toward the target, it does not teleport
+    const s = limitSwing(player.aimX, player.aimY, helped.x, helped.y, AUTO.swing * h); helped.x = s.x; helped.y = s.y;
+  }
   if (helped.aiming) { player.aimX = helped.x; player.aimY = helped.y; player.hasAim = true; } else player.hasAim = snap.fire;   // firing without any aim keeps the last direction
   player.assistTarget = helped.target;
 
@@ -368,6 +378,12 @@ function simStep(h) {
       for (const ev of crates.step(h, player)) onCrate(ev);
     }
     burnStep(h);
+    if (run.state === 'playing' && !tutorial.active) {                              // standing still: after a couple of seconds the crowd turns on you (src/game/camp.js)
+      const was = camp.active, cr = camp.update(h, player);
+      if (camp.active && !was) { audio.sfx.alarm(); camera.shake(0.12); }
+      if (camp.active && (campRing -= h) <= 0) { campRing = 0.9; fx.ring(player.x, player.y, 2.6, '#ff5d5d', 0.7); }
+      if (cr.hot) for (const c of spawner.hot(player, RULES.camp.spawn, RULES.camp.hotSpeed)) addCritter(c);
+    } else camp.reset();
     routes.update(player.x, player.y);
     const ctx = { player: { x: player.x, y: player.y, r: rad }, world: arena.world, others: critters, nav: routes };
     for (const c of critters) { const res = c.step(h, ctx); if (res) { strikeFx(c); if (res === 'attack' && run.state === 'playing') hurtPlayer(c); } }   // 'attack' landed, 'whiff' dodged
@@ -407,7 +423,7 @@ function choose(i) {
 // the button always names the hero that is selected right now, however it was selected (turntable, 1/2/3, controller)
 function updateModeButton() { $('#bMode').textContent = mode === 'compare' ? `Play as ${heroes[selected].d.name}` : 'Compare designs'; }
 function setMode(m) {
-  beastMode.reset(); clovers.reset(); cloverView.clear(); loadout.reset(); grenades.clear(); grenadeView.clear(); crates.reset(); crateView.clear(); director.setSurge(false); wasBeast = false; const was = mode; mode = m; updateModeButton();
+  beastMode.reset(); clovers.reset(); cloverView.clear(); loadout.reset(); camp.reset(); grenades.clear(); grenadeView.clear(); crates.reset(); crateView.clear(); director.setSurge(false); wasBeast = false; const was = mode; mode = m; updateModeButton();
   if (was === 'compare' && m === 'play') haptics.menuConfirm();   // confirms the pick: a two soft taps
   arena.setVisible(m === 'play'); turntable.setVisible(m === 'compare'); shotViz.setVisible(m === 'play');
   heroes.forEach((h, k) => { h.setVisible(m === 'compare' || k === selected); h.reloadPrev = -1; });
@@ -515,4 +531,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // hooks for automated tests (harmless in play)
-window.__hero = { rules: RULES, crates, loadout, grenades, weaponStats, clovers, beastMode, spawner, tutorial, updateHud: () => hud.update({ inRun: run.mode === 'run', playing: run.state === 'playing', health, score, director, critters, player }), run, health, score, director, critters, startRun, resetRange, menuStep, player, heroes, input, snap, arena, stage, tuning, P, setMode, choose, simStep, gun, pellets, targets, views, stats, shoot, fx, audio, haptics, updatePelletVisuals: () => shotViz.updatePellets(pellets.pellets), state: () => ({ mode, selected }), steps: () => steps };
+window.__hero = { rules: RULES, camp, addCritter, crates, loadout, grenades, weaponStats, clovers, beastMode, spawner, tutorial, updateHud: () => hud.update({ inRun: run.mode === 'run', playing: run.state === 'playing', health, score, director, critters, player }), run, health, score, director, critters, startRun, resetRange, menuStep, player, heroes, input, snap, arena, stage, tuning, P, setMode, choose, simStep, gun, pellets, targets, views, stats, shoot, fx, audio, haptics, updatePelletVisuals: () => shotViz.updatePellets(pellets.pellets), state: () => ({ mode, selected }), steps: () => steps };

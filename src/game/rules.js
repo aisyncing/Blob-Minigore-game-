@@ -59,7 +59,14 @@ export const RULES = {
     pulse: { radius: 5.4, damage: 24, every: 1.1 },                    // Sprout: roots burst out all round it
   },
   beastSurge: { every: 0.38 },        // while a beast is running, one extra critter arrives this often (so there is something to rampage through)
-  aim: { rangePad: 3 },     // aim help looks this much further than the gun reaches
+  aim: { rangePad: 3,       // aim help (stick / arrows) looks this much further than the gun reaches
+    auto: { range: 7, moveOn: 1.5, grace: 0.3, swing: 9 },   // Auto-aim mode (Iteration 9): it only locks on critters this close, only while you are moving (grace: seconds it stays on after you stop), and swings between them at most swing rad/s
+  },
+  camp: {                   // standing still is punished (src/game/camp.js): after `after` seconds inside a circle of `radius` the crowd turns on you
+    after: 2, radius: 3.5,
+    hotEvery: 4, hotSpeed: 1.65,                // a fast "hot" critter (Minigore's Firefurry, which outruns you) joins this often while you camp
+    spawn: { min: 7, max: 9.5, arc: 1.05 },      // new critters arrive this far away, within +-arc radians of straight behind where you face (the usual warning halo still shows 1 s before)
+  },
   tutorial: {               // the two-step first-run lesson (src/game/tutorial.js)
     slow: 0.5,              // game speed while a lesson waits (1 = normal). 0.5 = exactly one 120 Hz step per frame on a 60 Hz screen, so it moves evenly; 0.4 hitches every 5th frame
     ease: 0.15,             // seconds to go between slow and normal speed

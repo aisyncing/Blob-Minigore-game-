@@ -20,8 +20,9 @@ test('a hook can replace the spawner (so later iterations are measured with the 
   assert.ok(calls >= 1 && r.spawns === 0 && r.kills === 0);
 });
 
-test('difficulty: wave 1 is survivable by a player who never moves; early waves are easy for a good player; the run climbs until it bites', () => {
-  for (const seed of [1, 2, 3, 4, 5, 6]) { const r = runBot({ seed, seconds: 45, skill: 'passive' }); assert.ok(r.waves[0].clearS !== null && r.waves[0].hits === 0, `seed ${seed}: a motionless player clears wave 1 untouched (${JSON.stringify(r.waves[0])})`); }
+test('difficulty: standing still does not work (Auto-aim cannot fire, a stick-aiming camper is overrun early); early waves are easy for a good player; the run climbs until it bites', () => {
+  for (const seed of [1, 2, 3, 4, 5, 6]) { const r = runBot({ seed, seconds: 90, skill: 'passive' }); assert.equal(r.endedBy, 'dead', `seed ${seed}: a player who only holds R2 with Auto-aim on and never moves dies`); assert.ok(r.wave <= 1 && r.kills === 0, `seed ${seed}: in wave ${r.wave} with ${r.kills} kills`); }
+  for (const seed of [1, 2, 3, 4, 5, 6]) { const r = runBot({ seed, seconds: 150, skill: 'camper' }); assert.equal(r.endedBy, 'dead', `seed ${seed}: a camper dies`); assert.ok(r.wave <= 4, `seed ${seed}: a camper is overrun by wave ${r.wave}`); }
   for (const seed of [1, 2, 3]) { const r = runBot({ seed, seconds: 150, skill: 'sloppy' }); assert.ok(r.wave >= 3, `seed ${seed}: the sloppy player reaches wave ${r.wave}`); }
   const early = [], late = [];
   for (const seed of [1, 2, 3, 4]) { const r = runBot({ seed, seconds: 300, skill: 'good' }); early.push(r.waves.slice(0, 3).reduce((a, w) => a + w.hits, 0)); late.push(r.waves.slice(3, 7).reduce((a, w) => a + w.hits, 0)); assert.ok(r.waves.slice(0, 2).every(w => w.hits === 0), `seed ${seed}: waves 1 and 2 never touch a good player`); }

@@ -67,3 +67,40 @@ test('holding the trigger fires slower than tapping it; the old behaviour is unc
   const held = run({ interval: 0.17, hold: 0.36 }, true), tapped = run({ interval: 0.17, hold: 0.36 }, false), legacy = run({ interval: 0.17 }, true);
   assert.ok(Math.abs(held - 3 / 0.36) <= 1.5, `held: ${held} shots in 3 s`); assert.ok(tapped >= held + 4, `tapping (${tapped}) beats holding (${held})`); assert.ok(legacy >= tapped, `no hold time: held fires every interval (${legacy})`);
 });
+
+/* ---- Iteration 9: no standing still */
+import { createCamp } from '../src/game/camp.js';
+import { createAutoGate, limitSwing, assistAim } from '../src/game/assist.js';
+const rng = seed => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+
+test('camp: active after 2 s inside the circle, reset by leaving it, a fast critter every 4 s while active', () => {
+  const c = createCamp(), p = { x: 0, y: 0 }; let hots = 0, t = 0;
+  for (; t < 1.9; t += 0.01) c.update(0.01, p); assert.equal(c.active, false, 'not yet at 1.9 s');
+  for (; t < 2.1; t += 0.01) c.update(0.01, p); assert.equal(c.active, true, 'active after 2 s');
+  for (; t < 14; t += 0.01) if (c.update(0.01, p).hot) hots++; assert.ok(hots >= 2 && hots <= 4, 'hot critters while camping: ' + hots);
+  p.x = 3; c.update(0.01, p); assert.equal(c.active, true, 'a small shuffle (3 units) is still camping');
+  p.x = 4; c.update(0.01, p); assert.equal(c.active, false, 'leaving the circle resets it'); for (let i = 0; i < 150; i++) c.update(0.01, p); assert.equal(c.active, false, 'and 1.5 s later it is still off');
+});
+test('auto-aim only works while moving (with a short grace) and only up close', () => {
+  const g = createAutoGate(); assert.equal(g.update(0.01, 0), false); assert.equal(g.update(0.01, 5), true);
+  assert.equal(g.update(0.1, 0), true, 'still on shortly after stopping'); assert.equal(g.update(0.3, 0), false, 'off after the grace');
+  const ts = [{ x: 0, y: 5, r: 0.4, alive: true }, { x: 0, y: 12, r: 0.4, alive: true }], w = { boxes: [], circles: [] }, auto = { mode: 'auto', range: 7 };
+  assert.equal(assistAim({ x: 0, y: 0 }, { x: 0, y: 0 }, [ts[1]], w, auto).aiming, false, 'a critter 12 units away is not locked');
+  assert.equal(assistAim({ x: 0, y: 0 }, { x: 0, y: 0 }, ts, w, auto).target, ts[0], 'one 5 units away is');
+});
+test('auto-aim swings at a limited speed', () => {
+  const a = limitSwing(0, 1, 1, 0, 0.1); assert.ok(Math.abs(Math.atan2(a.x, a.y) - 0.1) < 1e-9, 'a 90 degree flick moves only 0.1 rad');
+  const b = limitSwing(0, 1, Math.sin(0.05), Math.cos(0.05), 0.1); assert.ok(Math.abs(Math.atan2(b.x, b.y) - 0.05) < 1e-9, 'a small change is reached');
+});
+test('camping spawns: close and behind where the hero faces, never closer than 6.5, still warned; hot critters are fast and fiery', () => {
+  const w = buildWorld(), sp = createSpawner({ world: w, rand: rng(5) }), p = { x: 0, y: 0, aimX: 0, aimY: 1 }; sp.begin(3, 8, p);
+  let behind = 0, n = 0; for (let i = 0; i < 60; i++) for (const c of sp.spawn('small', p, { camp: RULES.camp.spawn })) { n++; const d = Math.hypot(c.x - p.x, c.y - p.y); assert.ok(d >= RULES.camp.spawn.min - 0.5 - 1e-9 && d < 14, 'distance ' + d); assert.equal(c.warnT, RULES.spawn.warn, 'warned'); if (c.y < 0) behind++; }
+  assert.ok(behind / n > 0.8, `most appear behind: ${behind}/${n}`);
+  const [h] = sp.hot(p, RULES.camp.spawn, RULES.camp.hotSpeed); assert.equal(h.hot, true); assert.equal(h.tier, 'small'); assert.ok(h.speedK > 1.5);
+  const sp2 = createSpawner({ world: w, rand: rng(9) }); sp2.begin(3, 8, p); const normal = sp2.spawn('small', p)[0]; assert.ok(Math.hypot(normal.x - p.x, normal.y - p.y) >= RULES.spawn.minDistance - 1e-9, 'without camping the 9.5 rule still holds');
+});
+test('from wave 2 one spawn area faces behind the hero', () => {
+  for (const n of [2, 3, 4, 5, 7]) { const sp = createSpawner({ world: buildWorld(), rand: rng(n) }), p = { x: 0, y: 0, aimX: 1, aimY: 0 }; sp.begin(n, 8, p);
+    const k = sp.wave.zones, bearings = Array.from({ length: k }, (_, i) => Math.cos(sp.wave.a0 + i * 2 * Math.PI / k));   // x component: behind = -1 (the hero faces +x)
+    assert.ok(Math.min(...bearings) < -0.7, `wave ${n}: a zone behind (${bearings.map(b => b.toFixed(2))})`); }
+});

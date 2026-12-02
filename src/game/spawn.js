@@ -29,10 +29,10 @@ export function createSpawner({ world, nav = null, rand = Math.random, rules = R
     return true;
   };
   /** The fairness rules for one position. */
-  function valid(tier, x, y, p) {
+  function valid(tier, x, y, p, minD = R.minDistance) {
     const r = TIERS[tier].r;
     if (x < bd.minX + R.edgeMargin || x > bd.maxX - R.edgeMargin || y < bd.minY + R.edgeMargin || y > bd.maxY - R.edgeMargin) return false;
-    if (Math.hypot(x - p.x, y - p.y) < R.minDistance) return false;
+    if (Math.hypot(x - p.x, y - p.y) < minD) return false;
     if (!clearSpot(x, y, r + R.clearance)) return false;
     if (nav && !Number.isFinite(nav.distance(tier, x, y))) return false;
     return true;
@@ -90,6 +90,15 @@ export function createSpawner({ world, nav = null, rand = Math.random, rules = R
     return null;
   }
   const PLACE = { zones, scatter, ring, line, cluster };
+  /** Camping: a spot close behind where the hero faces (opts.camp = { min, max, arc }, p.aimX / p.aimY). A halo marks it for the usual warning. */
+  function behind(tier, p, C) {
+    const base = Math.atan2(-(p.aimY || 0), -(p.aimX || 0)) || 0;
+    for (let i = 0; i < R.tries * 2; i++) {
+      const a = base + R2(-C.arc, C.arc) * (1 + i / R.tries * 0.6), d = R2(C.min, C.max) + (i > R.tries ? i * 0.1 : 0), x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
+      if (valid(tier, x, y, p, C.min - 0.5) && apart(tier, x, y)) { halos.push({ kind: 'zone', x, y, r: 1.8, born: wave.clock, until: wave.clock, end: wave.clock + R.warn + 0.5 }); return { x, y }; }
+    }
+    return null;
+  }
 
   return {
     wave, valid, halos,
@@ -99,12 +108,12 @@ export function createSpawner({ world, nav = null, rand = Math.random, rules = R
     begin(n, total = 1, p = { x: 0, y: 0 }) {
       const open = PATTERNS.filter(k => n >= (R.unlock[k] ?? 99)), pool = open.length ? open : ['zones'], pick = pool.filter(k => k !== wave.last), from = pick.length ? pick : pool;
       Object.assign(wave, { n, total, idx: 0, pattern: from[Math.floor(rand() * from.length)], centre: null, placed: [], zones: zoneCount(n), inst: [] }); wave.last = wave.pattern; halos.length = 0;
-      wave.a0 = rand() * TAU; wave.edge = Math.floor(rand() * 4); wave.lineT = wave.edge < 2 ? R2(bd.minX + 8, bd.maxX - 8) : R2(bd.minY + 5, bd.maxY - 5);
-      return wave.pattern;
+      wave.a0 = wave.zones >= 2 ? Math.atan2(-(p.aimY || 0), -(p.aimX || 0)) - TAU / wave.zones + R2(-0.3, 0.3) : rand() * TAU; wave.edge = Math.floor(rand() * 4); wave.lineT = wave.edge < 2 ? R2(bd.minX + 8, bd.maxX - 8) : R2(bd.minY + 5, bd.maxY - 5);
+      return wave.pattern;       // (from wave 2 one spawn area is always BEHIND where you face, so standing and shooting one way is not enough)
     },
     /** One critter of this size arrives now. Returns an array (one Critter), placed by the wave's pattern, with the fairness rules applied. */
-    spawn(tier, p) {
-      let pos = PLACE[wave.pattern](tier, p) || (wave.pattern !== 'zones' ? zones(tier, p) : null) || ring(tier, p) || scatter(tier, p);      // anything that cannot be placed falls back to a zone near the hero, then the ring, and only then to random
+    spawn(tier, p, opts = {}) {
+      let pos = (opts.camp && tier !== 'big' ? behind(tier, p, opts.camp) : null) || PLACE[wave.pattern](tier, p) || (wave.pattern !== 'zones' ? zones(tier, p) : null) || ring(tier, p) || scatter(tier, p);      // anything that cannot be placed falls back to a zone near the hero, then the ring, and only then to random
       if (!pos) {                                                    // nothing passed every rule (a giant near a wall, say): any open spot at least minDistance away, else the open spot furthest from the hero
         let bestD = -1; for (let i = 0; i < 80; i++) { const x = R2(bd.minX + R.edgeMargin, bd.maxX - R.edgeMargin), y = R2(bd.minY + R.edgeMargin, bd.maxY - R.edgeMargin); if (!clearSpot(x, y, TIERS[tier].r)) continue; const d = Math.hypot(x - p.x, y - p.y); if (d > bestD) { bestD = d; pos = { x, y }; if (d >= R.minDistance) break; } }
         if (!pos) pos = { x: R2(bd.minX + R.edgeMargin, bd.maxX - R.edgeMargin), y: R2(bd.minY + R.edgeMargin, bd.maxY - R.edgeMargin) };       // nowhere open at all (cannot happen in the real arena)
@@ -113,6 +122,12 @@ export function createSpawner({ world, nav = null, rand = Math.random, rules = R
       const drop = wave.n >= R.dropFromWave && rand() < R.dropChance;
       const k = rampAt(wave.n), lunge = tier !== 'big' && rand() < lungeChance(wave.n);       // later waves: faster, tougher, and some of them pounce
       return [new Critter({ tier, x: pos.x, y: pos.y, warn: R.warn, rise: drop ? R.dropRise : 0.45, entrance: drop ? 'drop' : 'rise', speedK: k.speed, hpK: k.hp, lunge, rand })];
+    },
+    /** A fast "hot" critter for a camper: a small one, behind the hero, at `speed` times the wave's pace. */
+    hot(p, camp, speed = 1.65) {
+      const pos = behind('small', p, camp) || scatter('small', p); if (!pos) return [];
+      const k = rampAt(Math.max(1, wave.n));
+      return [new Critter({ tier: 'small', x: pos.x, y: pos.y, warn: R.warn, rise: 0.45, speedK: k.speed * speed, hpK: k.hp, lunge: false, hot: true, rand })];
     },
   };
 }

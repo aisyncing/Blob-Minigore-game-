@@ -6,6 +6,7 @@
 import { buildWorld, BOUNDS, SPAWN } from '../src/game/layout.js';
 import { createDirector, paceFor } from '../src/game/waves.js';
 import { createHealth } from '../src/game/run.js';
+import { createCamp } from '../src/game/camp.js';
 import { RULES } from '../src/game/rules.js';
 import { resolveWorld } from '../src/game/collide.js';
 import { stepVelocity, MOVE_DEFAULTS } from '../src/game/movement.js';
@@ -13,9 +14,10 @@ import { hasLineOfSight } from '../src/game/ballistics.js';
 import { createNav } from '../src/game/nav.js';
 import { createSpawner } from '../src/game/spawn.js';
 
+// passive = stands still holding R2 with Auto-aim (which only works while moving and within 7 units, so it never fires); camper = stands still and aims with the stick (slower to line up shots, acc 0.55)
 // how the bot plays: flee = distance at which it backs away from critters, engage = distance it walks toward the crowd when nothing is near,
 // gun = seconds between shots, acc = how often a shot at point-blank is a hit (it falls off with distance, and a spraying player is worse), noise = size of its random wobble (a human is never a perfect kiter)
-export const SKILLS = { good: { flee: 8, engage: 9, gun: 0.26, acc: 1.0, noise: 0 }, passive: { flee: 0, engage: 1e9, gun: 0.36, acc: 0.92, noise: 0 }, average: { flee: 5.5, engage: 7, gun: 0.3, acc: 0.8, noise: 0.6 }, sloppy: { flee: 3.5, engage: 6, gun: 0.36, acc: 0.58, noise: 1 } };
+export const SKILLS = { good: { flee: 8, engage: 9, gun: 0.26, acc: 1.0, noise: 0 }, passive: { flee: 0, engage: 1e9, gun: 0.36, acc: 0.92, noise: 0, auto: true }, camper: { flee: 0, engage: 1e9, gun: 0.36, acc: 0.55, noise: 0 }, average: { flee: 5.5, engage: 7, gun: 0.3, acc: 0.8, noise: 0.6 }, sloppy: { flee: 3.5, engage: 6, gun: 0.36, acc: 0.58, noise: 1 } };
 export const MG = { damage: 9, interval: 0.095, range: 14, spread: 0.78 };     // the machine gun: unlimited rounds, so only its rate and accuracy matter (the bot ignores crate weapons)
 const STEP = 1 / RULES.sim.hz, PLAYER_R = 0.6;
 const mulberry = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -27,8 +29,8 @@ export function runBot({ seed = 1, seconds = 180, skill = 'good', hooks = {} } =
   const rand = mulberry(seed), R2 = (a, b) => a + rand() * (b - a), world = buildWorld();
   const p = { x: SPAWN.x, y: SPAWN.y, r: PLAYER_R, v: { x: 0, y: 0 } }, health = createHealth(), director = hooks.director ? hooks.director(rand) : createDirector({ rand, pace: paceFor });
   const critters = [], nav = hooks.nav === false ? null : createNav(world);
-  const spawner = createSpawner({ world, nav, rand });
-  const spawn = hooks.spawn || ((tier, { p }) => spawner.spawn(tier, p));
+  const spawner = createSpawner({ world, nav, rand }), camp = createCamp();
+  const spawn = hooks.spawn || ((tier, { p }) => spawner.spawn(tier, p, { camp: camp.active ? RULES.camp.spawn : null }));
   const m = { seed, skill, endedBy: 'time', t: 0, wave: 0, kills: 0, hits: 0, shots: 0, spawns: 0, minSpawnDist: Infinity, closeSpawns: 0, ambushHits: 0, stuck: [], waves: [], patterns: [], drops: 0, peakLive: 0 };
   let cur = null, gunT = 0, t = 0;
   const born = new Map(), anchor = new Map(), flagged = new Set();
@@ -43,7 +45,9 @@ export function runBot({ seed = 1, seconds = 180, skill = 'good', hooks = {} } =
     const sm = Math.hypot(sx, sy); stepVelocity(p.v, sm > 1e-6 ? { x: sx / sm, y: sy / sm, mag: Math.min(1, sm) } : { x: 0, y: 0, mag: 0 }, MOVE_DEFAULTS, STEP);
     p.x += p.v.x * STEP; p.y += p.v.y * STEP; resolveWorld(p, p.v, p.r, world);
     gunT -= STEP;
-    if (gunT <= 0 && near && nd < MG.range && hasLineOfSight(p.x, p.y, near.x, near.y, world)) {
+    if (near) { const d0 = Math.hypot(near.x - p.x, near.y - p.y) || 1; p.aimX = (near.x - p.x) / d0; p.aimY = (near.y - p.y) / d0; }
+    const autoOk = !K.auto || (Math.hypot(p.v.x, p.v.y) > RULES.aim.auto.moveOn && nd < RULES.aim.auto.range);      // Auto-aim: only while moving, only up close
+    if (gunT <= 0 && autoOk && near && nd < MG.range && hasLineOfSight(p.x, p.y, near.x, near.y, world)) {
       gunT = MG.interval; m.shots++;
       const hitP = K.acc * MG.spread * Math.max(0.25, 1 - nd / 22);                              // further away misses more; a sloppy player misses more again
       if (rand() < hitP && near.damage(MG.damage).killed) { m.kills++; for (const k of near.splits(rand)) critters.push(k); }
@@ -63,10 +67,10 @@ export function runBot({ seed = 1, seconds = 180, skill = 'good', hooks = {} } =
     }
     m.peakLive = Math.max(m.peakLive, liveN);
     for (let i = critters.length - 1; i >= 0; i--) if (critters[i].state === 'dead') { anchor.delete(critters[i]); born.delete(critters[i]); critters.splice(i, 1); }
-    spawner.tick(STEP);
+    spawner.tick(STEP); if (!hooks.spawn && camp.update(STEP, p).hot) for (const c of spawner.hot(p, RULES.camp.spawn, RULES.camp.hotSpeed)) { critters.push(c); born.set(c, t); m.spawns++; }
     for (const e of director.step(STEP, liveN)) {
       if (e.type === 'wave') { spawner.begin(e.n, e.total, p); m.patterns.push(spawner.wave.pattern); cur = { n: e.n, total: e.total, start: t, hits: 0 }; m.wave = e.n; }
-      else if (e.type === 'spawn') for (const c of spawn(e.tier, { p, rand, world, t })) { critters.push(c); born.set(c, t); m.spawns++; if (c.entrance === 'drop') m.drops++; const d = Math.hypot(c.x - p.x, c.y - p.y); m.minSpawnDist = Math.min(m.minSpawnDist, d); if (d < 8) m.closeSpawns++; }
+      else if (e.type === 'spawn') { const campNow = camp.active; for (const c of spawn(e.tier, { p, rand, world, t })) { critters.push(c); born.set(c, t); m.spawns++; if (c.entrance === 'drop') m.drops++; const d = Math.hypot(c.x - p.x, c.y - p.y); if (!campNow) { m.minSpawnDist = Math.min(m.minSpawnDist, d); if (d < 8) m.closeSpawns++; } else m.campSpawns = (m.campSpawns || 0) + 1; } }
       else if (e.type === 'clear' && cur) { m.waves.push({ n: cur.n, total: cur.total, clearS: +(t - cur.start).toFixed(1), hits: cur.hits }); cur = null; }
     }
     if (health.dead) { m.endedBy = 'dead'; break; }

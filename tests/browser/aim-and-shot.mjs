@@ -15,9 +15,9 @@ const runUntilShots = (n) => set(n => { const H = __hero; let i = 0; while (H.st
 
 // ---------- finding 2
 for (const hero of [0, 1, 2]) {
-  await scene(page, { hero, px: 0, py: 6, dummy: { x: 0, y: -2 }, tune: { 'assist.mode': 2 } });   // open lane: nothing between them
+  await scene(page, { hero, px: 0, py: 6, dummy: { x: 0, y: 2 }, tune: { 'assist.mode': 2 } });   // open lane, 4 units away (Auto-aim only reaches 7 and only while moving): nothing between them
   await fireStick({ move: { x: 1, y: 0, mag: 1 } });        // left stick east, right stick centred, RT
-  await set(() => { __hero.simStep(1 / 120); __hero.simStep(1 / 120); __hero.simStep(1 / 120); });
+  await set(() => { __hero.snap.fire = false; for (let i = 0; i < 8; i++) __hero.simStep(1 / 120); __hero.snap.fire = true; for (let i = 0; i < 3; i++) __hero.simStep(1 / 120); });      // get moving first: Auto-aim only works while you move
   const d = await set(() => { const s = __hero.rec.spawns[0]; return s && [s.dx, s.dy]; });
   assert.ok(d && d[1] < -0.9 && Math.abs(d[0]) < 0.3, `F2 ${NAMES[hero]}: first pellet heads north at the dummy, got ${d}`);
   await runUntilShots(1); assert.ok((await set(() => __hero.stats.hits)) >= 1, 'F2: the first shot really hits the dummy');

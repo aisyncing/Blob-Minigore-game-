@@ -64,3 +64,14 @@ export function chooseAim(origin, explicit, walk, fire, targets, world, opts) {
   if (fire && walk.mag > 0.2) return { x: walk.x / walk.mag, y: walk.y / walk.mag, aiming: true, target: null, source: 'walk' };
   return { ...helped, source: 'none' };
 }
+
+/** Auto-aim mode only works while the hero is moving: `update` says whether it is on (it stays on `grace` seconds after the hero stops). */
+export function createAutoGate({ moveOn = 1.5, grace = 0.3 } = {}) {
+  let t = 0;
+  return { update(dt, speed) { if (speed > moveOn) t = grace; else t -= dt; return t > 0; }, reset() { t = 0; } };
+}
+/** Turn the aim from (cx,cy) toward (wx,wy) by at most maxRad. Unit vectors in, unit vector out. */
+export function limitSwing(cx, cy, wx, wy, maxRad) {
+  const cur = Math.atan2(cx, cy), d = wrap(Math.atan2(wx, wy) - cur), a = cur + Math.max(-maxRad, Math.min(maxRad, d));
+  return { x: Math.sin(a), y: Math.cos(a) };
+}

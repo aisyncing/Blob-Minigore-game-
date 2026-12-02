@@ -56,3 +56,6 @@ Iteration 5 (Minigore-style aiming where the right stick fires + auto-aim with t
 
 ## Iteration 8 (Minigore weapons)
 Machine gun (unlimited, auto) replaces the pistol; crates give a shotgun or grenade launcher, two crates dual-wield, more upgrade. See `docs/iteration-8.md`. Tests: `tests/powers.test.mjs` (loadout, grenades, crates), `tests/browser/weapons.mjs`. `reload.mjs` was removed (no reloads any more).
+
+## Iteration 9 (anti-camping)
+Auto-aim: 7 units, only while moving, limited swing. Camp meter (`src/game/camp.js`): standing 2 s brings spawns in behind you plus fast hot critters. One spawn area always behind from wave 2. See `docs/iteration-9.md`; tests in `tests/ramp.test.mjs` and `tests/browser/anti-camp.mjs`.
