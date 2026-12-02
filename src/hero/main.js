@@ -517,7 +517,7 @@ function frame(now) {
   for (const c of critters) views.get(c).update(dtv, clock, Math.hypot(c.x - player.x, c.y - player.y));
   if (mode === 'play') {
     const inRun = run.mode === 'run';
-    hud.update({ inRun, playing: run.state === 'playing', health, score, director, critters, player, crateList: crates.list, special: { id: loadout.active ? loadout.kinds.join('+') : null, frac: loadout.fraction }, beast: beastMode.state, dt: dtv });
+    hud.update({ inRun, playing: run.state === 'playing', health, score, director, critters, player, crateList: crates.list, hero: heroes[selected].key, special: { id: loadout.active ? loadout.kinds.join('+') : null, frac: loadout.fraction }, beast: beastMode.state, dt: dtv });
     tutorialView.update(tutorial.state.stage, player, snap);
     halos.update(player); cloverView.update(dtv, clock, player, clovers.list, beastMode.state); crateView.update(clock, crates.list); grenadeView.update(grenades.list, clock);
     $('#vig').classList.toggle('low', run.mode === 'run' && run.state === 'playing' && health.state.hp === 1);        // the only health cue left: the screen edge stays faintly red on the last heart

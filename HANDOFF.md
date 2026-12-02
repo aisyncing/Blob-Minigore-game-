@@ -59,3 +59,6 @@ Machine gun (unlimited, auto) replaces the pistol; crates give a shotgun or gren
 
 ## Iteration 9 (anti-camping)
 Auto-aim: 7 units, only while moving, limited swing. Camp meter (`src/game/camp.js`): standing 2 s brings spawns in behind you plus fast hot critters. One spawn area always behind from wave 2. See `docs/iteration-9.md`; tests in `tests/ramp.test.mjs` and `tests/browser/anti-camp.mjs`.
+
+## Iteration 10 (portrait health bar + burning icon)
+The old green pill is replaced by the hero's portrait in a rounded diamond, the name and a jelly bar (preview in `preview/health-bar.html`). While a beast is running during play the icon burns (CSS sprite of the supplied `fire_loop_8x4.webp`, `#hpbar .fl`). `src/hero/hud.js` (`hero`, `beast && playing`), `src/hero/hero.css`, portraits in `src/assets/portraits/` (rendered from the game's own models). Test: `tests/browser/health-bar.mjs`.

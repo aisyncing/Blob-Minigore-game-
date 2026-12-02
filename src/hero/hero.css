@@ -136,19 +136,73 @@ body.in-run #top, body.in-run #hint, body.in-run #banner, body.in-run #over, bod
 #vig.low.hurt { box-shadow: inset 0 0 160px 50px rgba(255, 40, 70, .55); }
 #runLine { position: fixed; left: 50%; top: max(62px, 9%); transform: translateX(-50%); display: none; z-index: 4; pointer-events: none; color: #fff; font-weight: 700; font-size: 15px; letter-spacing: .02em; text-shadow: 0 2px 8px rgba(0,0,0,.7); padding: 6px 14px; border-radius: 999px; background: rgba(15,25,28,.55); }
 body.mode-compare #runLine:not(:empty) { display: block; }
-/* health bar: a bar that drains smoothly, leaves a pale trail where the damage was, shakes when hit, pulses when low, and turns gold while a beast cannot be hurt */
-#hpbar { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); top: max(14px, env(safe-area-inset-top, 0px)); width: min(280px, 46vw); height: 24px; border-radius: 14px; background: rgba(12,20,24,.72); border: 2px solid rgba(255,255,255,.22); box-shadow: 0 3px 0 rgba(0,0,0,.35); overflow: hidden; display: none; z-index: 4; pointer-events: none; --c: #5fe28a; }
+/* health bar: the hero's portrait in a rounded diamond, the name, and a jelly bar that drains smoothly, leaves a pale trail, shakes on a hit, pulses when low, turns gold (and the icon catches fire) in beast mode */
+/* ---------- the bar ---------- */
+#hpbar{--cream:#fff6e8; --ink:#17323a; --gold:#ffd23f; --s:1.15; --c:#5fe28a; --f:1; --ring:#ff6fb1; display:none; position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:max(54px,calc(env(safe-area-inset-top,0px) + 44px));z-index:3;
+  width:min(calc(360px*var(--s)),calc(100vw - 32px));height:calc(104px*var(--s));font-size:calc(1px*var(--s)*16);pointer-events:none}
+#hpbar[data-hero=gumdrop]{--ring:#ff6fb1;--glow:#ff9fcf} #hpbar[data-hero=sprout]{--ring:#59c97a;--glow:#9af0b0} #hpbar[data-hero=marshmallow]{--ring:#7fb8ff;--glow:#bfe0ff}
+
+/* the bar slides out from behind the portrait */
+.bar{position:absolute;left:calc(52px*var(--s));right:0;top:calc(40px*var(--s));height:calc(30px*var(--s));border-radius:999px;
+  background:linear-gradient(#2c5058,#10282d);border:calc(3px*var(--s)) solid var(--cream);box-shadow:0 calc(4px*var(--s)) 0 rgba(0,0,0,.38),0 0 0 calc(2px*var(--s)) rgba(23,50,58,.9);overflow:hidden}
+.bar .trough{position:absolute;inset:calc(2px*var(--s));left:calc(40px*var(--s));border-radius:999px;background:#0a1b1f;box-shadow:inset 0 calc(3px*var(--s)) calc(5px*var(--s)) rgba(0,0,0,.7);overflow:hidden}
+.bar .trail,.bar .fill{position:absolute;inset:0;transform-origin:left;border-radius:999px}
+.bar .trail{background:rgba(255,255,255,.9);transform:scaleX(var(--f));transition:transform .55s ease-out .5s}
+.bar .fill{transform:scaleX(var(--f));transition:transform .3s cubic-bezier(.3,1.5,.5,1),background .3s;
+  background:
+    radial-gradient(circle at 18% 35%,rgba(255,255,255,.22) 0 2.2px,transparent 3.2px) 0 0/22px 13px,
+    radial-gradient(circle at 70% 65%,rgba(255,255,255,.14) 0 1.8px,transparent 2.8px) 0 0/17px 11px,
+    linear-gradient(var(--fc,var(--c)),color-mix(in srgb,var(--fc,var(--c)) 62%,#000))}
+.bar .fill::after{content:"";position:absolute;left:calc(8px*var(--s));right:calc(8px*var(--s));top:calc(3px*var(--s));height:calc(6px*var(--s));border-radius:999px;background:linear-gradient(rgba(255,255,255,.65),rgba(255,255,255,.15))}  /* the jelly shine */
+.bar .notches{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(20% - 2px),rgba(8,24,28,.55) calc(20% - 2px) 20%)}   /* one notch per hit you can take */
+.beastTag{position:absolute;inset:0;display:none;place-items:center;font-weight:700;font-size:.7em;letter-spacing:.34em;color:#fff6e8;-webkit-text-stroke:calc(3px*var(--s)) #5a3a00;paint-order:stroke fill;padding-left:calc(40px*var(--s))}
+
+/* the name sits on top of the bar, like a nameplate */
+.name{position:absolute;left:calc(94px*var(--s));top:calc(7px*var(--s));font-weight:700;font-size:1.55em;line-height:1;letter-spacing:.02em;color:var(--gold);
+  -webkit-text-stroke:calc(4px*var(--s)) var(--ink);paint-order:stroke fill;text-shadow:0 calc(3px*var(--s)) 0 var(--ink)}
+
+/* the portrait: a rounded diamond, the hero pops out of the top of it */
+.portrait{position:absolute;left:0;top:calc(2px*var(--s));width:calc(100px*var(--s));height:calc(100px*var(--s))}
+.diamond{position:absolute;left:calc(11px*var(--s));top:calc(11px*var(--s));width:calc(78px*var(--s));height:calc(78px*var(--s));transform:rotate(45deg);border-radius:calc(20px*var(--s));
+  background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--ring) 55%,#2a5560),#0f2a31 75%);border:calc(5px*var(--s)) solid var(--cream);
+  box-shadow:0 0 0 calc(3px*var(--s)) var(--ring),0 calc(6px*var(--s)) 0 calc(3px*var(--s)) rgba(0,0,0,.4),inset 0 0 calc(12px*var(--s)) rgba(0,0,0,.45)}
+.pic{position:absolute;left:calc(-14px*var(--s));top:calc(-24px*var(--s));width:calc(128px*var(--s));height:calc(128px*var(--s));
+  clip-path:polygon(-30% -60%,130% -60%,130% 56%,87% 56%,50% 92%,13% 56%,-30% 56%)}   /* hat, sprout and antenna may stick out of the top; the bottom follows the diamond */
+#hpbar[data-hero=marshmallow] .pic img{transform:translateY(-9%) scale(.93)}
+.pic img{width:100%;height:100%;display:block;filter:drop-shadow(0 calc(3px*var(--s)) calc(3px*var(--s)) rgba(0,0,0,.35))}
+.shine{position:absolute;left:calc(14px*var(--s));top:calc(8px*var(--s));width:calc(26px*var(--s));height:calc(8px*var(--s));border-radius:999px;background:rgba(255,255,255,.55);transform:rotate(-38deg);pointer-events:none}
+
+/* states: hit shakes it, low pulses it, beast turns it gold */
+#hpbar.hit{animation:hpHit .34s} #hpbar.hit .diamond{box-shadow:0 0 0 calc(3px*var(--s)) #ff5d5d,0 0 calc(18px*var(--s)) #ff5d5d,0 calc(6px*var(--s)) 0 calc(3px*var(--s)) rgba(0,0,0,.4)}
+#hpbar.low .portrait,#hpbar.low .bar{animation:hpLow .7s ease-in-out infinite} #hpbar.low .bar{border-color:#ffd0d0}
+#hpbar.beast{--fc:#ffc83d} #hpbar.beast .bar{border-color:#ffe9a0;animation:hpGlow 1s ease-in-out infinite alternate} #hpbar.beast .diamond{box-shadow:0 0 0 calc(3px*var(--s)) #ffc83d,0 0 calc(22px*var(--s)) #ffc83d,0 calc(6px*var(--s)) 0 calc(3px*var(--s)) rgba(0,0,0,.4)}
+#hpbar.beast .beastTag{display:grid}
+#hpbar.dead .pic img{filter:grayscale(.9) brightness(.7)}
+@keyframes hpHit{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}45%{transform:translateX(6px)}70%{transform:translateX(-3px)}}
+@keyframes hpLow{50%{transform:scale(1.05)}} @keyframes hpGlow{from{box-shadow:0 0 6px rgba(255,200,60,.5),0 4px 0 rgba(0,0,0,.38)}to{box-shadow:0 0 20px rgba(255,200,60,.95),0 4px 0 rgba(0,0,0,.38)}}
+#hpbar.beast .portrait{animation:hpBob 1s ease-in-out infinite alternate} @keyframes hpBob{to{transform:translateY(-3px)}}
+
+
 body.in-run:not(.practice) #hpbar { display: block; }
-#hpbar .fill, #hpbar .trail { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; transform-origin: left; border-radius: 12px; }
-#hpbar .fill { background: linear-gradient(var(--c), color-mix(in srgb, var(--c) 70%, #000)); transition: transform .28s cubic-bezier(.3,1.4,.5,1), background .3s; }
-#hpbar .trail { background: rgba(255,255,255,.85); transition: transform .5s ease-out .45s; }
-#hpbar .shine { position: absolute; left: 4px; right: 4px; top: 3px; height: 5px; border-radius: 4px; background: rgba(255,255,255,.35); }
-#hpbar .beastTag { position: absolute; inset: 0; display: none; place-items: center; font-weight: 800; font-size: 12px; letter-spacing: .3em; color: #3a2400; text-shadow: 0 1px 0 rgba(255,255,255,.5); }
-#hpbar.beast { --c: #ffc83d; border-color: #ffe08a; animation: beastGlow 1s ease-in-out infinite alternate; } #hpbar.beast .beastTag { display: grid; }
-#hpbar.low { animation: hpLow .7s ease-in-out infinite; } #hpbar.hit { animation: hpHit .32s; }
-@keyframes hpLow { 50% { transform: scale(1.04); border-color: #ff6b6b; box-shadow: 0 0 14px rgba(255,80,90,.8); } }
-@keyframes hpHit { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-3px); } }
-@keyframes beastGlow { from { box-shadow: 0 0 6px rgba(255,200,60,.5); } to { box-shadow: 0 0 20px rgba(255,200,60,.95); } }
+@media (max-width: 640px) { #hpbar { --s: .8; } }
+/* beast mode: the hero's icon is on fire (the supplied fire loop, 8x4 frames, played as a sprite); shown only while a beast is running during play */
+#hpbar .flames { display: none; position: absolute; inset: 0; pointer-events: none; }
+#hpbar.beast .flames, #hpbar.beast .glowfire { display: block; }
+#hpbar .glowfire { display: none; position: absolute; left: calc(-14px*var(--s)); top: calc(-24px*var(--s)); width: calc(128px*var(--s)); height: calc(128px*var(--s)); border-radius: 50%; background: radial-gradient(circle, rgba(255,170,40,.75), rgba(255,110,20,.35) 45%, transparent 70%); animation: flick .35s ease-in-out infinite alternate; }
+#hpbar .fl { --fw: calc(58px*var(--s)); --ax: 50; --ay: 0; --rot: 0deg; position: absolute; width: var(--fw); height: calc(var(--fw)*2); left: calc(var(--ax)*1px*var(--s) - var(--fw)/2); top: calc(var(--ay)*1px*var(--s) - var(--fw)*1.9);
+  background-image: var(--fire); background-size: calc(var(--fw)*8) calc(var(--fw)*8); background-repeat: no-repeat; transform: rotate(var(--rot)); transform-origin: 50% 95%;
+  filter: drop-shadow(0 0 calc(6px*var(--s)) rgba(255,140,30,.95)) brightness(1.1); animation: fx8 .32s steps(8) infinite, fy4 1.28s steps(4) infinite; }
+#hpbar .fl.a { --ax: 1; --ay: 52; --rot: -62deg; --fw: calc(52px*var(--s)); animation-delay: -.1s, -.4s; }
+#hpbar .fl.b { --ax: 22; --ay: 24; --rot: -32deg; animation-delay: -.2s, -.9s; }
+#hpbar .fl.c { --ax: 50; --ay: 0; --fw: calc(80px*var(--s)); animation-delay: -.05s, -.7s; }
+#hpbar .fl.d { --ax: 78; --ay: 24; --rot: 32deg; animation-delay: -.15s, -1s; }
+#hpbar .fl.e { --ax: 99; --ay: 52; --rot: 62deg; --fw: calc(52px*var(--s)); animation-delay: -.25s, -.2s; }
+#hpbar .fl.f { --ax: 36; --ay: 6; --rot: -14deg; --fw: calc(56px*var(--s)); animation-delay: -.3s, -.5s; }
+#hpbar .fl.g { --ax: 64; --ay: 6; --rot: 14deg; --fw: calc(56px*var(--s)); animation-delay: -.12s, -.15s; }
+@keyframes fx8 { from { background-position-x: 0; } to { background-position-x: calc(var(--fw)*-8); } }
+@keyframes fy4 { from { background-position-y: 0; } to { background-position-y: calc(var(--fw)*-8); } }
+@keyframes flick { from { opacity: .65; transform: scale(.96); } to { opacity: 1; transform: scale(1.04); } }
+
 #smgBar { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); top: calc(max(14px, env(safe-area-inset-top, 0px)) + 34px); width: min(200px, 34vw); height: 12px; border-radius: 8px; background: rgba(12,20,24,.72); border: 2px solid rgba(255,255,255,.2); display: none; z-index: 4; pointer-events: none; }
 #smgBar i { display: block; height: 100%; width: 100%; border-radius: 6px; background: linear-gradient(#ffb347, #e8832a); transition: width .1s linear; }
 #smgBar span { position: absolute; left: 6px; top: -1px; font-size: 9px; font-weight: 800; letter-spacing: .2em; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.8); line-height: 12px; }
@@ -159,7 +213,6 @@ body.in-run:not(.practice) #hpbar { display: block; }
 #pins .pin svg { display: block; width: 100%; height: 100%; padding: 8px; fill: #ffd23f; } #pins .pin.fall { animation: pinBlink .5s steps(2) infinite; } #pins .pin small { position: absolute; left: 50%; bottom: -17px; transform: translateX(-50%); font-size: 11px; font-weight: 800; color: #ffd23f; text-shadow: 0 1px 3px #000; }
 #pins .pin::after { content: ''; position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin: -7px; border-left: 14px solid #ffd23f; border-top: 7px solid transparent; border-bottom: 7px solid transparent; transform: rotate(var(--a, 0rad)) translateX(33px); }
 @keyframes pinBlink { 50% { opacity: .45; } }
-@media (max-width: 640px) { #hpbar { height: 20px; } }
 
 /* the wave tag under the score: how far into the run you are (Iteration 7); a horde wave turns it red */
 #hud { flex-direction: column; align-items: flex-end; } #waveV { font-weight: 800; font-size: 13px; letter-spacing: .14em; color: #fff; opacity: .92; } #waveV.horde { color: #ff7b6b; animation: hordePulse .8s ease-in-out infinite alternate; }

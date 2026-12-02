@@ -4,6 +4,12 @@ import * as THREE from 'three';
 import { $ } from './page.js';
 import { PALETTE } from './critter.js';
 import { isHorde } from '../game/waves.js';
+import fireUrl from '../assets/fx/fire_loop_8x4.webp';
+import gumdropPic from '../assets/portraits/gumdrop.png';
+import sproutPic from '../assets/portraits/sprout.png';
+import marshmallowPic from '../assets/portraits/marshmallow.png';
+
+const HEROES = { gumdrop: { name: 'Gumdrop', pic: gumdropPic }, sprout: { name: 'Sprout', pic: sproutPic }, marshmallow: { name: 'Marshmallow', pic: marshmallowPic } };
 
 const HEART = '<svg viewBox="0 0 24 22" width="26" height="24"><path d="M12 21C5 15 1 11.5 1 7a5.5 5.5 0 0 1 11-1.2A5.5 5.5 0 0 1 23 7c0 4.500-4 8-11 14z"/></svg>';
 const ARROWS = 14, PINS = 3;
@@ -12,8 +18,9 @@ const CRATE_ICON = '<svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4zM
 export function createHud(camera) {
   const el = { ammo: $('#ammo'), shells: $('#shells'), reload: $('#reloadBar i'), hud: $('#hud'), arrows: $('#arrows'), hearts: $('#hearts'), score: $('#scoreV'), combo: $('#comboV'), wave: $('#waveV'),
     banner: $('#banner'), over: $('#over'), overStats: $('#overStats'), overBest: $('#overBest'),
-    hpbar: $('#hpbar'), hpFill: $('#hpbar .fill'), hpTrail: $('#hpbar .trail'), smg: $('#smgBar'), smgFill: $('#smgBar i'), pins: $('#pins'), scoreBox: $('#scoreBox') };
+    hpbar: $('#hpbar'), hpName: $('#hpbar .name'), hpPic: $('#hpbar .pic img'), hpFill: $('#hpbar .fill'), hpTrail: $('#hpbar .trail'), smg: $('#smgBar'), smgFill: $('#smgBar i'), pins: $('#pins'), scoreBox: $('#scoreBox') };
   const pinEls = Array.from({ length: PINS }, () => { const p = document.createElement('div'); p.className = 'pin'; p.innerHTML = CRATE_ICON + '<small></small>'; el.pins.appendChild(p); return { p, label: p.querySelector('small') }; });
+  el.hpbar.style.setProperty('--fire', `url(${fireUrl})`);
   let shown = 0, hpPrev = null;                          // the score on screen (it rolls up to the real one), the last health seen
   const arrowEls = Array.from({ length: ARROWS }, () => { const a = document.createElement('i'); el.arrows.appendChild(a); return { a, shown: false, color: '' }; });
   const last = {};                                        // what is on screen now, so unchanged values are not written again
@@ -60,7 +67,7 @@ export function createHud(camera) {
       put('reloading', gun.reloading, r => { el.ammo.classList.toggle('reloading', r); });
     },
     /** inRun: survival (the practice range has no hearts or score). playing: not on the game-over screen. */
-    update({ inRun, playing, health, score, director, critters, player, crateList = [], special = null, beast = null, dt = 0.016 }) {
+    update({ inRun, playing, health, score, director, critters, player, crateList = [], special = null, beast = null, hero = 'gumdrop', dt = 0.016 }) {
       put('hudShown', inRun, v => { el.hud.style.display = v ? 'flex' : 'none'; });
       put('arrowsShown', inRun && playing, v => { el.arrows.style.display = v ? 'block' : 'none'; });
       if (!inRun) return;
@@ -71,7 +78,8 @@ export function createHud(camera) {
         if (hpPrev !== null && hp < hpPrev) { el.hpbar.classList.remove('hit'); void el.hpbar.offsetWidth; el.hpbar.classList.add('hit'); }
         hpPrev = hp; if (hp >= health.state.max) el.hpTrail.style.transform = 'scaleX(1)';
       });
-      put('beast', !!beast?.active, on => { el.hpbar.classList.toggle('beast', on); });
+      put('hero', hero, k => { const h = HEROES[k] || HEROES.gumdrop; el.hpbar.dataset.hero = k; el.hpName.textContent = h.name; el.hpPic.src = h.pic; });
+      put('beast', !!beast?.active && playing, on => { el.hpbar.classList.toggle('beast', on); });      // the icon burns for as long as the beast lasts, and only while a run is being played
       put('smgShown', !!special?.id, on => { el.smg.style.display = on ? 'block' : 'none'; });
       if (special?.id) { put('smgName', special.id, n => { el.smg.querySelector('span').textContent = n.replace('shotgun', 'SHOTGUN').replace('launcher', 'LAUNCHER').replace('+', ' + '); }); put('smgAmmo', Math.round(special.frac * 100), v => { el.smgFill.style.width = v + '%'; }); }
       const target = score.state.points; shown += (target - shown) * Math.min(1, dt * 12); if (Math.abs(target - shown) < 1) shown = target;      // the number rolls up to the real score
