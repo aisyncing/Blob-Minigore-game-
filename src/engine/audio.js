@@ -27,6 +27,10 @@ function burst(dur, vol, f0, f1, q = 0.8, delay = 0, type = 'lowpass') {
 
 export const sfx = {
   blast(barrel = 0) { const p = barrel ? 0.92 : 1; burst(0.32, 0.9, 5200 * p, 260, 0.7); burst(0.05, 0.6, 9000, 3000, 0.5, 0, 'highpass'); tone(150 * p, 38, 0.24, 0.85); tone(300, 90, 0.08, 0.3, 'square'); },
+  mg() { burst(0.07, 0.5, 4200, 600, 0.8); burst(0.025, 0.35, 8500, 3200, 0.5, 0, 'highpass'); tone(190, 80, 0.06, 0.38); },
+  shotgun() { burst(0.3, 0.95, 5200, 240, 0.7); burst(0.05, 0.6, 9000, 3000, 0.5, 0, 'highpass'); tone(140, 36, 0.24, 0.9); tone(300, 90, 0.08, 0.3, 'square'); },
+  launcher() { burst(0.2, 0.6, 1800, 250, 0.6); tone(110, 50, 0.18, 0.7); tone(520, 200, 0.1, 0.25, 'square'); },
+  boom() { burst(0.55, 1.0, 2600, 120, 0.6); tone(90, 28, 0.5, 1.0); tone(160, 50, 0.3, 0.5, 'sawtooth'); },
   pistol() { burst(0.16, 0.8, 4600, 380, 0.9); burst(0.04, 0.5, 9000, 3000, 0.5, 0, 'highpass'); tone(260, 70, 0.11, 0.6); tone(520, 140, 0.05, 0.2, 'square'); },
   dry() { tone(1500, 900, 0.025, 0.1, 'square'); },
   smg() { burst(0.09, 0.55, 4800, 700, 0.8); burst(0.03, 0.4, 9000, 3500, 0.5, 0, 'highpass'); tone(210, 70, 0.07, 0.4); },

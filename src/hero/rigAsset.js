@@ -2,7 +2,7 @@
 import glb from '../assets/hero_rig.glb';
 import meta from '../assets/hero_rig.json';
 import smgGlb from '../assets/weapons/stylized_smg_mac10.glb';
-import pistolGlb from '../assets/weapons/pistol.glb';
+import launcherGlb from '../assets/weapons/launcher.glb';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -14,8 +14,8 @@ export async function loadRig() {
   const buf = glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength);
   const gltf = await new GLTFLoader().parseAsync(buf, '');
   let smg = null; try { smg = (await new GLTFLoader().parseAsync(smgGlb.buffer.slice(smgGlb.byteOffset, smgGlb.byteOffset + smgGlb.byteLength), '')).scene; } catch (e) { console.warn('SMG model not loaded', e); }
-  const pistol = (await new GLTFLoader().parseAsync(pistolGlb.buffer.slice(pistolGlb.byteOffset, pistolGlb.byteOffset + pistolGlb.byteLength), '')).scene;      // the hero's own gun: the pistol from the supplied pack
-  return { scene: gltf.scene, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])), meta, smg, pistol };
+  const launcher = (await new GLTFLoader().parseAsync(launcherGlb.buffer.slice(launcherGlb.byteOffset, launcherGlb.byteOffset + launcherGlb.byteLength), '')).scene;      // the crate grenade launcher, from the supplied pack
+  return { scene: gltf.scene, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])), meta, smg, launcher };
 }
 
 /** One independent copy of the rig for a hero. The sleeve takes the design's colour; everything else keeps the authored colours. */

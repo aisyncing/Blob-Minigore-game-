@@ -73,7 +73,7 @@ export function createHud(camera) {
       });
       put('beast', !!beast?.active, on => { el.hpbar.classList.toggle('beast', on); });
       put('smgShown', !!special?.id, on => { el.smg.style.display = on ? 'block' : 'none'; });
-      if (special?.id) put('smgAmmo', Math.round(special.ammo / 150 * 100), v => { el.smgFill.style.width = v + '%'; });
+      if (special?.id) { put('smgName', special.id, n => { el.smg.querySelector('span').textContent = n.replace('shotgun', 'SHOTGUN').replace('launcher', 'LAUNCHER').replace('+', ' + '); }); put('smgAmmo', Math.round(special.frac * 100), v => { el.smgFill.style.width = v + '%'; }); }
       const target = score.state.points; shown += (target - shown) * Math.min(1, dt * 12); if (Math.abs(target - shown) < 1) shown = target;      // the number rolls up to the real score
       put('points', Math.round(shown), p => { el.score.textContent = p.toLocaleString(); if (p > 0) { el.scoreBox.classList.add('pop'); setTimeout(() => el.scoreBox.classList.remove('pop'), 120); } });
       put('combo', score.state.chain >= 2 ? `x${score.mult} · ${score.state.chain} chain` : '', c => { el.combo.textContent = c; });

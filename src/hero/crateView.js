@@ -2,7 +2,7 @@
 // and once it has landed it stands there with a tall beam of light and the weapon it holds turning above it (the beam can be seen from far away).
 import * as THREE from 'three';
 import { toon } from '../engine/stage.js';
-import { buildSmg } from './smgModel.js';
+import { buildShotgun, buildLauncher } from './gunModels.js';
 
 const wood = toon('#b8844a'), dark = toon('#6b4426'), gold = toon('#e8b84a'), white = toon('#f4ecd8'), red = toon('#d9463e');
 function makeCrate() {
@@ -20,15 +20,16 @@ function makeChute() {
 }
 const beamTex = (() => { const c = document.createElement('canvas'); c.width = 8; c.height = 128; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 128, 0, 0); gr.addColorStop(0, 'rgba(255,220,120,.8)'); gr.addColorStop(1, 'rgba(255,220,120,0)'); g.fillStyle = gr; g.fillRect(0, 0, 8, 128); return new THREE.CanvasTexture(c); })();
 
-export function createCrateView(scene, smgAsset = null) {
+export function createCrateView(scene, rig = null) {
   const group = new THREE.Group(); scene.add(group); const views = new Map();
   function make(c) {
     const g = new THREE.Group(), crate = makeCrate(), chute = makeChute(); g.add(crate, chute);
     const marker = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.1, 40), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, depthWrite: false, side: THREE.DoubleSide })); marker.rotation.x = -Math.PI / 2; marker.position.y = 0.06; marker.renderOrder = 1;
     const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, depthWrite: false, opacity: 0.18 })); disc.rotation.x = -Math.PI / 2; disc.position.y = 0.05; disc.renderOrder = 1;
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.7, 16, 16, 1, true), new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); beam.position.y = 8;
-    let icon = null; if (smgAsset) { const s = buildSmg(smgAsset); icon = new THREE.Group(); s.group.position.set(0, -0.66 * 0.7, -0.62 * 0.7); s.group.scale.setScalar(0.7); icon.add(s.group); g.add(icon); }
-    g.add(marker, disc, beam); group.add(g); g.position.set(c.x, 0, c.y); const v = { g, crate, chute, marker, disc, beam, icon }; views.set(c.id, v); return v;
+    // the weapon turning above a landed crate: both are built, and the one the crate holds right now is shown (it changes every few seconds)
+    let icon = null, icons = null; if (rig) { icon = new THREE.Group(); icons = { shotgun: buildShotgun(rig.scene), launcher: buildLauncher(rig.launcher) }; for (const m of Object.values(icons)) { m.group.position.set(0, -0.66 * 0.8, -0.5 * 0.8); m.group.scale.setScalar(0.8); icon.add(m.group); } g.add(icon); }
+    g.add(marker, disc, beam); group.add(g); g.position.set(c.x, 0, c.y); const v = { g, crate, chute, marker, disc, beam, icon, icons }; views.set(c.id, v); return v;
   }
   return {
     setVisible(vis) { group.visible = vis; },
@@ -40,6 +41,7 @@ export function createCrateView(scene, smgAsset = null) {
         v.chute.rotation.z = Math.sin(t * 3) * 0.06;
         const pulse = 0.7 + 0.3 * Math.sin(t * 8); v.marker.visible = v.disc.visible = falling; v.marker.scale.setScalar(1.7 - 0.5 * k); v.disc.scale.setScalar(1.7 - 0.5 * k); v.marker.material.opacity = pulse; v.disc.material.opacity = 0.12 + 0.14 * k;
         v.beam.visible = !falling; v.beam.material.opacity = 0.7 + 0.2 * Math.sin(t * 5);
+        if (v.icons) { v.icons.shotgun.setVisible(c.contents === 'shotgun'); v.icons.launcher.setVisible(c.contents === 'launcher'); }
         if (v.icon) { v.icon.visible = !falling; v.icon.position.y = 2.0 + Math.sin(t * 3) * 0.12; v.icon.rotation.y = t * 1.4; }
         if (!falling && c.ttl) { /* a landed crate that is about to expire blinks */ }
       }

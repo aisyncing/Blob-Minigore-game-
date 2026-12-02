@@ -20,7 +20,7 @@ test('every setting the lab shows is reset, and every one it does not show is ke
 });
 test('the game reset does not touch lab-only settings', () => {
   tuning.reset(); tuning.set('pad.speed', 14); tuning.set('gun.damage', 30); tuning.reset(heroScope);
-  assert.equal(tuning.get('pad.speed'), 14); assert.equal(tuning.get('gun.damage'), 18);
+  assert.equal(tuning.get('pad.speed'), 14); assert.equal(tuning.get('gun.damage'), 9);
 });
 test('a write from one page never wipes another page\'s stored values (stale tab)', () => {
   tuning.reset(); store.set(KEY, JSON.stringify({ 'gun.damage': 25 }));      // the game tab saved this after this tab loaded
@@ -28,4 +28,4 @@ test('a write from one page never wipes another page\'s stored values (stale tab
   assert.equal(saved()['gun.damage'], 25, 'merged into the latest stored object'); assert.equal(saved()['pad.speed'], 10);
   tuning.reset(labScope); assert.equal(saved()['gun.damage'], 25);
 });
-test('reset with no argument still resets everything', () => { tuning.set('gun.damage', 40); tuning.reset(); assert.equal(tuning.get('gun.damage'), 18); assert.equal(saved()['gun.damage'], undefined); });
+test('reset with no argument still resets everything', () => { tuning.set('gun.damage', 40); tuning.reset(); assert.equal(tuning.get('gun.damage'), 9); assert.equal(saved()['gun.damage'], undefined); });

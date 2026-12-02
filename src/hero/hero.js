@@ -12,7 +12,7 @@ import { reloadPose, crossed } from './reload.js';
 import { toon, clamp, R2 } from '../engine/stage.js';
 import { createBeast } from './beast.js';
 import { buildSmg, torsoToGunRoot } from './smgModel.js';
-import { buildPistol } from './pistolModel.js';
+import { buildShotgun, buildLauncher } from './gunModels.js';
 
 const _v = new THREE.Vector3();
 const SIDE_X = 0.52;     // the gun is carried at the character's right side, this far out from the middle (it used to point straight at the face)
@@ -33,11 +33,17 @@ export class Hero {
     this.muzzleBone = this.rig.getObjectByName('muzzle'); this.chamberBones = [this.rig.getObjectByName('chamberL'), this.rig.getObjectByName('chamberR')];
     this.bones = { root: this.rig.getObjectByName('root'), arms: ['L', 'R'].map(k => ['upperArm', 'foreArm', 'hand'].map(n => this.rig.getObjectByName(n + k))) };
     this.sideG = 1;                                                         // 1 = gun carried at the side, 0 = in the middle (the gun comes across to reload)
-    // the pistol (the hero's gun) and the crate SMG ride on the rig's gun bone, in torso space; the authored shotgun meshes and shells stay hidden
-    this.weapon = 'pistol'; this.fireT = 99; this.wReload = 0;
-    this.guns = { pistol: buildPistol(rig.pistol), smg: rig.smg ? buildSmg(rig.smg) : null }; this.muzzleReach = this.guns.pistol.muzzleReach;
-    for (const g of Object.values(this.guns)) if (g) { const mount = new THREE.Group(); mount.matrixAutoUpdate = false; mount.matrix.copy(torsoToGunRoot()); this.rig.getObjectByName('gunRoot').add(mount); mount.add(g.group); g.setVisible(false); }
-    this.guns.pistol.setVisible(true);
+    // the guns ride on the rig's gun bone in torso space. Two sets, one per hand: the right-hand set sits where the authored right hand is, the left-hand set is the same
+    // spot mirrored to the character's other side (only used when two crate weapons are held at once: dual wield). The machine gun (the supplied MAC-10 model) is in hand
+    // whenever no crate weapon is.
+    const makeSet = () => ({ mg: buildSmg(rig.smg), shotgun: buildShotgun(rig.scene), launcher: buildLauncher(rig.launcher) });
+    this.set = [makeSet(), makeSet()]; this.hands = ['mg', null]; this.weapon = 'mg'; this.fireT = 99; this.wReload = 0;
+    const gunRoot = this.rig.getObjectByName('gunRoot');
+    this.set.forEach((gs, side) => Object.values(gs).forEach(g => {
+      const mount = new THREE.Group(); mount.matrixAutoUpdate = false;
+      mount.matrix.copy(torsoToGunRoot()).multiply(new THREE.Matrix4().makeTranslation(side ? 2 * SIDE_X : 0, 0, 0)); gunRoot.add(mount); mount.add(g.group); g.setVisible(false);
+    }));
+    this.guns = this.set[0]; this.muzzleReach = this.guns.mg.muzzleReach; this.set[0].mg.setVisible(true);
     this.shotgunParts = []; this.rig.traverse(o => { if (o.isMesh && /^(gunBarrels|gunStock)/.test(o.name)) { this.shotgunParts.push(o); o.visible = false; } });
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.85, 24), new THREE.MeshBasicMaterial({ color: '#050a08', transparent: true, opacity: 0.35, depthWrite: false }));
     this.shadow.rotation.x = -Math.PI / 2; this.shadow.position.y = 0.03; this.root.add(this.shadow);
@@ -62,12 +68,16 @@ export class Hero {
     this.setVisible(false);
   }
   setVisible(v) { this.root.visible = v; }
-  /** 'pistol' (the hero's own gun) | 'smg' (the crate weapon). */
-  setWeapon(id) {
-    if (id === 'smg' && !this.guns.smg) id = 'pistol';
-    this.weapon = id; for (const [k, g] of Object.entries(this.guns)) g?.setVisible(k === id);
-    this.muzzleReach = this.guns[id].muzzleReach;
+  /** What is in each hand: kinds = [] is the machine gun; ['shotgun'] one crate gun; ['shotgun', 'launcher'] one in each hand (dual wield). */
+  setLoadout(kinds) {
+    const h = [kinds[0] ?? 'mg', kinds[1] ?? null];
+    if (h[0] === this.hands[0] && h[1] === this.hands[1]) return;
+    this.hands = h; this.weapon = h[0];
+    this.set.forEach((gs, side) => { for (const [k, g] of Object.entries(gs)) g.setVisible(h[side] === k); });
+    this.muzzleReach = this.set[0][h[0]].muzzleReach;
   }
+  get dual() { return !!this.hands[1]; }
+  #gun(hand) { const k = this.hands[hand]; return k ? this.set[hand][k] : null; }
   /** Turn beast mode on or off. warn: it is about to wear off. */
   setBeast(on, warn = false) {
     if (on && !this.bOn && this.root.visible) {                              // the moment it changes: a burst from the supplied sprite sheets
@@ -127,19 +137,19 @@ export class Hero {
 
     // arms + gun: scrub the authored hold / fire clips. The reload is the gun's own (tips up, the magazine drops and a fresh one goes in), driven by the gun's state
     // so the animation, the sounds and the ammo never drift apart.
-    const rl = s.reload ?? -1, pistol = this.weapon === 'pistol';
+    const rl = s.reload ?? -1;
     const finished = rl < 0 && this.reloadPrev >= 0 && this.reloadDone;          // a reload that ENDS between two slow frames still plays its last beats (one that was cut short does not)
     for (const stage of crossed(this.reloadPrev, finished ? 1 : rl)) this.#reloadStage(stage);
     this.reloadDone = false;
     this.reloadPrev = rl;
     this.fireT += dt;
-    const ft = this.fireT * (pistol ? 2.4 : 3), wF = ft < this.dur.fire ? (pistol ? 0.5 : 0.4) : 0, wH = 1 - wF;             // a short, light version of the authored kick
+    const ft = this.fireT * 3, wF = ft < this.dur.fire ? 0.4 : 0, wH = 1 - wF;             // a short, light version of the authored kick
     const set = (name, w, t) => { const a = this.act[name]; a.setEffectiveWeight(Math.max(0, w)); a.time = clamp(t, 0, this.dur[name] - 1e-3); };
     set('reload', 0, 0); set('fire', wF, ft); set('hold', wH, ((this.t % this.dur.hold) + this.dur.hold) % this.dur.hold);
     this.#restoreAuthored();                                              // the mixer only writes a bone when the authored value changes, so hand it back what it wrote
     this.mixer.update(0);
     this.#sideHold(1);
-    this.guns[this.weapon].update(dt, rl);
+    for (let i = 0; i < 2; i++) this.#gun(i)?.update(dt, rl);
     this.rig.position.y = bob * 0.5;
     this.carried.forEach(c => { if (c) c.visible = false; });
     this.shadow.scale.setScalar(1 + this.s * 0.2);
@@ -160,7 +170,7 @@ export class Hero {
     const shift = _b.set(-dx, 0, 0).applyQuaternion(_q).multiplyScalar(k).clone();
     arms.forEach(([up, fore, hand], i) => {
       const S = up.getWorldPosition(_a).clone(), E = fore.getWorldPosition(_c).clone(), H = hand.getWorldPosition(_d).clone(), hq = hand.getWorldQuaternion(_q2).clone();
-      const T = (i === 0 && this.weapon === 'pistol') ? this.guns.pistol.support.getWorldPosition(new THREE.Vector3()) : H.clone().add(shift), l1 = E.distanceTo(S), l2 = H.distanceTo(E);
+      const T = (i === 0 && this.dual) ? this.#gun(1).group.getWorldPosition(new THREE.Vector3()) : H.clone().add(shift), l1 = E.distanceTo(S), l2 = H.distanceTo(E);
       const dir = _e.copy(T).sub(S), d = Math.min(dir.length(), (l1 + l2) * 0.999); dir.normalize();
       const along = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - along * along));
       const pole = _f.copy(E).sub(S); pole.addScaledVector(dir, -pole.dot(dir)); if (pole.lengthSq() < 1e-8) pole.set(0, -1, 0); pole.normalize();
@@ -190,7 +200,7 @@ export class Hero {
   finishReload() { this.reloadDone = true; }
 
   /** Pull the trigger visually: plays the authored fire clip (recoil of gun and arms). */
-  fire() { this.fireT = 0; this.guns[this.weapon].kick(); }
+  fire(hand = 0) { this.fireT = 0; this.#gun(hand)?.kick(); }
 
   /**
    * Put the visible hero exactly where the simulation says it is, aimed along `yaw`, right now. Called at the instant of firing so the gun,
@@ -200,5 +210,5 @@ export class Hero {
   snapAim(x, y, yaw) { this.aimYaw = yaw; this.root.position.set(x, 0, y); this.torso.rotation.y = yaw; this.root.updateMatrixWorld(true); }
 
   /** World position of the muzzle (where the pellets and the flash start). */
-  muzzleWorld(out = new THREE.Vector3()) { this.root.updateMatrixWorld(true); return this.guns[this.weapon].muzzle.getWorldPosition(out); }
+  muzzleWorld(out = new THREE.Vector3(), hand = 0) { this.root.updateMatrixWorld(true); return (this.#gun(hand) ?? this.#gun(0)).muzzle.getWorldPosition(out); }
 }

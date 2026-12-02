@@ -21,12 +21,12 @@ const NOSTEP = () => {};
     await frame(20); assert.equal(await shots(), 1, `${name}: no extra shot from the same tap`);
   }
   console.log('ok finding 4: taps (Space + click; frames with 0, 1, 4, 16 steps)');
-  // hold: the pistol repeats every 0.36 s while the trigger is held (tapping can be faster)
+  // hold: the machine gun repeats every 0.095 s while the trigger is held
   await reset(); await page.evaluate(() => { dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', bubbles: true })); });
   const times = await page.evaluate(() => { const H = __hero, out = []; for (let i = 0; i < 240; i++) { if (i % 2 === 0) H.input.sample(performance.now()); const before = H.stats.shots; H.simStep(1 / 120); if (H.stats.shots > before) out.push(+(i / 120).toFixed(2)); } return out; });
   await page.evaluate(() => dispatchEvent(new KeyboardEvent('keyup', { code: 'Space', bubbles: true })));
   console.log('   hold-to-fire shot times (s):', times.join(', '));
-  assert.equal(times.length, 6); for (let i = 1; i < times.length; i++) assert.ok(Math.abs(times[i] - times[i - 1] - 0.36) < 0.02, `repeat interval 0.36s (${times})`);
+  assert.ok(times.length >= 19 && times.length <= 22, 'about ten shots a second: ' + times.length); for (let i = 1; i < times.length; i++) assert.ok(Math.abs(times[i] - times[i - 1] - 0.095) < 0.02, `repeat interval 0.095s (${times})`);
   console.log('ok finding 4: hold cadence preserved');
   assert.deepEqual(g.errors, []); await g.close();
 }

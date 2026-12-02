@@ -4,7 +4,7 @@ import { openGame, freeze, scene } from './harness.mjs';
 const g = await openGame(); const { page } = g; await freeze(page);
 const RAD = [0.66, 0.56, 0.64], NAMES = ['Gumdrop', 'Sprout', 'Marshmallow'];
 const set = (fn, arg) => page.evaluate(fn, arg);
-await set(() => { const b = __hero.rules.pistol.bloom; b.moving = 0; b.perShot = 0; __hero.tuning.set('gun.spread', 0); __hero.tuning.set('gun.pellets', 1); });     // deterministic: a perfectly accurate pistol
+await set(() => { __hero.tuning.set('gun.spread', 0); __hero.tuning.set('gun.pellets', 1); });     // deterministic: a perfectly accurate gun
 
 // record every pellet spawn and every muzzle flash
 await set(() => { const H = __hero; H.rec = { spawns: [], flashes: [] };

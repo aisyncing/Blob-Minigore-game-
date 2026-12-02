@@ -21,7 +21,7 @@ const split = await page.evaluate(() => { const H = __hero, P = H.player; P.x = 
   const before = H.critters.filter(c => c.tier === 'mid').length; P.aimX = 0; P.aimY = -1; P.hasAim = true;
   for (let k = 0; k < 12 && big.alive; k++) { H.shoot(0, 2); for (let i = 0; i < 60; i++) H.simStep(1 / 120); H.gun.reset(); }
   return { dead: big.state === 'dead', mids: H.critters.filter(c => c.tier === 'mid').length - before, pts: H.score.state.points }; });
-assert.equal(split.dead, true, 'the big critter dies to point-blank pistol shots'); assert.ok(split.mids >= 2, 'and leaves two mids: ' + split.mids); assert.ok(split.pts >= 30, 'score for the kill');
+assert.equal(split.dead, true, 'the big critter dies to point-blank machine-gun fire'); assert.ok(split.mids >= 2, 'and leaves two mids: ' + split.mids); assert.ok(split.pts >= 30, 'score for the kill');
 ok('shooting a big critter splits it and scores');
 
 // a giant dropped into the old stuck spot inside the maze finds its way round the walls to the hero (the page wires up the route map)

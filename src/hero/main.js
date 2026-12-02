@@ -1,4 +1,4 @@
-// The game: pick a design on the turntable, then survive waves of furry critters in the arena with a pistol (and what the airdrops bring).
+// The game: pick a design on the turntable, then survive waves of furry critters in the arena with a machine gun (and the shotguns and grenade launchers the crates bring).
 // A training range (north-west, still and patrolling dummies and a pattern board) doubles as the practice mode.
 //
 // This file wires the pieces together and owns the fixed 120 Hz simulation step and the run (waves, hearts, score). The pieces:
@@ -44,7 +44,9 @@ import { createHaloView } from './spawnHalo.js';
 import { createCloverView } from './cloverView.js';
 import { createCrateView } from './crateView.js';
 import { flameHits, chompHits, pulseHits } from '../game/powers.js';
-import { createSpecial } from '../game/special.js';
+import { createLoadout, weaponStats } from '../game/loadout.js';
+import { GrenadeSim, blastDamage } from '../game/grenades.js';
+import { createGrenadeView } from './grenadeView.js';
 import { createCrates } from '../game/crates.js';
 import { createClovers, createBeast } from '../game/clovers.js';
 import { createCameraRig } from './camera.js';
@@ -65,10 +67,11 @@ const arena = createArena(stage);
 const routes = createNav(arena.world);                        // critters' route map round the walls (src/game/nav.js)
 const spawner = createSpawner({ world: arena.world, nav: routes });   // where and how critters arrive (src/game/spawn.js)
 const halos = createHaloView(stage.scene, spawner);                   // the halo on the ground that announces each spawn area
-const rig = await loadRig();                                  // arms authored in Blender, plus the pistol and the crate SMG from the supplied models
+const rig = await loadRig();                                  // arms authored in Blender, plus the machine gun, shotgun and launcher models
 const heroes = DESIGNS.map(d => new Hero(d, stage, fx, rig));
 const clovers = createClovers(), beastMode = createBeast(), cloverView = createCloverView(stage.scene);   // Iteration 6: dropped clovers, the meter and beast mode (src/game/clovers.js)
-const special = createSpecial(), crates = createCrates(), crateView = createCrateView(stage.scene, rig.smg), pulseState = {};   // the crate weapon, airdrops, the root pulse's timer
+const loadout = createLoadout(), crates = createCrates(), crateView = createCrateView(stage.scene, rig), pulseState = {};   // the crate weapons in hand, airdrops, the root pulse's timer
+const grenades = new GrenadeSim(), grenadeView = createGrenadeView(stage.scene);
 let flameAcc = 0, flameSndT = 0, wasBeast = false;
 const cheats = /[?&]beast/.test(location.search); let prevY = false;   // ?beast keeps the B key / controller Y shortcut that starts beast mode by hand
 let selected = 0, mode = 'compare';
@@ -98,7 +101,6 @@ function readTuning() {
 }
 readTuning(); tuning.onChange(readTuning);
 const gun = createShotgun({ capacity: P.capacity, interval: P.interval, reload: P.reload, hold: P.hold });
-const BLOOM = RULES.pistol.bloom, DEG = Math.PI / 180; let bloom = 0, bloomRest = 0;      // the pistol loses its aim the longer you hold the trigger down (radians, seconds)
 const pellets = new PelletSim();
 const stats = { shots: 0, pellets: 0, hits: 0, damage: 0, kills: 0, recent: new Map(), last: null };
 let shotId = 0, pauseT = 0;
@@ -139,9 +141,9 @@ const syncTargets = () => { targets.length = dummies.length; for (const c of cri
 function addCritter(c) { critters.push(c); views.set(c, new CritterView(arena.group, c)); return c; }
 function clearCritters() { for (const c of critters) { views.get(c)?.dispose(); views.delete(c); } critters.length = 0; syncTargets(); }
 function setDummies(on) { for (const t of dummies) { t.alive = on; t.hp = t.maxHp; t.respawnT = on ? 2.5 : 1e9; t.deadFor = 0; views.get(t).group.visible = on; if (on) views.get(t).respawn(); } }
-function resetPlayer() { bloom = bloomRest = 0; player.x = SPAWN.x; player.y = SPAWN.y; player.v.x = player.v.y = 0; player.kb.x = player.kb.y = 0; player.speed = 0; gun.reset(); pellets.clear(); }
+function resetPlayer() { player.x = SPAWN.x; player.y = SPAWN.y; player.v.x = player.v.y = 0; player.kb.x = player.kb.y = 0; player.speed = 0; gun.reset(); pellets.clear(); }
 function startRun() {
-  beastMode.reset(); clovers.reset(); cloverView.clear(); special.reset(); crates.reset(); crateView.clear(); director.setSurge(false); wasBeast = false;
+  beastMode.reset(); clovers.reset(); cloverView.clear(); loadout.reset(); grenades.clear(); grenadeView.clear(); crates.reset(); crateView.clear(); director.setSurge(false); wasBeast = false;
   clearCritters(); spawner.halos.length = 0; director.reset(); health.reset(); score.reset(); run.state = run.mode === 'run' ? 'playing' : 'idle'; run.overT = 0; run.time = 0; hud.reset();
   resetPlayer(); pauseT = 0;
   tutorial.cancel(); if (run.mode === 'run' && !tutorialOff) tutorial.begin();      // a run that is still in the lesson starts it over; a finished lesson stays finished
@@ -166,6 +168,7 @@ function critterDied(c) {
   const pal = PALETTE[c.tier]; let gained = score.kill(c.def.score); c.goneAt = clock + RUN.corpseLinger;
   if (beastMode.scoreMult > 1) { const extra = gained * (beastMode.scoreMult - 1); score.state.points += extra; gained += extra; }       // beast mode doubles every kill
   if (run.mode === 'run' && !beastMode.active) clovers.maybeDrop(c.x, c.y, c.tier);
+  if (run.mode === 'run' && run.state === 'playing' && crates.onKill(player, arena.world)) audio.sfx.clear();       // every so many kills a crate drops
   for (const k of c.splits()) addCritter(k);
   if (run.mode === 'run') fx.number(c.x, 2.4, c.y, '+' + gained, score.mult > 1 ? '#ffd23f' : '#ffffff');
   const n = c.tier === 'big' ? 26 : c.tier === 'mid' ? 16 : 9;
@@ -230,18 +233,33 @@ function pulseStep(h) {                                       // Sprout's beast:
   for (let i = 0; i < 30; i++) { const a = Math.random() * 6.28, sp = R2(2, 7); fx.emit(player.x, 0.4, player.y, Math.cos(a) * sp, R2(1, 5), Math.sin(a) * sp, R2(0.4, 0.8), R2(0.07, 0.16), i % 3 ? '#6bd47a' : '#8a5a32', { g: 12, op: 1 }); }
   for (const hit of hits) hurtTarget(hit.t, hit.amount, hit.dx, hit.dy, { knock: 22 });
 }
-function shootSmg() {                                         // one round from the crate SMG
-  const h = heroes[selected], ax = player.aimX, ay = player.aimY, R = RULES.smg; h.snapAim(player.x, player.y, Math.atan2(ax, ay)); h.muzzleWorld(_m);
-  const muzzle = { x: _m.x, y: _m.z }, fx0 = player.x + ax * AIM_FOCUS - muzzle.x, fy0 = player.y + ay * AIM_FOCUS - muzzle.y, fl = Math.hypot(fx0, fy0) || 1, id = ++shotId;
-  launchBlast({ sim: pellets, from: player, muzzle, dir: { x: fx0 / fl, y: fy0 / fl }, angles: [R2(-R.spread, R.spread)], spec: { range: R.range, damage: R.damage, falloffStart: R.falloffStart, minDamage: R.minDamage }, speed: () => R.pelletSpeed * R2(0.95, 1.05), world: arena.world, targets, shot: id, onHit });
-  player.kb.x -= ax * 0.25; player.kb.y -= ay * 0.25; h.fire(); camera.kick(-ax * P.camKick * 3, -ay * P.camKick * 3);
-  fx.flash(_m.x, 0.8, _m.z, ax, ay, 1.5); fx.sparks(_m.x, _m.z, ax, ay, '#ffd88a', 2);
-  const px = -ay, py = ax; fx.casing(_m.x - ax * (h.muzzleReach - 0.5) + px * 0.2, 0.85, _m.z - ay * (h.muzzleReach - 0.5) + py * 0.2, px * R2(1.2, 2.4), R2(3, 4.5), py * R2(1.2, 2.4), true); audio.sfx.smg();
+/** One round from a crate gun in the given hand: shotgun pellets or a grenade. The gun is carried at the side, so the shot angles inward and crosses the aim line at AIM_FOCUS. */
+function shootCrate(shot) {
+  const h = heroes[selected], ax = player.aimX, ay = player.aimY, S = shot.stats, hand = shot.hand; h.snapAim(player.x, player.y, Math.atan2(ax, ay)); h.muzzleWorld(_m, hand);
+  const muzzle = { x: _m.x, y: _m.z }, fx0 = player.x + ax * AIM_FOCUS - muzzle.x, fy0 = player.y + ay * AIM_FOCUS - muzzle.y, fl = Math.hypot(fx0, fy0) || 1, dir = { x: fx0 / fl, y: fy0 / fl }, id = ++shotId;
+  if (shot.kind === 'shotgun') {
+    launchBlast({ sim: pellets, from: player, muzzle, dir, angles: pelletPattern(S.pellets, S.spread, 0.2), spec: { range: S.range, damage: S.damage, falloffStart: S.falloffStart, minDamage: S.minDamage }, speed: () => S.speed * R2(0.9, 1.1), world: arena.world, targets, shot: id, onHit });
+    fx.flash(_m.x, 0.8, _m.z, ax, ay, 2.2); fx.sparks(_m.x, _m.z, ax, ay, '#ffb347', 6); camera.shake(0.12); audio.sfx.shotgun();
+    const px = -ay, py = ax; fx.casing(_m.x - ax * 0.4 + px * 0.2, 0.85, _m.z - ay * 0.4 + py * 0.2, px * R2(1.2, 2.4), R2(3, 4.5), py * R2(1.2, 2.4), false);
+  } else {
+    grenades.spawn(muzzle.x, muzzle.y, dir.x, dir.y, S);
+    fx.flash(_m.x, 0.8, _m.z, ax, ay, 1.6); fx.emit(_m.x, 0.8, _m.z, ax * 2, 0.6, ay * 2, 0.6, 0.35, '#cfc8bb', { grow: 2, op: 0.5 }); camera.shake(0.18); audio.sfx.launcher();
+  }
+  player.kb.x -= ax * S.recoil * 0.15; player.kb.y -= ay * S.recoil * 0.15; h.fire(hand); camera.kick(-ax * P.camKick * 4, -ay * P.camKick * 4); haptics.play('barrel1');
+}
+function grenadeBlast(g) {                                    // a grenade came down: everything within its radius takes damage that is strongest at the middle
+  fx.ring(g.x, g.y, g.radius, '#ffb347', 0.5); fx.ring(g.x, g.y, g.radius * 0.6, '#fff2c4', 0.3); fx.sheet('explosion', g.x, 1.2, g.y, g.radius * 2.2, 0.6);
+  for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, sp = R2(3, 9); fx.emit(g.x, 0.5, g.y, Math.cos(a) * sp, R2(1, 6), Math.sin(a) * sp, R2(0.4, 0.8), R2(0.08, 0.18), i % 3 ? '#ffb347' : '#6b5a48', { g: 12, op: 1 }); }
+  camera.shake(0.45 * clamp(1 - Math.hypot(g.x - player.x, g.y - player.y) / 20, 0.3, 1)); audio.sfx.boom(); haptics.play('hurt');
+  for (const t of targets.slice()) {
+    if (!t.alive) continue; const dx = t.x - g.x, dy = t.y - g.y, d = Math.hypot(dx, dy) || 1, amount = blastDamage(d, g.radius, g.damage, t.r || 0); if (amount <= 0) continue;
+    hurtTarget(t, amount, dx / d, dy / d, { knock: 18 });
+  }
 }
 function onCrate(ev) {
   const c = ev.crate;
   if (ev.type === 'land') { camera.shake(0.3); fx.ring(c.x, c.y, 3.2, '#ffd23f', 0.5); for (let i = 0; i < 14; i++) fx.dust(c.x, c.y, Math.cos(i), Math.sin(i), 0.8); audio.sfx.hit(1); }
-  else if (ev.type === 'open') { special.give(c.contents); fx.sheet('aura', c.x, 1.0, c.y, 3.2, 0.6); fx.sheet('impact', c.x, 1.0, c.y, 2.2, 0.35); camera.shake(0.2); audio.sfx.clear(); audio.sfx.wave(); }
+  else if (ev.type === 'open') { loadout.give(c.contents); fx.sheet('aura', c.x, 1.0, c.y, 3.2, 0.6); fx.sheet('impact', c.x, 1.0, c.y, 2.2, 0.35); camera.shake(0.2); audio.sfx.clear(); audio.sfx.wave(); }
 }
 function onWaveEvent(e) {
   if (e.type === 'wave') { spawner.begin(e.n, e.total, player); hud.banner('Wave ' + e.n, e.total + ' critters incoming'); audio.sfx.wave(); if (crates.dueIn(e.n) && crates.drop(player, arena.world)) audio.sfx.clear(); }
@@ -268,18 +286,16 @@ function shoot(_barrel, ammoLeft = 1) {
   // anything between the player and the muzzle (a dummy against the gun, a wall) is resolved before the bullet starts flying; the gun is carried at the
   // side, so the shot angles inward and crosses the aim line out in front, where you are aiming
   const fx0 = player.x + ax * AIM_FOCUS - muzzle.x, fy0 = player.y + ay * AIM_FOCUS - muzzle.y, fl = Math.hypot(fx0, fy0) || 1, dir = { x: fx0 / fl, y: fy0 / fl };
-  // the spread of this shot: the gun's own, plus what holding the trigger has built up, plus running (a pistol is never accurate on the move)
-  const moving = Math.min(1, player.speed / P.maxSpeed), spreadNow = P.spread + bloom + moving * BLOOM.moving * DEG;
+  const spreadNow = P.spread;                                 // the machine gun's own spread: the same on every bullet, as in Minigore
   launchBlast({ sim: pellets, from: player, muzzle, dir, angles: pelletPattern(P.pellets, spreadNow, P.bias), spec, speed: () => P.pelletSpeed * R2(0.97, 1.03), world: arena.world, targets, shot: id, onHit });
-  bloom = Math.min(BLOOM.max * DEG, bloom + BLOOM.perShot * DEG); bloomRest = BLOOM.still;
   // recoil on the hero, kick on the gun and camera
   player.kb.x -= ax * P.recoil; player.kb.y -= ay * P.recoil; h.fire();
   const kbm = Math.hypot(player.kb.x, player.kb.y); if (kbm > HERO.maxShove) { player.kb.x *= HERO.maxShove / kbm; player.kb.y *= HERO.maxShove / kbm; }
   camera.kick(-ax * P.camKick * 5, -ay * P.camKick * 5);
-  // the muzzle flash is drawn where the bullet starts; a brass casing flips out of the ejection port
+  // the muzzle flash is drawn where the bullet starts; a brass casing flips out
   fx.flash(_m.x, 0.8, _m.z, ax, ay, 1.5); fx.sparks(_m.x, _m.z, ax, ay, '#ffd88a', 3);
   const px = -ay, py = ax; fx.casing(_m.x - ax * (h.muzzleReach - 0.55) + px * 0.18, 0.85, _m.z - ay * (h.muzzleReach - 0.55) + py * 0.18, px * R2(1.4, 2.4), R2(3, 4.5), py * R2(1.4, 2.4), true);
-  audio.sfx.pistol(); haptics.shot(ammoLeft, P.capacity);                    // the trigger buzzes briefly; the last round thumps harder
+  audio.sfx.mg(); haptics.shot(ammoLeft, P.capacity);
 }
 function onHit(h) {
   const st = stats.recent.get(h.shot);
@@ -328,14 +344,14 @@ function simStep(h) {
   // the gun
   gun.setParams({ capacity: P.capacity, interval: P.interval, reload: P.reload, hold: P.hold });      // a changed reload time only applies to the NEXT reload
   if (snap.fire && !prevFire && (gun.reloading || gun.state.ammo <= 0)) { haptics.dry(); audio.sfx.dry(); }       // pulling a trigger that cannot fire: a small dry tick
-  if ((bloomRest -= h) <= 0) bloom = Math.max(0, bloom - BLOOM.recover * DEG * h);                           // the aim settles again once you ease off
   prevFire = snap.fire;
   const reloadKey = input.keys.has('KeyR') || !!snap.buttons[2]?.pressed;
-  const hero = heroes[selected], flaming = beastMode.active && hero.key === 'marshmallow' && run.state === 'playing', smgOn = special.active && !flaming && run.state === 'playing';
-  if ((hero.weapon === 'smg') !== smgOn) hero.setWeapon(smgOn ? 'smg' : 'pistol');        // the SMG is in hand while it has rounds; the flamethrower beats it while rampaging
-  if (smgOn) { if (special.update(h, snap.fire)) shootSmg(); } else special.update(h, false);
+  const hero = heroes[selected], flaming = beastMode.active && hero.key === 'marshmallow' && run.state === 'playing', crateOn = loadout.active && !flaming && run.state === 'playing';
+  hero.setLoadout(crateOn ? loadout.kinds : []);              // crate guns are in hand while they have rounds; the flamethrower beats them while rampaging; otherwise the machine gun
+  if (crateOn) { for (const shot of loadout.update(h, snap.fire)) shootCrate(shot); } else loadout.update(h, false);
+  grenades.step(h, arena.world, grenadeBlast);
   if (flaming && snap.fire) flameStep(h);
-  for (const e of gun.update(h, { fire: snap.fire && !flaming && !smgOn, reload: reloadKey && !flaming && !smgOn })) {
+  for (const e of gun.update(h, { fire: snap.fire && !flaming && !crateOn, reload: reloadKey && !flaming && !crateOn })) {
     if (e.type === 'shot') { shoot(e.barrel, e.ammoLeft); tutorial.onShot(); }
     else if (e.type === 'reloadStart') audio.sfx.open();
     else if (e.type === 'reloadDone') { heroes[selected].finishReload(); haptics.reload('grab'); }                     // a tiny tick: the gun is ready
@@ -391,7 +407,7 @@ function choose(i) {
 // the button always names the hero that is selected right now, however it was selected (turntable, 1/2/3, controller)
 function updateModeButton() { $('#bMode').textContent = mode === 'compare' ? `Play as ${heroes[selected].d.name}` : 'Compare designs'; }
 function setMode(m) {
-  beastMode.reset(); clovers.reset(); cloverView.clear(); special.reset(); crates.reset(); crateView.clear(); director.setSurge(false); wasBeast = false; const was = mode; mode = m; updateModeButton();
+  beastMode.reset(); clovers.reset(); cloverView.clear(); loadout.reset(); grenades.clear(); grenadeView.clear(); crates.reset(); crateView.clear(); director.setSurge(false); wasBeast = false; const was = mode; mode = m; updateModeButton();
   if (was === 'compare' && m === 'play') haptics.menuConfirm();   // confirms the pick: a two soft taps
   arena.setVisible(m === 'play'); turntable.setVisible(m === 'compare'); shotViz.setVisible(m === 'play');
   heroes.forEach((h, k) => { h.setVisible(m === 'compare' || k === selected); h.reloadPrev = -1; });
@@ -485,9 +501,9 @@ function frame(now) {
   for (const c of critters) views.get(c).update(dtv, clock, Math.hypot(c.x - player.x, c.y - player.y));
   if (mode === 'play') {
     const inRun = run.mode === 'run';
-    hud.update({ inRun, playing: run.state === 'playing', health, score, director, critters, player, crateList: crates.list, special: special.state, beast: beastMode.state, dt: dtv });
+    hud.update({ inRun, playing: run.state === 'playing', health, score, director, critters, player, crateList: crates.list, special: { id: loadout.active ? loadout.kinds.join('+') : null, frac: loadout.fraction }, beast: beastMode.state, dt: dtv });
     tutorialView.update(tutorial.state.stage, player, snap);
-    halos.update(player); cloverView.update(dtv, clock, player, clovers.list, beastMode.state); crateView.update(clock, crates.list);
+    halos.update(player); cloverView.update(dtv, clock, player, clovers.list, beastMode.state); crateView.update(clock, crates.list); grenadeView.update(grenades.list, clock);
     $('#vig').classList.toggle('low', run.mode === 'run' && run.state === 'playing' && health.state.hp === 1);        // the only health cue left: the screen edge stays faintly red on the last heart
     if (run.state === 'over' && run.overT > 3.2) setMode('compare');                                              // no game-over screen: after a moment you are back on the home screen with your result
     heroes[selected].root.visible = !inRun || !(health.invulnerable && run.state === 'playing' && Math.floor(clock * 14) % 2 === 0);      // the hero flickers while it cannot be hurt
@@ -499,4 +515,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // hooks for automated tests (harmless in play)
-window.__hero = { rules: RULES, crates, special, clovers, beastMode, spawner, tutorial, updateHud: () => hud.update({ inRun: run.mode === 'run', playing: run.state === 'playing', health, score, director, critters, player }), run, health, score, director, critters, startRun, resetRange, menuStep, player, heroes, input, snap, arena, stage, tuning, P, setMode, choose, simStep, gun, pellets, targets, views, stats, shoot, fx, audio, haptics, updatePelletVisuals: () => shotViz.updatePellets(pellets.pellets), state: () => ({ mode, selected }), steps: () => steps };
+window.__hero = { rules: RULES, crates, loadout, grenades, weaponStats, clovers, beastMode, spawner, tutorial, updateHud: () => hud.update({ inRun: run.mode === 'run', playing: run.state === 'playing', health, score, director, critters, player }), run, health, score, director, critters, startRun, resetRange, menuStep, player, heroes, input, snap, arena, stage, tuning, P, setMode, choose, simStep, gun, pellets, targets, views, stats, shoot, fx, audio, haptics, updatePelletVisuals: () => shotViz.updatePellets(pellets.pellets), state: () => ({ mode, selected }), steps: () => steps };

@@ -37,14 +37,18 @@ export const RULES = {
     rest: { first: 3.2, min: 1.2, per: 0.25 },         // seconds between waves: first.. shrinking per wave down to min
     horde: 5,                                          // every 5th wave is a horde wave (bigger, called out in the wave tag)
   },
-  pistol: {                 // the hero's gun (Iteration 7): one bullet a pull, a small magazine, and it loses its aim if you just hold the trigger down
-    bloom: { perShot: 1.4, max: 6, recover: 5.5, still: 0.1, moving: 2.5 },   // degrees: extra spread added per shot / the most it can reach / lost per second / seconds you must ease off before it starts to settle / extra while running flat out
-  },
-  smg: {                   // the crate weapon (src/game/special.js): fast, light, no reload, runs out
-    ammo: 150, interval: 0.075, damage: 11, spread: 2.4 * Math.PI / 180, range: 17, falloffStart: 8, minDamage: 0.4, pelletSpeed: 75,
+  weapons: {                // the crate weapons (src/game/loadout.js), after Minigore: a shotgun and a grenade launcher. Picking up a crate while you hold nothing gives you
+                            // one; a second crate puts one in the other hand (dual wield); crates after that UPGRADE (levels 1..10: more pellets, faster, tighter, more ammo)
+    maxLevel: 10,
+    shotgun: { ammo: 14, interval: 0.5, pellets: 6, spread: 15, damage: 11, range: 12, falloffStart: 4, minDamage: 0.25, speed: 40, recoil: 2.2,
+      per: { pellets: 0.6, interval: -0.03, spread: -0.6, ammo: 3 } },        // degrees of half-angle; each upgrade: +0.6 pellets, 0.03 s faster, 0.6 degrees tighter, +3 shells
+    launcher: { ammo: 6, interval: 1.0, damage: 48, radius: 2.7, range: 9.5, speed: 15, bounces: 3, recoil: 3,
+      per: { damage: 6, interval: -0.045, radius: 0.12, ammo: 1 } },           // a lob that flies a FIXED distance and bursts there (it bounces off walls), so to hit something close you stand close
   },
   crate: {                  // airdrops (src/game/crates.js)
-    firstWave: 4, every: 3,         // the first crate comes in wave 4 (mid game), then every 3 waves
+    firstWave: 2, every: 2,         // a crate comes with wave 2, then every 2nd wave ...
+    kills: [18, 28], max: 2,        // ... and also after every 18-28 kills (a crate drops near the hero), never more than this many waiting at once
+    swap: 5,                        // the weapon in a waiting crate changes every 5 seconds, as in Minigore: you get whatever it shows when you open it
     fall: 2.6,                      // seconds from the first warning to landing (the landing spot is marked the whole time)
     pickupRadius: 1.5, ttl: 35,     // how close to walk, how long it waits after landing
     near: 5, far: 9,                // lands this far from the hero: close enough to fetch, far enough to take a few steps

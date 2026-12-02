@@ -13,7 +13,7 @@ export const PAGE = `
 <button id="bPlayNow" class="primary big">Play Now</button>
 <div id="hint"></div>
 <div id="hpbar"><div class="trail"></div><div class="fill"></div><div class="shine"></div><span class="beastTag">BEAST</span></div>
-<div id="smgBar"><i></i><span>SMG</span></div>
+<div id="smgBar"><i></i><span></span></div>
 <div id="hud"><div id="hearts"></div><div id="scoreBox"><b id="scoreV">0</b><span id="comboV"></span></div><div id="waveV"></div></div>
 <div id="pins"></div>
 <div id="banner"><b></b><small></small></div>
