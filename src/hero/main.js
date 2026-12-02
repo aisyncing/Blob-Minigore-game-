@@ -392,7 +392,7 @@ function choose(i) {
 function updateModeButton() { $('#bMode').textContent = mode === 'compare' ? `Play as ${heroes[selected].d.name}` : 'Compare designs'; }
 function setMode(m) {
   beastMode.reset(); clovers.reset(); cloverView.clear(); special.reset(); crates.reset(); crateView.clear(); director.setSurge(false); wasBeast = false; const was = mode; mode = m; updateModeButton();
-  if (was === 'compare' && m === 'play') haptics.menuConfirm();   // confirms the pick: a buzz that fades out over ~2s
+  if (was === 'compare' && m === 'play') haptics.menuConfirm();   // confirms the pick: a two soft taps
   arena.setVisible(m === 'play'); turntable.setVisible(m === 'compare'); shotViz.setVisible(m === 'play');
   heroes.forEach((h, k) => { h.setVisible(m === 'compare' || k === selected); h.reloadPrev = -1; });
   if (m === 'play') { resetPlayer(); turntable.release(); startRun(); }

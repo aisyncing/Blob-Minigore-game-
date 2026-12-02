@@ -50,15 +50,9 @@ test('Bluetooth reports: id 0x31, 78 bytes, CRC over the first 74 bytes with the
 test('the Bluetooth sequence number cycles through 16 values', () => assert.deepEqual([0, 1, 15, 16, 17].map(s => buildReport({ transport: 'bt-a', seq: s }).full[1] >> 4), [0, 1, 15, 0, 1]));
 
 /* ---- feel design */
-test('trigger plan: first barrel, second barrel, locked, kick, and off outside play', () => {
-  assert.deepEqual(triggerPlan({ mode: 'play', reloading: false, ammo: 2, capacity: 2 }).right, TRIGGER_FEEL.first);
-  assert.deepEqual(triggerPlan({ mode: 'play', reloading: false, ammo: 1, capacity: 2 }).right, TRIGGER_FEEL.second);
-  assert.deepEqual(triggerPlan({ mode: 'play', reloading: false, ammo: 1, capacity: 1 }).right, TRIGGER_FEEL.first, 'a one-shell gun is always "first barrel"');
-  assert.deepEqual(triggerPlan({ mode: 'play', reloading: true, ammo: 0, capacity: 2 }).right, TRIGGER_FEEL.locked);
-  assert.deepEqual(triggerPlan({ mode: 'play', reloading: false, ammo: 0, capacity: 2 }).right, TRIGGER_FEEL.locked);
-  assert.deepEqual(triggerPlan({ mode: 'play', reloading: false, ammo: 2, capacity: 2, kick: true }).right, TRIGGER_FEEL.kick);
-  assert.deepEqual(triggerPlan({ mode: 'compare', reloading: false, ammo: 2, capacity: 2 }), { right: { effect: 'off' }, left: { effect: 'off' } });
-  assert.equal(TRIGGER_FEEL.second.strength > TRIGGER_FEEL.first.strength, true);
+test('trigger plan: no adaptive trigger effect at any moment of play', () => {
+  const off = { right: { effect: 'off' }, left: { effect: 'off' } };
+  for (const st of [{ mode: 'play', reloading: false, ammo: 9, capacity: 9 }, { mode: 'play', reloading: true, ammo: 0, capacity: 9 }, { mode: 'play', reloading: false, ammo: 3, capacity: 9, kick: true }, { mode: 'compare' }]) assert.deepEqual(triggerPlan(st), off);
 });
 test('the click lands where the game fires: the wall ends at zone 5 = 0.5 of the travel, the trigger counts as pressed at 0.5', () => {
   assert.equal(TRIGGER_FEEL.first.end / 10 <= 0.5 + 1e-9, true); assert.equal(TRIGGER_FEEL.first.end, 5);
@@ -91,15 +85,15 @@ test('hold() pauses the automatic trigger feel so a manual test is not overwritt
   r.advance(1001); assert.ok(r.h.update(st)); assert.equal(r.sets.length, n + 1);
 });
 test('player rumble strength scales every segment; zero is silent', () => { const r = rig({ scale: () => 0.5 }); r.h.shot(1, 2); r.advance(300); assert.equal(r.calls[0][0], 0.5); });
-test('update only talks to a connected DualSense, follows the gun, and kicks briefly after a shot', () => {
-  const r = rig(); const st = { mode: 'play', reloading: false, ammo: 2, capacity: 2 };
-  r.h.update(st); assert.deepEqual(r.sets.at(-1).right, TRIGGER_FEEL.first);
-  r.h.shot(1, 2); r.h.update({ ...st, ammo: 1 }); assert.deepEqual(r.sets.at(-1).right, TRIGGER_FEEL.kick);
-  r.advance(KICK_MS + 5); r.h.update({ ...st, ammo: 1 }); assert.deepEqual(r.sets.at(-1).right, TRIGGER_FEEL.second);
-  r.h.update({ ...st, ammo: 0, reloading: true }); assert.deepEqual(r.sets.at(-1).right, TRIGGER_FEEL.locked);
-  r.h.update({ ...st, mode: 'compare' }); assert.deepEqual(r.sets.at(-1).right, { effect: 'off' });
+test('update and shot never put an adaptive effect on the trigger, and a missing DualSense is never touched', () => {
+  const r = rig(); const st = { mode: 'play', reloading: false, ammo: 9, capacity: 9 };
+  r.h.update(st); assert.deepEqual(r.sets.at(-1).right, { effect: 'off' });
+  r.h.shot(8, 9); r.h.update({ ...st, ammo: 8 }); assert.deepEqual(r.sets.at(-1).right, { effect: 'off' }, 'no trigger buzz after a shot');
+  r.h.update({ ...st, ammo: 0, reloading: true }); assert.deepEqual(r.sets.at(-1).right, { effect: 'off' }, 'no locked trigger while reloading');
   const none = createHaptics({ trigger: { connected: false, set() { throw new Error('should not be called'); } } }); assert.equal(none.update(st), null);
-  const off = rig({ triggersOn: () => false }); off.h.update(st); assert.deepEqual(off.sets.at(-1).right, { effect: 'off' }, 'player switched adaptive triggers off');
+});
+test('the menu confirm buzz is short and soft', () => {
+  const t = RUMBLE.confirm; assert.ok(t.at(-1).at + t.at(-1).ms <= 400); assert.ok(Math.max(...t.map(x => x.strong)) <= 0.5);
 });
 
 /* ---- the WebHID connection, against a fake device */

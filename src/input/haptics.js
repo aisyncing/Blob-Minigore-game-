@@ -21,16 +21,8 @@ export const RUMBLE = {
   bump:    [{ at: 0, strong: 0.50, weak: 0.15, ms: 50 }, { at: 50, strong: 0.15, weak: 0.05, ms: 40 }],                                                              // running into a wall
   switch:  [{ at: 0, strong: 0.12, weak: 0.30, ms: 30 }],                                                                                                             // the turntable turns to a new design
 };
-/** A pulse train that opens fast and tight, then spaces out and fades to nothing by `totalMs` — confirms a menu pick. */
-function confirmTrain(totalMs = 2000) {
-  const segs = []; let t = 0;
-  while (t < totalMs - 10) {
-    const prog = t / totalMs, period = 40 + prog * 260, on = Math.max(14, period * 0.4), amp = 1 - prog;
-    segs.push({ at: Math.round(t), strong: amp * 0.85, weak: amp, ms: Math.round(on) }); t += period;
-  }
-  return segs;
-}
-RUMBLE.confirm = confirmTrain();
+/** Confirms a menu pick: two soft taps, over in a third of a second. */
+RUMBLE.confirm = [{ at: 0, strong: 0.35, weak: 0.4, ms: 60 }, { at: 140, strong: 0.2, weak: 0.25, ms: 50 }];
 
 /** Which of the player's volume sliders a pattern belongs to. */
 export const GROUP = { barrel1: 'shoot', barrel2: 'shoot', thud: 'shoot', pop: 'shoot', kill: 'shoot', hurt: 'shoot', eject: 'reload', grab: 'reload', insert: 'reload', close: 'reload', dry: 'reload', bump: 'walk', switch: 'shoot', confirm: 'shoot' };
@@ -59,11 +51,8 @@ export const TRIGGER_FEEL = {
 export const KICK_MS = 90;
 
 /** @returns { right, left } trigger effects for the current moment. Only the fire (right) trigger is used. */
-export function triggerPlan({ mode, reloading, ammo, capacity, kick = false }) {
-  if (mode !== 'play') return { right: OFF, left: OFF };
-  if (kick) return { right: TRIGGER_FEEL.kick, left: OFF };
-  if (reloading || ammo <= 0) return { right: TRIGGER_FEEL.locked, left: OFF };
-  return { right: ammo >= capacity || capacity > 2 ? TRIGGER_FEEL.first : TRIGGER_FEEL.second, left: OFF };     // a magazine gun keeps one steady wall
+export function triggerPlan() {
+  return { right: OFF, left: OFF };      // no adaptive trigger while playing: the trigger pulls freely and only the rumble motors react
 }
 
 /* ------------------------------ the conductor ------------------------------ */
@@ -86,7 +75,6 @@ export function createHaptics({ rumble = null, trigger = null, schedule = (f, ms
     play,
     shot(ammoLeft, capacity) {
       kickUntil = now() + KICK_MS;
-      if (trigger && trigger.connected && triggersOn() && now() >= holdUntil) trigger.set({ right: TRIGGER_FEEL.kick, left: OFF });      // the trigger buzz goes out first, so the motors' report cannot delay it
       play(barrelPattern(ammoLeft, capacity));
     },
     reload(stage) { if (RUMBLE[stage]) play(stage); },
