@@ -30,3 +30,10 @@ Preview only: `dist/death-lab.html` (`__DEATH_STYLES__`); the normal game keeps 
 ## Iteration 16: PS5 wording and graphics, and a real first-run lesson
 - Every on-screen mention of Xbox-style buttons is now PS5: L1 / R1 (grenade distance), L2 / R2, ✕ (Cross) to start / play again, △ for the beast shortcut. The controller picture in the tutorial is a DualSense (touchpad, PS button, symmetrical sticks, △ ○ ✕ □).
 - The lesson's shooting step (`RULES.tutorial.slowShoot` = 0.35 speed, slower than the 0.5 of the move step) now has an enemy: a small critter walks in from ~10 units, stops 5.5 units away and waits, with a gold ring pulsing round it. The step ends when it dies (`tutorial.expectKill / onEnemyDead`). The prompt says "Right stick aims at it, then pull R2".
+
+## Iteration 17: run UI
+- Loot-crate pins (and critter arrows) are now hidden unless a run is being played: never on the home screen, never on the game-over card.
+- Wave number above the score, top centre, white with the game's outline style, always visible. No "N left" and no "N critters incoming" anywhere.
+- "Wave N cleared" call-out in big centre-screen text for 1.8 s when a wave ends (the call-out was hidden in play before).
+- Game over: the screen edge goes red like a hit and stays red; a card offers Play again / Main menu (mouse, arrow keys + Enter, pad left/right + ✕, ○ = main menu). No more automatic jump to the menu.
+- Test: tests/browser/run-ui.mjs.

@@ -174,10 +174,13 @@ function startRun() {
   $('#bPractice').textContent = run.mode === 'run' ? 'Practice range' : 'Back to survival';
   document.body.classList.toggle('practice', run.mode === 'practice');
 }
+let overSel = 0;      // which game-over choice is highlighted: 0 Play again, 1 Main menu
+const overPick = i => { overSel = i; hud.overSelect(i); }, overGo = i => { if (i === 0) startRun(); else setMode('compare'); };
 function endRun() {
-  run.state = 'over'; run.overT = 0; audio.sfx.over(); haptics.play('hurt');
+  run.state = 'over'; run.overT = 0; overSel = 0; audio.sfx.over(); haptics.play('hurt');
   const pts = score.state.points, isBest = pts > run.best; if (isBest) { run.best = pts; try { localStorage.setItem(bestKey, String(pts)); } catch { /* ignore */ } }
   $('#runLine').textContent = `Last run: wave ${Math.max(1, director.state.wave)} · ${score.state.kills} kills · ${pts.toLocaleString()} points${isBest ? ' · NEW BEST' : ` · Best ${run.best.toLocaleString()}`}`; heroes[selected].root.visible = true;
+  hud.showOver(`Wave ${Math.max(1, director.state.wave)} · ${pts.toLocaleString()} points`, isBest ? 'New best!' : `Best ${run.best.toLocaleString()}`);
 }
 function hurtPlayer(c) {
   if (beastMode.active) return;                              // a beast cannot be hurt
@@ -316,12 +319,13 @@ function onCrate(ev) {
   else if (ev.type === 'open') { loadout.give(c.contents); fx.sheet('aura', c.x, 1.0, c.y, 3.2, 0.6); fx.sheet('impact', c.x, 1.0, c.y, 2.2, 0.35); camera.shake(0.2); audio.sfx.clear(); audio.sfx.wave(); }
 }
 function onWaveEvent(e) {
-  if (e.type === 'wave') { spawner.begin(e.n, e.total, player); hud.banner('Wave ' + e.n, e.total + ' critters incoming'); audio.sfx.wave(); if (crates.dueIn(e.n) && crates.drop(player, arena.world)) audio.sfx.clear(); }
+  if (e.type === 'wave') { spawner.begin(e.n, e.total, player); audio.sfx.wave();      // the wave number sits at the top of the screen; no count of critters is ever announced
+    if (crates.dueIn(e.n) && crates.drop(player, arena.world)) audio.sfx.clear(); }
   else if (e.type === 'spawn') for (const c of spawner.spawn(e.tier, player, { camp: camp.active ? RULES.camp.spawn : null })) addCritter(c);
   else if (e.type === 'clear') {
     const bonus = RUN.waveBonus * e.n; score.state.points += bonus; let sub = '+' + bonus + ' bonus';
     if (e.n % RUN.healEvery === 0 && health.state.hp < health.state.max) { health.heal(1); sub += ' · +1 heart'; }
-    hud.banner('Wave ' + e.n + ' cleared', sub); audio.sfx.clear();
+    hud.banner('Wave ' + e.n + ' cleared', sub + ' · get ready'); audio.sfx.clear();
   }
 }
 
@@ -492,14 +496,20 @@ function setMode(m) {
     : '<b>WASD</b> move, mouse aims, <b>click</b> fires, <b>R</b> reloads, <b>C</b> compare, <b>1</b><b>2</b><b>3</b> switch design. The training range is in the north-west corner.<br>Controller: sticks move and aim, <b>RT</b> fires, <b>X</b> reloads, <b>B</b> back to the designs.';
 }
 $('#bPractice').onclick = () => { run.mode = run.mode === 'run' ? 'practice' : 'run'; if (mode === 'play') startRun(); else { $('#bPractice').textContent = run.mode === 'run' ? 'Practice range' : 'Back to survival'; } };
-$('#bRetry').onclick = () => { if (run.overT > RUN.retryClickAfter) startRun(); };
+$('#bRetry').onclick = () => { if (run.overT > RUN.retryClickAfter) overGo(0); };
+$('#bMenu').onclick = () => { if (run.overT > RUN.retryClickAfter) overGo(1); };
+$('#bRetry').onmouseenter = () => overPick(0); $('#bMenu').onmouseenter = () => overPick(1);
 $('#bMode').onclick = () => setMode(mode === 'compare' ? 'play' : 'compare');
 $('#bPlayNow').onclick = () => setMode('play');
 const setupUp = () => !$('#focus').classList.contains('off');
 addEventListener('keydown', e => {
   if (e.repeat) return; audio.unlock();
   if (setupUp()) { if (e.code === 'Enter' && !e.target.closest?.('button,input,select,summary')) startFocus(); return; }    // the setup screen is left on purpose: Start, A, or Enter
-  if (mode === 'play' && run.state === 'over' && e.code === 'Enter' && run.overT > RUN.retryAfter) { startRun(); return; }
+  if (mode === 'play' && run.state === 'over') {                 // the game-over card: arrows choose, Enter selects
+    if (e.code === 'ArrowLeft' || e.code === 'ArrowUp') overPick(0); else if (e.code === 'ArrowRight' || e.code === 'ArrowDown' || e.code === 'Tab') { overPick(1); e.preventDefault(); }
+    else if (e.code === 'Enter' && run.overT > RUN.retryAfter) overGo(overSel);
+    return;
+  }
   if (e.code === 'KeyB' && cheats) toggleBeast();
   else if (e.code === 'Digit1') choose(0); else if (e.code === 'Digit2') choose(1); else if (e.code === 'Digit3') choose(2);
   else if (e.code === 'KeyC') setMode(mode === 'compare' ? 'play' : 'compare');
@@ -513,7 +523,10 @@ $('#bPad').onclick = () => { $('#focus').classList.remove('off'); };           /
 const nav = createMenuNav();
 function menuStep() {
   const acts = nav.update(snap.pad);
-  if (mode === 'play' && run.state === 'over' && run.overT > RUN.retryAfter && acts.includes('confirm')) startRun();
+  if (mode === 'play' && run.state === 'over') {
+    if (acts.includes('prev')) overPick(0); if (acts.includes('next')) overPick(1);
+    if (run.overT > RUN.retryAfter && acts.includes('confirm')) overGo(overSel);
+  }
   const cmds = menuCommands(acts, { overlayUp: setupUp(), mode, selected, count: heroes.length });
   for (const c of cmds) {
     if (c.type === 'start') startFocus();
@@ -576,7 +589,6 @@ function frame(now) {
     tutorialView.update(tutorial.state.stage, player, snap);
     halos.update(player); cloverView.update(dtv, clock, player, clovers.list, beastMode.state); crateView.update(clock, crates.list); grenadeView.update(grenades.list, clock); { const lh = loadout.state.hands.findIndex(x => x && x.kind === 'launcher'), flamingNow = beastMode.active && heroes[selected].key === 'marshmallow'; if (lh >= 0 && mode === 'play' && run.state === 'playing' && !flamingNow) { const T = lobTarget(lh); grenadeView.marker(T.x, T.y, weaponStats('launcher', loadout.state.level.launcher).radius, clock); } else grenadeView.marker(0, 0, 0, clock); }
     $('#vig').classList.toggle('low', run.mode === 'run' && run.state === 'playing' && health.state.hp === 1);        // the only health cue left: the screen edge stays faintly red on the last heart
-    if (run.state === 'over' && run.overT > 3.2) setMode('compare');                                              // no game-over screen: after a moment you are back on the home screen with your result
     heroes[selected].root.visible = !inRun || !(health.invulnerable && run.state === 'playing' && Math.floor(clock * 14) % 2 === 0);      // the hero flickers while it cannot be hurt
   }
   fx.update(dt); flame.update(dt, stage.renderer.domElement.height / (2 * Math.tan(stage.camera.fov * Math.PI / 360))); camera.update(Math.max(realDt, 1e-4), mode, { player, P, mouseAim: snap.mouseAim, mouse: input.mouse, aimMag: snap.aim.mag }); stage.render();
@@ -586,5 +598,5 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // hooks for automated tests (harmless in play)
-window.__hero = { setLob: v => { lobDist = v; }, getLob: () => lobDist, damageAs: (c, killer) => hurtTarget(c, 1e6, 0, -1, { killer }), flame, rules: RULES, camp, addCritter, crates, loadout, grenades, weaponStats, clovers, beastMode, spawner, tutorial, updateHud: () => hud.update({ inRun: run.mode === 'run', playing: run.state === 'playing', health, score, director, critters, player }), run, health, score, director, critters, startRun, resetRange, menuStep, player, heroes, input, snap, arena, stage, tuning, P, setMode, choose, simStep, gun, pellets, targets, views, stats, shoot, fx, audio, haptics, updatePelletVisuals: () => shotViz.updatePellets(pellets.pellets), state: () => ({ mode, selected }), steps: () => steps };
+window.__hero = { endRun, setLob: v => { lobDist = v; }, getLob: () => lobDist, damageAs: (c, killer) => hurtTarget(c, 1e6, 0, -1, { killer }), flame, rules: RULES, camp, addCritter, crates, loadout, grenades, weaponStats, clovers, beastMode, spawner, tutorial, updateHud: () => hud.update({ inRun: run.mode === 'run', playing: run.state === 'playing', health, score, director, critters, player }), run, health, score, director, critters, startRun, resetRange, menuStep, player, heroes, input, snap, arena, stage, tuning, P, setMode, choose, simStep, gun, pellets, targets, views, stats, shoot, fx, audio, haptics, updatePelletVisuals: () => shotViz.updatePellets(pellets.pellets), state: () => ({ mode, selected }), steps: () => steps };
 

@@ -14,7 +14,7 @@ export const PAGE = `
 <div id="hint"></div>
 <div id="hpbar" data-hero="gumdrop"><div class="bar"><div class="trough"><div class="trail"></div><div class="fill"></div><div class="notches"></div></div><span class="beastTag">BEAST</span></div><div class="name"></div><div class="portrait"><div class="diamond"></div><div class="pic"><img alt=""></div></div></div>
 <div id="smgBar"><i></i><span></span></div>
-<div id="hud"><div id="hearts"></div><div id="scoreBox"><b id="scoreV">0</b><span id="comboV"></span></div><div id="waveV"></div></div>
+<div id="hud"><div id="hearts"></div><div id="waveV"></div><div id="scoreBox"><small>SCORE</small><b id="scoreV">0</b><span id="comboV"></span></div></div>
 <div id="pins"></div>
 <div id="banner"><b></b><small></small></div>
 <div id="arrows"></div>
@@ -37,7 +37,7 @@ export const PAGE = `
   </div>
   <b class="cap">Move</b><small class="sub"></small>
 </div></div>
-<div id="over"><div class="box"><h2>Game over</h2><p id="overStats"></p><p id="overBest"></p><button id="bRetry" class="primary big">Play again</button><small>Press <b>✕</b> on the controller or Enter</small></div></div>
+<div id="over"><div class="box"><h2>Game over</h2><p id="overStats"></p><p id="overBest"></p><div class="opts"><button id="bRetry" class="primary big opt sel">Play again</button><button id="bMenu" class="big opt">Main menu</button></div><small>◀ ▶ choose · <b>✕</b> or Enter to select · <b>○</b> main menu</small></div></div>
 <div id="ammo"><div id="shells"></div><div id="reloadBar"><i></i></div></div>
 <aside id="panel">
   <h2>Game feel</h2>
