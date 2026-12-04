@@ -129,7 +129,7 @@ export class CritterView {
     this.group = new THREE.Group(); scene.add(this.group);
     this.mat = toon('#ffffff', { vertexColors: true, emissive: '#ffffff', emissiveIntensity: 0 });
     this.rig = new THREE.Group(); this.group.add(this.rig);                           // everything that squashes, tilts and faces the hero
-    const B = S.bodies[critter.tier]; this.bones = makeBones(B.pivots); this.bones[BONE.root].updateMatrixWorld(true);
+    const B = S.bodies[critter.tier]; this.B = B; this.halfB = null; this.bones = makeBones(B.pivots); this.bones[BONE.root].updateMatrixWorld(true);
     this.skeleton = new THREE.Skeleton(this.bones);                                   // bind pose = the pose the geometry was built in
     this.hiGeo = B.geo; this.lowGeo = B.lowGeo; this.lodFar = false;
     this.body = new THREE.SkinnedMesh(B.geo, this.mat); this.body.castShadow = true; this.body.add(this.bones[BONE.root]); this.body.bind(this.skeleton, new THREE.Matrix4()); this.rig.add(this.body);
@@ -146,20 +146,48 @@ export class CritterView {
   /** The critter was killed by something travelling along (dx, dy); `style` (src/game/deathStyle.js) says how it dies: popped, thrown, toppled, burnt, eaten, dragged under. */
   kill(dx = 0, dy = 0, style = DEFAULT_STYLE) { this.dying = 0; this.style = style; const d = Math.hypot(dx, dy); this.dd.x = d > 1e-6 ? dx / d : 0; this.dd.y = d > 1e-6 ? dy / d : 0; this.flash = 1; }
   respawn() {}
-  dispose() { this.scene.remove(this.group); this.mat.dispose(); this.markMat.dispose(); this.skeleton.dispose(); }
-  /** The death animation, applied on top of the normal pose and driven by this critter's style: inflate and burst, a hop and spin while it is flung (or pulled, or sunk), staggering, tipping over, charring, flattening and finally shrinking away. */
+  dispose() { this.scene.remove(this.group); if (this.halfB) { this.matB.dispose(); this.skeletonB.dispose(); } this.mat.dispose(); this.markMat.dispose(); this.skeleton.dispose(); }
+  /** The death animation, applied on top of the normal pose and driven by this critter's style (src/game/deathStyle.js): an impact squash, a knock back and tilt, a drop, then it is gone. A Giant splits in half instead. */
   #death(dt, r) {
     const S = this.style; this.dying += dt; const k = Math.min(1, this.dying / S.T), e = ease(k);
-    const inflate = S.pop > 0 ? (k < S.popAt ? S.pop * Math.sin(k / S.popAt * Math.PI / 2) : -1) : 0;           // a balloon: swells, then is gone
-    const pop = k < 0.16 ? Math.sin(k / 0.16 * Math.PI / 2) : 1, u = Math.max(0, (k - 0.16) / 0.84), flat = ease(Math.min(1, u * 1.6)) * S.flat, gone = Math.max(0, (k - S.goneAt) / Math.max(0.05, 1 - S.goneAt));
-    let sy = (1 + 0.45 * pop * (S.pop > 0 ? 0 : 1) - 1.35 * flat) * (1 - gone), sxz = (1 + 0.3 * pop * (S.pop > 0 ? 0 : 1) + 0.5 * flat) * (1 - gone * gone);
-    if (inflate !== 0) { if (inflate < 0) sy = sxz = 0.001; else { sy = 1 + inflate; sxz = 1 + inflate * 0.9; } }
-    this.rig.scale.set(r * Math.max(0.001, sxz), r * Math.max(0.001, sy), r * Math.max(0.001, sxz));
-    const dir = S.fling < 0 ? -1 : 1, slide = e * Math.abs(S.fling) * (1 + r * 0.25) * dir, jx = S.stagger ? Math.sin(this.dying * 48) * S.stagger * (1 - k) * (k < 0.7 ? 1 : 0) : 0;
-    this.rig.position.set(this.dd.x * slide + jx, Math.sin(Math.min(1, k * 2.2) * Math.PI) * S.hop * r - S.sink * e, this.dd.y * slide + jx * 0.6);
-    this.rig.rotation.y += S.spinY * 6.283 * e; this.rig.rotation.x += S.spinX * 6.283 * e - this.dd.y * S.lean * e; this.rig.rotation.z += S.spinZ * 6.283 * e + this.dd.x * S.lean * e;
-    this.charK = S.char * ease(Math.min(1, k * 2.5)); this.flash = Math.max(this.flash, (1 - k * 2.2) * (S.char > 0.8 ? 0.4 : 1));
+    if (S.split) { this.#splitDeath(r, k, e); return; }
+    const sq = S.squash * Math.min(1, k / 0.25), flat = ease(Math.min(1, Math.max(0, (k - 0.15) / 0.6))) * S.flat, gone = Math.max(0, (k - S.goneAt) / Math.max(0.05, 1 - S.goneAt));
+    const sy = Math.max(0.001, (1 - 0.5 * sq - 0.9 * flat) * (1 - gone)), sxz = Math.max(0.001, (1 + 0.35 * sq + 0.4 * flat) * (1 - gone * gone));
+    this.rig.scale.set(r * sxz, r * sy, r * sxz);
+    const slide = e * S.fling * (1 + r * 0.25);
+    this.rig.position.set(this.dd.x * slide, Math.sin(Math.min(1, k * 2.2) * Math.PI) * S.hop * r - S.sink * e, this.dd.y * slide);
+    this.rig.rotation.y += S.spinY * 6.283 * e; this.rig.rotation.x += -this.dd.y * S.lean * e; this.rig.rotation.z += this.dd.x * S.lean * e;
+    this.charK = S.char * ease(Math.min(1, k * 2.5)); this.flash = Math.max(this.flash, 1 - k * 2.2);
     this.shadow.scale.setScalar(r * 1.15 * (1 + flat * 0.4) * (1 - gone)); if (k >= 1) this.group.visible = false;
+  }
+  /** The Giant Furry: a heavy jolt back, then the body opens down the middle and the two halves slide apart and tip outward (two copies of the mesh, each clipped to its own side), then they shrink away. */
+  #splitDeath(r, k, e) {
+    const S = this.style; if (!this.halfB) this.#makeHalves();
+    const jolt = Math.sin(Math.min(1, k / S.splitAt) * Math.PI / 2), sp = k < S.splitAt ? 0 : ease(Math.min(1, (k - S.splitAt) / 0.5)), gone = Math.max(0, (k - S.goneAt) / Math.max(0.05, 1 - S.goneAt));
+    this.rig.scale.set(r * (1 + 0.25 * jolt), r * (1 - S.squash * jolt), r * (1 + 0.25 * jolt));
+    this.rig.position.set(this.dd.x * e * S.fling, Math.sin(Math.min(1, k * 3) * Math.PI) * S.hop * r, this.dd.y * e * S.fling);
+    this.rig.rotation.x += -this.dd.y * S.lean * jolt * (1 - sp * 0.5); this.rig.rotation.z += this.dd.x * S.lean * jolt * (1 - sp * 0.5);
+    const A = this.body, Bm = this.halfB, sc = 1 - gone * gone;
+    A.position.set(sp * S.spread, -0.25 * sp, 0); Bm.position.set(-sp * S.spread, -0.25 * sp, 0); A.rotation.z = -S.tilt * sp; Bm.rotation.z = S.tilt * sp; A.scale.setScalar(sc); Bm.scale.setScalar(sc);
+    Bm.visible = sp > 0; this.capA.visible = this.capB.visible = sp > 0.02; Bm.geometry = A.geometry;
+    for (let i = 0; i < this.bones.length; i++) { const a = this.bones[i], b = this.bonesB[i]; b.position.copy(a.position); b.quaternion.copy(a.quaternion); b.scale.copy(a.scale); }
+    this.rig.updateMatrixWorld(true);
+    if (sp > 0) { this.planeA.setFromNormalAndCoplanarPoint(this.nA.set(1, 0, 0), this.o0.set(0, 0, 0)).applyMatrix4(A.matrixWorld); this.planeB.setFromNormalAndCoplanarPoint(this.nA.set(-1, 0, 0), this.o0.set(0, 0, 0)).applyMatrix4(Bm.matrixWorld); }
+    else { this.planeA.set(this.nA.set(0, 1, 0), 1e6); this.planeB.set(this.nA.set(0, 1, 0), 1e6); }              // before it opens: nothing is clipped
+    this.charK = 0; this.flash = Math.max(this.flash, 1 - k * 3); this.shadow.scale.setScalar(r * 1.15 * (1 + sp * 0.5) * (1 - gone)); if (k >= 1) this.group.visible = false;
+  }
+  #makeHalves() {
+    const geo = this.body.geometry; geo.computeBoundingBox(); const bb = geo.boundingBox;
+    this.planeA = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6); this.planeB = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6); this.nA = new THREE.Vector3(); this.o0 = new THREE.Vector3();
+    this.mat.clippingPlanes = [this.planeA]; this.mat.side = THREE.DoubleSide; this.mat.clipShadows = true; this.mat.needsUpdate = true;
+    this.matB = this.mat.clone(); this.matB.clippingPlanes = [this.planeB]; this.matB.needsUpdate = true;
+    this.bonesB = makeBones(this.B.pivots); this.skeletonB = new THREE.Skeleton(this.bonesB);
+    this.halfB = new THREE.SkinnedMesh(geo, this.matB); this.halfB.castShadow = true; this.halfB.frustumCulled = false; this.body.frustumCulled = false; this.halfB.add(this.bonesB[BONE.root]); this.halfB.bind(this.skeletonB, new THREE.Matrix4()); this.rig.add(this.halfB);
+    const cy = (bb.min.y + bb.max.y) / 2, w = bb.max.z - bb.min.z, h = bb.max.y - bb.min.y, mk = (sign, host) => {      // the raw red inside, where the body was opened
+      const g = new THREE.Group(), outer = new THREE.Mesh(new THREE.CircleGeometry(0.5, 28), new THREE.MeshBasicMaterial({ color: '#b3323a', side: THREE.DoubleSide })), inner = new THREE.Mesh(new THREE.CircleGeometry(0.34, 24), new THREE.MeshBasicMaterial({ color: '#e0646b', side: THREE.DoubleSide }));
+      inner.position.z = 0.01; g.add(outer, inner); g.scale.set(w * 0.7, h * 0.66, 1); g.rotation.y = sign * Math.PI / 2; g.position.set(0, cy, (bb.min.z + bb.max.z) / 2); g.visible = false; host.add(g); return g;
+    };
+    this.capA = mk(-1, this.body); this.capB = mk(1, this.halfB);
   }
   /** heroDist: distance to the hero (selects the mesh detail); omit it to always use full detail. */
   update(dt, t, heroDist = 0) {
@@ -178,6 +206,10 @@ export class CritterView {
     if (c.state === 'rise' && c.entrance === 'drop') {                                       // falls from above, faster and faster, and lands with a thump
       const k = Math.min(1, 1 - c.t / Math.max(0.01, c.riseT)); this.mark.scale.setScalar(r * (1.6 + k * 0.4)); this.markMat.opacity = 0.8 * (1 - k * k); this.rig.scale.setScalar(r); this.rig.position.y = (1 - k * k) * 9;
       this.shadow.scale.setScalar(r * 1.15 * (0.4 + 0.6 * k)); this.dropping = true; return;
+    }
+    if (c.state === 'rise' && c.entrance === 'launch') {                                     // leaps out of a Furry or a Giant on its own arc, tumbling, and lands with a squash
+      const k = Math.min(1, 1 - c.t / Math.max(0.01, c.riseT)); this.mark.visible = false; this.rig.scale.setScalar(r); this.rig.position.set(0, Math.sin(k * Math.PI) * (1.2 + r) , 0); this.rig.rotation.set(k * 6.283 * 0.8, c.heading, 0);
+      this.shadow.scale.setScalar(r * 1.15 * (0.55 + 0.45 * k)); this.dropping = true; return;
     }
     if (this.dropping) { this.dropping = false; this.sqv -= 6; this.sq = 0; }                // the landing: a big squash that springs back
     if (c.state === 'rise') { const k = Math.min(1, 1 - c.t / Math.max(0.01, c.riseT)); this.mark.scale.setScalar(r * (1.5 + k * 0.8)); this.markMat.opacity = 0.8 * (1 - k); this.rig.scale.setScalar(r * Math.max(0.05, k)); this.rig.position.y = -(1 - k) * r * 1.2; this.shadow.scale.setScalar(r * 1.15 * k); return; }

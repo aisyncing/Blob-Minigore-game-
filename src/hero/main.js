@@ -175,11 +175,13 @@ function critterDied(c, dx = 0, dy = 0, S = deathStyle(c.tier, 'bullet', { enabl
   if (beastMode.scoreMult > 1) { const extra = gained * (beastMode.scoreMult - 1); score.state.points += extra; gained += extra; }       // beast mode doubles every kill
   if (run.mode === 'run' && !beastMode.active) clovers.maybeDrop(c.x, c.y, c.tier);
   if (run.mode === 'run' && run.state === 'playing' && crates.onKill(player, arena.world)) audio.sfx.clear();       // every so many kills a crate drops
-  for (const k of c.splits()) addCritter(k);
+  if (S.split) setTimeout(() => { if (run.state === 'playing' && mode === 'play') for (const k of c.splits()) addCritter(k); }, S.T * S.splitAt * 1000);       // the Furries leap out once the Giant has opened
+  else for (const k of c.splits()) addCritter(k);
   if (run.mode === 'run') fx.number(c.x, 2.4, c.y, '+' + gained, score.mult > 1 ? '#ffd23f' : '#ffffff');
   deathFx(c, dx, dy, pal, S);
 }
 /** What a killed critter leaves behind: a flash and shockwave, tufts of fur, chunky pieces flung along the shot, a splat on the ground, and a jolt of camera. Bigger critters, bigger everything. */
+const fireDeaths = [];
 function deathFx(c, dx, dy, pal, S) {
   const T = c.tier, big = T === 'big', mid = T === 'mid', sc = big ? 2.4 : mid ? 1.5 : 1, dl = Math.hypot(dx, dy), ux = dl > 1e-6 ? dx / dl : 0, uy = dl > 1e-6 ? dy / dl : 0, hasDir = dl > 1e-6;
   const dirt = S.kind === 'dirt', ash = S.kind === 'none' && S.splat > 0;
@@ -195,6 +197,8 @@ function deathFx(c, dx, dy, pal, S) {
   }
   for (let i = 0; i < S.embers; i++) { const a = Math.random() * 6.28, sp = R2(0.4, 2); fx.emit(c.x + Math.cos(a) * c.r * 0.5, 0.6 + R2(0, 0.6), c.y + Math.sin(a) * c.r * 0.5, Math.cos(a) * sp, R2(2, 5), Math.sin(a) * sp, R2(0.7, 1.4), R2(0.04, 0.08), i & 1 ? '#ff9a2a' : '#ffd23f', { g: -2, op: 1 }); }       // embers float up
   for (let i = 0; i < S.sparkle; i++) { const a = Math.random() * 6.28, sp = R2(1, 4), col = '#' + new THREE.Color().setHSL(Math.random(), 0.9, 0.65).getHexString(); fx.emit(c.x, 0.9, c.y, Math.cos(a) * sp - ux * 3, R2(1, 4), Math.sin(a) * sp - uy * 3, R2(0.4, 0.7), R2(0.05, 0.1), col, { g: 4, op: 1 }); }        // rainbow sparkles
+  if (S.fireLag) fireDeaths.push({ x: c.x, y: c.y, t: 0, r: c.r });
+  if (S.split) setTimeout(() => { fx.ring(c.x, c.y, c.r * 3, '#c2434a', 0.45); camera.shake(0.25); audio.sfx.hit(1); for (let i = 0; i < 12; i++) { const a = Math.random() * 6.28, sp = R2(2, 6); fx.chunk(c.x, 0.8, c.y, Math.cos(a) * sp, R2(4, 8), Math.sin(a) * sp, R2(0.12, 0.22), i & 1 ? '#b3323a' : pal.body, R2(0.8, 1.2)); } }, S.T * S.splitAt * 1000);       // the moment it opens
   camera.shake((big ? 0.32 : mid ? 0.09 : 0.03) * S.shake);
   const stop = (big ? P.hitPause * 2 : mid ? P.hitPause * 0.6 : 0) * S.stop / (big ? 2 : 1); pauseT = Math.max(pauseT, stop);
 }
@@ -213,6 +217,7 @@ function strikeFx(c) {
 /** Damage from the beast powers and the crate-free paths: the same reactions as a pellet hit, but throttled so a flame does not restart the hit animation every step. */
 function hurtTarget(t, amount, dx, dy, { knock = 0, killer = 'bullet' } = {}) {
   const v = views.get(t), r = t.damage(amount); if (!v || (!r.dealt && !r.killed)) return r;
+  if (!r.killed && t.kind === 'critter') { const k = t.hitSpawn?.(); if (k) addCritter(k); }       // a Furry sheds a Minifurry every time it is hit
   if (knock) t.knock?.(dx, dy, knock);
   if (clock - (t.fxAt ?? -1) > 0.14 || r.killed) { v.hit(dx, dy, Math.min(amount * 2.5, 18)); t.fxAt = clock; }
   if (r.killed) { stats.kills++; const S = t.kind === 'critter' ? deathStyle(t.tier, killer, { fiery: t.hot, enabled: DEATH_STYLES }) : null; v.kill(dx, dy, S); audio.sfx.pop(t.tier, score.state.chain, DEATH_STYLES ? killer : 'bullet'); haptics.hit(true, smart()); if (t.kind === 'critter') critterDied(t, dx, dy, S); else dummyDied(t); }
@@ -225,7 +230,9 @@ function flameStep(h) {                                       // Marshmallow's b
 }
 /** the damage that lingers after the stream moves on, and the small flames and the charring on what is burning */
 function burnStep(h) {
+  for (let i = fireDeaths.length - 1; i >= 0; i--) { const f = fireDeaths[i]; f.t += h; if (f.t > 0.5) { fireDeaths.splice(i, 1); continue; } flame.burning(f.x, f.y, f.r * (1 - f.t / 0.5) * 0.9, h); }       // a Firefurry's flame stays where it was hit and dies out, lagging behind the body
   for (const c of critters) {
+    if (c.hot && c.alive && c.state !== 'warn') flame.burning(c.x, c.y, c.r * 0.9, h);                 // a Firefurry is on fire
     const burning = c.burnT > 0 && c.alive;
     const v = views.get(c); if (v) v.burnOn = burning; if (burning) flame.burning(c.x, c.y, c.r, h);
     if (!burning) continue; c.burnT -= h; hurtTarget(c, RULES.powers.flame.burnDps * h, 0, 0, { killer: 'flame' });
@@ -313,6 +320,7 @@ function onHit(h) {
   const st = stats.recent.get(h.shot);
   if (h.kind === 'target') {
     const tg = h.ref, v = views.get(tg), r = tg.damage(h.damage);
+    if (!r.killed && tg.kind === 'critter') { const k = tg.hitSpawn?.(); if (k) addCritter(k); }
     haptics.hit(r.killed, smart());
     stats.hits++; stats.damage += r.dealt; if (st) { st.hits++; st.damage += r.dealt; st.nearest = Math.min(st.nearest, h.dist); }
     v.hit(h.dx, h.dy, h.damage); tg.knock?.(h.dx, h.dy, h.damage); fx.sheet('impact', h.x, 0.8, h.y, r.killed ? 1.5 : 0.8, r.killed ? 0.35 : 0.22); fx.sparks(h.x, h.y, h.nx, h.ny, '#fff2c4', 2);
@@ -551,12 +559,12 @@ if (__DEATH_LAB__) {
 #dlab .g{display:flex;gap:5px;align-items:center;flex-wrap:wrap} #dlab .l{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#9bb0b0} #dlab button{font:inherit;padding:7px 11px;border-radius:9px;border:1px solid #2c3d42;background:#1d2a2e;color:#e9f1ee;cursor:pointer} #dlab button[aria-pressed=true]{background:#ff6fb1;color:#2a0f1d;border-color:#ff6fb1} #dlab #dname{width:100%;text-align:center;font-size:12px;color:#ffd23f}`;
   document.head.appendChild(st);
   const bar = document.createElement('div'); bar.id = 'dlab';
-  const TIERS = [['small', 'Small'], ['mid', 'Mid'], ['big', 'Big'], ['hot', 'Fiery small']];
+  const TIERS = [['small', 'Minifurry'], ['mid', 'Furry'], ['big', 'Giant Furry'], ['hot', 'Firefurry']];
   bar.innerHTML = '<div id="dname"></div><div class="g"><span class="l">Enemy</span>' + TIERS.map(([k, n]) => `<button data-t="${k}">${n}</button>`).join('') + '</div><div class="g"><span class="l">Killed by</span>' + KILLERS.map(k => `<button data-k="${k}">${KILLER_NAMES[k]}</button>`).join('') + '</div><div class="g"><button id="dPlay">Replay</button><button id="dSlow" aria-pressed="false">Slow-mo</button><button id="dAuto" aria-pressed="true">Auto-repeat</button><button id="dOff" aria-pressed="false">Old single style</button></div>';
   document.body.appendChild(bar);
   const sel = { t: 'mid', k: 'bullet' }; let auto = true, old = false, timer = null, fireIv = null, fireT = null;
   const HERO = { flame: 2, chomp: 0, roots: 1 };
-  function refresh() { bar.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === sel.t)); bar.querySelectorAll('[data-k]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === sel.k)); const S = deathStyle(sel.t === 'hot' ? 'small' : sel.t, sel.k, { fiery: sel.t === 'hot', enabled: !old }); $('#dname').textContent = 'Death style: ' + S.name; }
+  function refresh() { bar.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === sel.t)); bar.querySelectorAll('[data-k]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === sel.k)); const S = deathStyle(sel.t === 'hot' ? 'small' : sel.t, sel.k, { fiery: sel.t === 'hot', enabled: !old }); $('#dname').textContent = (old ? 'Old single style' : S.name) + (sel.t === 'mid' && !old ? ' (it is hit 3 times; each hit sheds a Minifurry)' : ''); }
   function play() {
     clearTimeout(timer); clearTimeout(fireT); clearInterval(fireIv); labFire = false; if (mode !== 'play') setMode('play'); tutorial.cancel();
     const k = sel.k, hi = HERO[k] ?? 0; choose(hi); heroes.forEach((h, j) => h.setVisible(j === hi));
@@ -564,7 +572,7 @@ if (__DEATH_LAB__) {
     player.x = SPAWN.x; player.y = SPAWN.y; player.v.x = player.v.y = 0; player.kb.x = player.kb.y = 0; player.aimX = 0; player.aimY = -1; player.hasAim = true; Object.assign(snap, { fire: false, mouseAim: false }); snap.aim.x = 0; snap.aim.y = -1; snap.aim.mag = 1; snap.move.x = snap.move.y = snap.move.mag = 0;
     heroes[hi].snapAim(player.x, player.y, Math.PI); spawner.begin(1, 4, player);
     const dist = k === 'grenade' ? 9.3 : k === 'chomp' ? 1.1 : k === 'roots' ? 3 : k === 'flame' ? 3.5 : 5;
-    const c = sel.t === 'hot' ? spawner.hot(player, RULES.camp.spawn)[0] : spawner.spawn(sel.t, player)[0]; addCritter(c); c.x = player.x; c.y = player.y - dist; c.state = 'chase'; c.alive = true; c.speed = 0; c.warnT = 0; c.hp = c.maxHp = k === 'flame' ? 24 : k === 'chomp' || k === 'roots' ? 20 : 1; syncTargets();
+    const c = sel.t === 'hot' ? spawner.hot(player, RULES.camp.spawn)[0] : spawner.spawn(sel.t, player)[0]; addCritter(c); c.x = player.x; c.y = player.y - dist; c.state = 'chase'; c.alive = true; c.speed = 0; c.warnT = 0; c.hp = c.maxHp = sel.t === 'mid' && k === 'bullet' ? 25 : k === 'flame' ? 24 : k === 'chomp' || k === 'roots' ? 20 : 1; syncTargets();
     if (k === 'flame' || k === 'chomp' || k === 'roots') beastMode.start({ forever: true });
     if (k === 'shotgun') loadout.give('shotgun'); if (k === 'grenade') loadout.give('launcher');
     const shoots = k === 'bullet' || k === 'shotgun' || k === 'grenade' || k === 'flame';
@@ -573,6 +581,6 @@ if (__DEATH_LAB__) {
     refresh();
   }
   bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.t) sel.t = b.dataset.t; else if (b.dataset.k) sel.k = b.dataset.k; else if (b.id === 'dSlow') { labSlow = labSlow < 1 ? 1 : 0.3; b.setAttribute('aria-pressed', labSlow < 1); return; } else if (b.id === 'dAuto') { auto = !auto; b.setAttribute('aria-pressed', auto); if (!auto) clearTimeout(timer); return; } else if (b.id === 'dOff') { old = !old; DEATH_STYLES = !old; b.setAttribute('aria-pressed', old); } play(); });
-  window.__deathLab = { play, sel, stopAuto() { auto = false; clearTimeout(timer); } };
+  window.__deathLab = { play, sel, fire(v) { labFire = !!v; }, stopAuto() { auto = false; clearTimeout(timer); } };
   refresh(); startFocus(); setMode('play'); tutorial.cancel(); setTimeout(play, 600);
 }

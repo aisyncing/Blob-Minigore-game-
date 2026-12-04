@@ -1,0 +1,14 @@
+# Iteration 14: death animations after the ORIGINAL Minigore (preview build)
+
+Spec followed: the user's "Original Minigore - Furry Death Animations". No Blender was needed: the split is done in code.
+
+| Enemy (game name) | Death |
+|---|---|
+| Minifurry (small) | squashed by the impact, knocked back and tipped, gone almost at once |
+| Furry (mid) | every hit sheds a Minifurry (`Critter.hitSpawn`, up to 2); the last hit is a strong recoil, it drops and is gone |
+| Giant Furry (big) | heavy jolt back, then it splits in half: two clipped copies of the body slide apart and tip outward, with a red cut face (`CritterView.#splitDeath`); then three Furries leap out of the opening on their own arcs (`entrance: 'launch'`) and the halves shrink away. A Giant now splits into THREE Furries (was 2) |
+| Firefurry (hot small) | on fire while alive; when hit it is knocked back, the flame stays where it was and dies out (`fireDeaths` in main.js) |
+Not built: the Giant Flaming Furry (the game has no such enemy yet).
+
+Also: `deathStyle.js` is now these four styles (weapon no longer changes them); a critter with no route out of a wall pocket now heads for the middle of the arena (found by the bot); camp spawns no longer count as ambushes in the bot's stats.
+Preview only: `dist/death-lab.html` (`__DEATH_STYLES__`); the normal game keeps the old single death until approved. Tests: `tests/browser/death-lab.mjs`.

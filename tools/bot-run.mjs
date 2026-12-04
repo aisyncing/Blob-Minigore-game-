@@ -67,10 +67,10 @@ export function runBot({ seed = 1, seconds = 180, skill = 'good', hooks = {} } =
     }
     m.peakLive = Math.max(m.peakLive, liveN);
     for (let i = critters.length - 1; i >= 0; i--) if (critters[i].state === 'dead') { anchor.delete(critters[i]); born.delete(critters[i]); critters.splice(i, 1); }
-    spawner.tick(STEP); if (!hooks.spawn && camp.update(STEP, p).hot) for (const c of spawner.hot(p, RULES.camp.spawn, RULES.camp.hotSpeed)) { critters.push(c); born.set(c, t); m.spawns++; }
+    spawner.tick(STEP); if (!hooks.spawn && camp.update(STEP, p).hot) for (const c of spawner.hot(p, RULES.camp.spawn, RULES.camp.hotSpeed)) { critters.push(c); m.spawns++; }      // (camp spawns come in close on purpose, with their warning, so they are not counted as ambushes)
     for (const e of director.step(STEP, liveN)) {
       if (e.type === 'wave') { spawner.begin(e.n, e.total, p); m.patterns.push(spawner.wave.pattern); cur = { n: e.n, total: e.total, start: t, hits: 0 }; m.wave = e.n; }
-      else if (e.type === 'spawn') { const campNow = camp.active; for (const c of spawn(e.tier, { p, rand, world, t })) { critters.push(c); born.set(c, t); m.spawns++; if (c.entrance === 'drop') m.drops++; const d = Math.hypot(c.x - p.x, c.y - p.y); if (!campNow) { m.minSpawnDist = Math.min(m.minSpawnDist, d); if (d < 8) m.closeSpawns++; } else m.campSpawns = (m.campSpawns || 0) + 1; } }
+      else if (e.type === 'spawn') { const campNow = camp.active; for (const c of spawn(e.tier, { p, rand, world, t })) { critters.push(c); if (!campNow) born.set(c, t); m.spawns++; if (c.entrance === 'drop') m.drops++; const d = Math.hypot(c.x - p.x, c.y - p.y); if (!campNow) { m.minSpawnDist = Math.min(m.minSpawnDist, d); if (d < 8) m.closeSpawns++; } else m.campSpawns = (m.campSpawns || 0) + 1; } }
       else if (e.type === 'clear' && cur) { m.waves.push({ n: cur.n, total: cur.total, clearS: +(t - cur.start).toFixed(1), hits: cur.hits }); cur = null; }
     }
     if (health.dead) { m.endedBy = 'dead'; break; }

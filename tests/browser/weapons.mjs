@@ -5,7 +5,7 @@ const g = await openGame({ practice: false, query: '?tutorial=off' }); const { p
 await page.waitForTimeout(400); await page.evaluate(() => document.querySelector('#bStart')?.click());
 await page.evaluate(() => { const H = __hero; H.setMode('play'); H.choose(0); }); await page.waitForTimeout(300); await freeze(page);
 const run = fn => page.evaluate(fn);
-const setup = () => run(() => { const H = __hero; H.director.reset(); H.critters.length = 0; for (const t of H.targets) { t.alive = false; t.respawnT = 1e9; } H.loadout.reset(); H.grenades.clear(); H.pellets.clear();
+const setup = () => run(() => { const H = __hero; H.health.reset(); H.run.state = 'playing'; H.director.reset(); H.critters.length = 0; for (const t of H.targets) { t.alive = false; t.respawnT = 1e9; } H.loadout.reset(); H.grenades.clear(); H.pellets.clear();
   const p = H.player; p.x = 0; p.y = 0; p.aimX = 0; p.aimY = 1; p.hasAim = true; Object.assign(H.snap, { mouseAim: false, fire: false }); H.snap.aim.x = 0; H.snap.aim.y = 1; H.snap.aim.mag = 1; });
 const ok = m => console.log('ok', m);
 

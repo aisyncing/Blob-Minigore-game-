@@ -17,9 +17,9 @@ test('critters are faster and tougher every wave, up to a cap', () => {
   assert.equal(base.maxHp, TIERS.mid.hp); assert.equal(tough.maxHp, Math.round(TIERS.mid.hp * 1.5)); assert.ok(tough.speed > TIERS.mid.speed * 1.2);
 });
 
-test('a giant that splits hands its wave\'s strength on to the two mids', () => {
+test('a giant that splits hands its wave\'s strength on to the three mids', () => {
   const big = new Critter({ tier: 'big', x: 5, y: 5, warn: 0, rise: 0, hpK: 1.4, speedK: 1.2, lunge: true }), kids = big.splits();
-  assert.equal(kids.length, 2); for (const k of kids) { assert.equal(k.maxHp, Math.round(TIERS.mid.hp * 1.4)); assert.equal(k.speedK, 1.2); assert.equal(k.lunge, true); }
+  assert.equal(kids.length, 3); for (const k of kids) { assert.equal(k.maxHp, Math.round(TIERS.mid.hp * 1.4)); assert.equal(k.speedK, 1.2); assert.equal(k.lunge, true); }
 });
 
 test('nobody pounces before wave 3, and the share that do grows with the waves', () => {

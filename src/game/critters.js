@@ -14,7 +14,7 @@ export const rampAt = (n, R = RULES.ramp) => ({ speed: Math.min(R.speed.max, 1 +
 export const lungeChance = (n, R = RULES.ramp.lunge) => (n < R.from ? 0 : Math.min(R.max, R.base + R.per * (n - R.from)));
 
 export const TIERS = {
-  big:   { r: 1.2,  hp: 64, speed: 2.5, score: 30, split: 'mid',   splitN: 2, mass: 3.0, atk: { windup: 0.5,  recover: 0.45, reach: 0.9 } },      // slow, heavy slam
+  big:   { r: 1.2,  hp: 64, speed: 2.5, score: 30, split: 'mid',   splitN: 3, mass: 3.0, atk: { windup: 0.5,  recover: 0.45, reach: 0.9 } },      // slow, heavy slam
   mid:   { r: 0.7,  hp: 26, speed: 3.5, score: 15, split: null,    splitN: 0, mass: 1.6, atk: { windup: 0.3,  recover: 0.35, reach: 0.5 } },      // rears back, claw swipe
   small: { r: 0.38, hp: 11, speed: 4.7, score: 8,  split: null,    splitN: 0, mass: 0.8, atk: { windup: 0.15, recover: 0.25, reach: 0.55 } },     // quick crouch, lunge-bite
 };
@@ -31,7 +31,7 @@ export class Critter {
     const d = TIERS[tier], hp = Math.round(d.hp * hpK);
     // Every field is assigned right here, one by one, on purpose: V8 sizes the object from these assignments and keeps it in its fast layout.
     // Building it with one big Object.assign (or adding fields later) pushed it into slow dictionary mode, which made the whole crowd about 3x slower.
-    this.kind = 'critter'; this.tier = tier; this.def = d; this.r = d.r; this.maxHp = hp; this.hp = hp; this.speedK = speedK; this.hpK = hpK; this.lunge = lunge; this.hot = hot; this.lungeCd = 1.2 + rand() * 1.6; this.dashT = 0; this.lunging = false; this.burnT = 0; this.burnFx = 0; this.x = x; this.y = y; this.alive = false;
+    this.kind = 'critter'; this.tier = tier; this.def = d; this.r = d.r; this.maxHp = hp; this.hp = hp; this.speedK = speedK; this.hpK = hpK; this.lunge = lunge; this.hot = hot; this.spawned = 0; this.spawnCd = 0; this.lungeCd = 1.2 + rand() * 1.6; this.dashT = 0; this.lunging = false; this.burnT = 0; this.burnFx = 0; this.x = x; this.y = y; this.alive = false;
     this.state = warn > 0 ? 'warn' : rise > 0 ? 'rise' : 'chase'; this.t = warn > 0 ? warn : rise; this.warnT = warn; this.riseT = rise;
     this.kb = { x: kbx, y: kby }; this.actDur = 0; this.heading = 0; this.speed = d.speed * speedK * (0.88 + rand() * 0.24); this.attackCd = 0.4;
     this.detour = 0; this.detourSide = rand() < 0.5 ? -1 : 1; this.sndT = 0; this.dmgAcc = 0; this.dmgT = 0; this.dmgKill = false; this.spin = rand() * 10;
@@ -67,7 +67,7 @@ export class Critter {
     let want = Math.atan2(dx, dy);
     if (nav) {                                                                           // walls in the way: follow the flow field round them
       if ((this.navT -= dt) <= 0) { this.navT = NAV_RECHECK; this.direct = nav.clearPath(this.tier, this.x, this.y, player.x, player.y); }
-      if (!this.direct) { const w = nav.waypoint(this.tier, this.x, this.y, _wp); if (w) want = Math.atan2(w.x - this.x, w.y - this.y); }
+      if (!this.direct) { const w = nav.waypoint(this.tier, this.x, this.y, _wp); if (w) want = Math.atan2(w.x - this.x, w.y - this.y); else want = Math.atan2(-this.x, -this.y); }      // no route from here (pushed into a pocket against a wall): head for the middle of the arena, which is always open
     }
     if (this.detour > 0) { this.detour -= dt; if (!nav || this.direct) want += this.detourSide * 1.25; }
     const LG = RULES.ramp.lunge, dashing = this.dashT > 0; if (dashing) this.dashT -= dt;
@@ -87,7 +87,7 @@ export class Critter {
     if (impact > 0.01 && this.detour <= 0 && dist > this.r + player.r + 0.6) this.detour = 0.45;       // stuck on a wall: slide round it
     const ax = player.x - this.x, ay = player.y - this.y, ad = Math.hypot(ax, ay) || 1e-6, min = this.r + player.r;
     if (ad < min) { this.x -= ax / ad * (min - ad); this.y -= ay / ad * (min - ad); }          // never inside the hero: crowd round, do not overlap
-    this.attackCd -= dt; this.lungeCd -= dt;
+    this.attackCd -= dt; this.lungeCd -= dt; if (this.spawnCd > 0) this.spawnCd -= dt;
     if (this.state === 'chase') {
       if (ad <= min + A.reach * 0.75 && this.attackCd <= 0) { this.state = 'windup'; this.t = this.actDur = A.windup; this.attackCd = ATTACK_COOLDOWN; this.lunging = false; }
       else if (this.lunge && !dashing && this.lungeCd <= 0 && this.direct && ad > LG.near && ad < LG.far) {       // a pounce: crouch where it stands (the warning), then dash
@@ -108,13 +108,19 @@ export class Critter {
     return null;
   }
 
+  /** A Furry (mid) sheds a Minifurry every time it is hit (up to 2), as in the original Minigore. Returns the new critter or null. */
+  hitSpawn(rand = Math.random) {
+    if (this.tier !== 'mid' || this.spawned >= 2 || this.spawnCd > 0 || !this.alive) return null;
+    this.spawned++; this.spawnCd = 0.2; const a = rand() * Math.PI * 2;
+    return new Critter({ tier: 'small', speedK: this.speedK, hpK: this.hpK, lunge: false, x: this.x + Math.sin(a) * this.r * 0.6, y: this.y + Math.cos(a) * this.r * 0.6, warn: 0, rise: 0.4, entrance: 'launch', kbx: Math.sin(a) * 4.5, kby: Math.cos(a) * 4.5, rand });
+  }
   /** The pieces left behind when this one dies (none for the smallest). They burst outward and climb out at once. */
   splits(rand = Math.random) {
     if (!this.def.split) return [];
     const out = [], base = rand() * Math.PI * 2;
     for (let i = 0; i < this.def.splitN; i++) {
       const a = base + i * (Math.PI * 2 / this.def.splitN) + (rand() - 0.5) * 0.5;
-      out.push(new Critter({ tier: this.def.split, speedK: this.speedK, hpK: this.hpK, lunge: this.lunge, x: this.x + Math.sin(a) * this.r * 0.4, y: this.y + Math.cos(a) * this.r * 0.4, warn: 0, rise: 0.2, kbx: Math.sin(a) * 5.5, kby: Math.cos(a) * 5.5, rand }));
+      out.push(new Critter({ tier: this.def.split, speedK: this.speedK, hpK: this.hpK, lunge: this.lunge, x: this.x + Math.sin(a) * this.r * 0.4, y: this.y + Math.cos(a) * this.r * 0.4, warn: 0, rise: 0.5, entrance: 'launch', kbx: Math.sin(a) * 5.5, kby: Math.cos(a) * 5.5, rand }));
     }
     return out;
   }
