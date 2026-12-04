@@ -185,23 +185,6 @@ body.mode-compare #runLine:not(:empty) { display: block; }
 
 body.in-run:not(.practice) #hpbar { display: block; }
 @media (max-width: 640px) { #hpbar { --s: .8; } }
-/* beast mode: the hero's icon is on fire (the supplied fire loop, 8x4 frames, played as a sprite); shown only while a beast is running during play */
-#hpbar .flames { display: none; position: absolute; inset: 0; pointer-events: none; }
-#hpbar.beast .flames, #hpbar.beast .glowfire { display: block; }
-#hpbar .glowfire { display: none; position: absolute; left: calc(-14px*var(--s)); top: calc(-24px*var(--s)); width: calc(128px*var(--s)); height: calc(128px*var(--s)); border-radius: 50%; background: radial-gradient(circle, rgba(255,170,40,.75), rgba(255,110,20,.35) 45%, transparent 70%); animation: flick .35s ease-in-out infinite alternate; }
-#hpbar .fl { --fw: calc(58px*var(--s)); --ax: 50; --ay: 0; --rot: 0deg; position: absolute; width: var(--fw); height: calc(var(--fw)*2); left: calc(var(--ax)*1px*var(--s) - var(--fw)/2); top: calc(var(--ay)*1px*var(--s) - var(--fw)*1.9);
-  background-image: var(--fire); background-size: calc(var(--fw)*8) calc(var(--fw)*8); background-repeat: no-repeat; transform: rotate(var(--rot)); transform-origin: 50% 95%;
-  filter: drop-shadow(0 0 calc(6px*var(--s)) rgba(255,140,30,.95)) brightness(1.1); animation: fx8 .32s steps(8) infinite, fy4 1.28s steps(4) infinite; }
-#hpbar .fl.a { --ax: 1; --ay: 52; --rot: -62deg; --fw: calc(52px*var(--s)); animation-delay: -.1s, -.4s; }
-#hpbar .fl.b { --ax: 22; --ay: 24; --rot: -32deg; animation-delay: -.2s, -.9s; }
-#hpbar .fl.c { --ax: 50; --ay: 0; --fw: calc(80px*var(--s)); animation-delay: -.05s, -.7s; }
-#hpbar .fl.d { --ax: 78; --ay: 24; --rot: 32deg; animation-delay: -.15s, -1s; }
-#hpbar .fl.e { --ax: 99; --ay: 52; --rot: 62deg; --fw: calc(52px*var(--s)); animation-delay: -.25s, -.2s; }
-#hpbar .fl.f { --ax: 36; --ay: 6; --rot: -14deg; --fw: calc(56px*var(--s)); animation-delay: -.3s, -.5s; }
-#hpbar .fl.g { --ax: 64; --ay: 6; --rot: 14deg; --fw: calc(56px*var(--s)); animation-delay: -.12s, -.15s; }
-@keyframes fx8 { from { background-position-x: 0; } to { background-position-x: calc(var(--fw)*-8); } }
-@keyframes fy4 { from { background-position-y: 0; } to { background-position-y: calc(var(--fw)*-8); } }
-@keyframes flick { from { opacity: .65; transform: scale(.96); } to { opacity: 1; transform: scale(1.04); } }
 
 #smgBar { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); top: calc(max(14px, env(safe-area-inset-top, 0px)) + 34px); width: min(200px, 34vw); height: 12px; border-radius: 8px; background: rgba(12,20,24,.72); border: 2px solid rgba(255,255,255,.2); display: none; z-index: 4; pointer-events: none; }
 #smgBar i { display: block; height: 100%; width: 100%; border-radius: 6px; background: linear-gradient(#ffb347, #e8832a); transition: width .1s linear; }

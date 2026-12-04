@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import { $ } from './page.js';
 import { PALETTE } from './critter.js';
 import { isHorde } from '../game/waves.js';
-import fireUrl from '../assets/fx/fire_loop_8x4.webp';
 import gumdropPic from '../assets/portraits/gumdrop.png';
 import sproutPic from '../assets/portraits/sprout.png';
 import marshmallowPic from '../assets/portraits/marshmallow.png';
@@ -20,7 +19,6 @@ export function createHud(camera) {
     banner: $('#banner'), over: $('#over'), overStats: $('#overStats'), overBest: $('#overBest'),
     hpbar: $('#hpbar'), hpName: $('#hpbar .name'), hpPic: $('#hpbar .pic img'), hpFill: $('#hpbar .fill'), hpTrail: $('#hpbar .trail'), smg: $('#smgBar'), smgFill: $('#smgBar i'), pins: $('#pins'), scoreBox: $('#scoreBox') };
   const pinEls = Array.from({ length: PINS }, () => { const p = document.createElement('div'); p.className = 'pin'; p.innerHTML = CRATE_ICON + '<small></small>'; el.pins.appendChild(p); return { p, label: p.querySelector('small') }; });
-  el.hpbar.style.setProperty('--fire', `url(${fireUrl})`);
   let shown = 0, hpPrev = null;                          // the score on screen (it rolls up to the real one), the last health seen
   const arrowEls = Array.from({ length: ARROWS }, () => { const a = document.createElement('i'); el.arrows.appendChild(a); return { a, shown: false, color: '' }; });
   const last = {};                                        // what is on screen now, so unchanged values are not written again

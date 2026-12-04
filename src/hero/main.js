@@ -74,7 +74,7 @@ const clovers = createClovers(), beastMode = createBeast(), cloverView = createC
 const loadout = createLoadout(), crates = createCrates(), crateView = createCrateView(stage.scene, rig), pulseState = {};   // the crate weapons in hand, airdrops, the root pulse's timer
 const camp = createCamp(); let campRing = 0; const autoGate = createAutoGate(RULES.aim.auto);          // standing still is punished (src/game/camp.js); the gate: Auto-aim is only on while you move
 const grenades = new GrenadeSim(), grenadeView = createGrenadeView(stage.scene);
-let flameAcc = 0, flameSndT = 0, wasBeast = false;
+let wasBeast = false;
 const cheats = /[?&]beast/.test(location.search); let prevY = false;   // ?beast keeps the B key / controller Y shortcut that starts beast mode by hand
 let selected = 0, mode = 'compare';
 const turntable = createTurntable({ scene: stage.scene, camera: stage.camera, heroes, labels: $('#turntableNames') });
@@ -198,28 +198,14 @@ function hurtTarget(t, amount, dx, dy, { knock = 0 } = {}) {
   if (r.killed) { stats.kills++; v.kill(); audio.sfx.pop(); haptics.hit(true, smart()); if (t.kind === 'critter') critterDied(t); else dummyDied(t); }
   return r;
 }
-let glowT = 0, embT = 0;
-function flameStep(h) {                                       // Marshmallow's beast: a flamethrower instead of the pistol. The stream is the supplied fire sheet, drawn as overlapping flames over smoke and embers (src/engine/fx.js)
-  const hero = heroes[selected], ax = player.aimX, ay = player.aimY, R = RULES.powers.flame; hero.snapAim(player.x, player.y, Math.atan2(ax, ay)); hero.muzzleWorld(_m);
-  for (const hit of flameHits(player, { x: ax, y: ay }, targets, h)) { hurtTarget(hit.t, hit.amount, hit.dx, hit.dy); if (hit.t.kind === 'critter' && hit.t.alive) hit.t.burnT = R.burn; }       // anything the stream touches keeps burning for a moment
-  flameAcc += h * R.puffs;
-  while (flameAcc >= 1) {
-    flameAcc--; const a = R2(-R.half, R.half) * 0.9, c = Math.cos(a), s = Math.sin(a), dx = ax * c - ay * s, dy = ax * s + ay * c, sp = R2(13, 18), hot = Math.random() < 0.3 ? 0.75 : 1;
-    fx.tongue(_m.x + dx * 0.2, 0.45 + R2(0, 0.25), _m.z + dy * 0.2, dx, dy, sp, R2(0.38, 0.55), R2(1.0, 1.5), { grow: 2.1, drag: 0.8, hot, len: R2(1.6, 2.2) });
-    if (Math.random() < 0.45) fx.flame(_m.x + dx * R2(0.6, 2.2), 0.4, _m.z + dy * R2(0.6, 2.2), dx * sp * 0.8, R2(0.3, 1.0), dy * sp * 0.8, R2(0.4, 0.58), R2(1.0, 1.5), { grow: 1.9, drag: 0.8, lift: 1.1, hot: 0.9 });     // upright flames add height and body to the stream
-  }
-  if ((glowT -= h) <= 0) { glowT = 0.045; fx.glow(_m.x + ax * 0.5, 0.65, _m.z + ay * 0.5, 0.16, R2(0.9, 1.3)); }          // the white-hot start of the jet
-  if (Math.random() < h * 16) { const d = R2(2.5, R.range * 0.95), a = R2(-R.half, R.half); fx.smokePuff(_m.x + (ax * Math.cos(a) - ay * Math.sin(a)) * d, 1.0, _m.z + (ax * Math.sin(a) + ay * Math.cos(a)) * d, ax * R2(0.5, 2) + R2(-0.5, 0.5), R2(0.8, 1.5), ay * R2(0.5, 2) + R2(-0.5, 0.5), R2(1.0, 1.6), R2(1.1, 1.8), R2(0.7, 1)); }   // dark smoke over the far part of the stream
-  if (Math.random() < h * 26) { const d = R2(1, R.range * 0.8), a = R2(-R.half, R.half) * 1.4, dx = ax * Math.cos(a) - ay * Math.sin(a), dy = ax * Math.sin(a) + ay * Math.cos(a); fx.emit(_m.x + dx * d, R2(0.5, 1.1), _m.z + dy * d, dx * R2(2, 6) + R2(-1.2, 1.2), R2(0.8, 2.2), dy * R2(2, 6) + R2(-1.2, 1.2), R2(0.5, 1.0), R2(0.03, 0.06), Math.random() < 0.5 ? '#ffd27a' : '#ff8a3a', { g: -2.5, op: 1 }); }   // embers
-  fx.fireGlow(_m.x + ax * 3.2, 1.2, _m.z + ay * 3.2, true);
-  flameSndT -= h; if (flameSndT <= 0) { flameSndT = 0.11; audio.sfx.flame(); } camera.shake(0.05);
+function flameStep(h) {                                       // Marshmallow's beast: the flamethrower's DAMAGE only. Its flames are removed until a realistic version is approved (see docs/flamethrower-research.md)
+  const R = RULES.powers.flame, ax = player.aimX, ay = player.aimY;
+  for (const hit of flameHits(player, { x: ax, y: ay }, targets, h)) { hurtTarget(hit.t, hit.amount, hit.dx, hit.dy); if (hit.t.kind === 'critter' && hit.t.alive) hit.t.burnT = R.burn; }       // anything in the cone takes damage and keeps taking a little for a moment
 }
-/** anything the flame set alight keeps burning for a moment after the stream moves on: a little damage and a small fire on its back */
+/** the damage that lingers after the stream moves on (no visuals) */
 function burnStep(h) {
   for (const c of critters) {
-    if (c.hot && c.alive && c.state !== 'warn' && (c.burnFx -= h) <= 0) { c.burnFx = 0.06; fx.flame(c.x + R2(-0.2, 0.2) * c.r, 0.25, c.y + R2(-0.2, 0.2) * c.r, R2(-0.3, 0.3), R2(0.2, 0.7), R2(-0.3, 0.3), R2(0.25, 0.4), c.r * R2(0.8, 1.2), { grow: 1.2, drag: 2, lift: 1.3, hot: 0.9 }); }      // a hot critter trails fire
     if (c.burnT <= 0 || !c.alive) continue; c.burnT -= h; hurtTarget(c, RULES.powers.flame.burnDps * h, 0, 0);
-    if (c.alive && (c.burnFx -= h) <= 0) { c.burnFx = 0.07; fx.flame(c.x + R2(-0.3, 0.3) * c.r, 0.2, c.y + R2(-0.3, 0.3) * c.r, R2(-0.4, 0.4), R2(0.2, 0.8), R2(-0.4, 0.4), R2(0.35, 0.5), c.r * R2(0.9, 1.3), { grow: 1.2, drag: 2, lift: 1.3, hot: 0.9 }); }
   }
 }
 function chompStep(h, rad) {                                  // Gumdrop's beast: eats whatever it touches
@@ -486,7 +472,7 @@ choose(0); setMode('compare');
 function toggleBeast() { if (beastMode.active) beastMode.end(); else beastMode.start({ forever: mode === 'compare' }); }
 function updateBeast() {
   const on = beastMode.active, warn = beastMode.warning;
-  if (on !== wasBeast) { wasBeast = on; director.setSurge(on && mode === 'play' && run.mode === 'run'); pulseState.t = undefined; flameAcc = 0; }      // more critters come while a beast runs
+  if (on !== wasBeast) { wasBeast = on; director.setSurge(on && mode === 'play' && run.mode === 'run'); pulseState.t = undefined; }      // more critters come while a beast runs
   heroes.forEach((h, k) => h.setBeast(on && (mode === 'compare' || k === selected), warn)); }
 
 /* ------------------------------ loop ------------------------------ */

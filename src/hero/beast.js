@@ -8,7 +8,6 @@
 //   size  how much bigger the whole hero gets at b = 1 (scales the root, so the arms and gun grow with it)
 import * as THREE from 'three';
 import { toon, paintCanvas, shade, facet, R2, clamp } from '../engine/stage.js';
-import fireUrl from '../assets/fx/fire_loop_8x4.webp';
 
 const sat = v => clamp(v, 0, 1);
 const ease = v => { v = sat(v); return v * v * (3 - 2 * v); };
@@ -23,14 +22,7 @@ function overlay(src, material, grow = 1.012) {
 }
 const world = (hero, x, y, z, out = {}) => { const s = hero.root.scale.x; out.x = hero.root.position.x + x * s; out.y = y * s; out.z = hero.root.position.z + z * s; return out; };
 
-/* ---------------------------------------------------------------- Marshmallow: toasted and on fire */
-let fireImg = null;
-function fireTexture() {                       // every flame owns a texture (its own frame offset) but they all share one decoded image
-  if (!fireImg) { fireImg = new Image(); fireImg.src = fireUrl; }
-  const t = new THREE.Texture(fireImg); t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(1 / 8, 1 / 4);
-  if (fireImg.complete && fireImg.naturalWidth) t.needsUpdate = true; else fireImg.addEventListener('load', () => { t.needsUpdate = true; });
-  return t;
-}
+/* ---------------------------------------------------------------- Marshmallow: toasted (its flames are removed until a realistic version is approved) */
 const toastTexture = () => paintCanvas(256, 256, (g, w, h) => {
   const gr = g.createLinearGradient(0, h, 0, 0);                // canvas top is the top of the cube: charred up there, golden toward the bottom
   gr.addColorStop(0, '#e8b05c'); gr.addColorStop(0.4, '#c9843a'); gr.addColorStop(0.75, '#7a431f'); gr.addColorStop(1, '#2b170d');
@@ -42,40 +34,21 @@ const glowTexture = () => paintCanvas(128, 128, (g, w, h) => { const s = g.creat
 
 function marshmallow(d, fx, hero) {
   const cube = d.body.children[0], toast = overlay(cube, selfLit(toastTexture()), 1.014);
-  const flames = [[0, 1.5, 0.12, 1, 0], [-0.42, 1.42, -0.3, 0.85, 9], [0.42, 1.42, -0.26, 0.9, 17], [-0.6, 1.0, 0.18, 0.7, 4], [0.6, 1.0, 0.2, 0.72, 22]].map(([x, y, z, k, f0]) => {
-    const map = fireTexture(), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, opacity: 0 }));
-    sp.center.set(0.5, 0.04); sp.position.set(x, y, z); sp.visible = false; sp.renderOrder = 3; d.body.add(sp); return { sp, map, k, f: f0, base: new THREE.Vector3(x, y, z) };
-  });
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
-  glow.rotation.x = -Math.PI / 2; glow.position.y = 0.05; glow.visible = false; hero.root.add(glow);
   // the flamethrower: a nozzle on the end of the machine gun and a fuel tank on its back (the fire itself is main.js, from the muzzle)
   const nozzle = new THREE.Group(); nozzle.visible = false; nozzle.rotation.x = Math.PI / 2; hero.guns.mg.muzzle.add(nozzle);      // on the machine gun's muzzle (torso space: z is forward, the pipe points along its own y)
   const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.36, 10), toon('#3a3f48')); pipe.position.y = 0.1; const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.05, 10), toon('#d9463e')); rim.position.y = 0.3;
   const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.04, 10), new THREE.MeshBasicMaterial({ color: '#ffb347' })); tip.position.y = 0.34; nozzle.add(pipe, rim, tip);
   const tank = new THREE.Group(); tank.visible = false; tank.position.set(0, 0.95, -0.72); d.body.add(tank);
   const can = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.5, 6, 12), toon('#d9463e')); can.castShadow = true; const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.1, 8), toon('#3a3f48')); cap.position.y = 0.5; tank.add(can, cap);
-  const ant = d.accessory; let ember = 0, smoke = 0; const w = {};
+  const ant = d.accessory; 
   return {
     size: 1.25,
     update(dt, t, b, warn, ctx) {
       const bc = sat(b), live = bc > 0.02;
       toast.visible = live; toast.material.opacity = bc * (warn ? 0.7 + 0.3 * Math.sin(t * 16) : 1);
       d.body.scale.set(1 + 0.05 * bc * Math.sin(t * 7), 1 + 0.06 * bc * Math.sin(t * 7 + 1), 1 + 0.05 * bc * Math.sin(t * 7));       // puffing up, like it is cooking
-      glow.visible = live; glow.material.opacity = bc * (warn ? 0.35 + 0.25 * Math.sin(t * 18) : 0.8 + 0.1 * Math.sin(t * 9)); glow.scale.setScalar(0.8 + 0.4 * ease(bc));
-      for (const fl of flames) {
-        fl.sp.visible = live;
-        fl.f += dt * 24; const i = Math.floor(fl.f) % 32; fl.map.offset.set((i % 8) / 8, 1 - (Math.floor(i / 8) + 1) / 4);
-        const flick = warn ? (0.25 + 0.75 * Math.abs(Math.sin(t * 15 + fl.k * 3))) * 0.55 : 1 + 0.08 * Math.sin(t * 11 + fl.k * 5);   // sputtering as it dies out
-        const s = fl.k * 1.7 * ease(bc) * flick; fl.sp.scale.set(s * 0.62, s * 1.24, 1); fl.sp.material.opacity = sat(bc * 1.3);
-        fl.sp.position.set(fl.base.x + Math.sin(t * 3 + fl.k) * 0.02, fl.base.y, fl.base.z);
-      }
       nozzle.visible = bc > 0.4; tip.material.color.set(Math.sin(t * 25) > 0 ? '#ffb347' : '#fff2a8'); tank.visible = live; tank.scale.setScalar(ease(bc * 1.5));
       if (ant) ant.rotation.z += Math.sin(t * 20) * 0.02 * bc;                                   // the antenna shivers in the heat
-      if (live) {
-        ember -= dt; if (ember <= 0) { ember = warn ? 0.14 : 0.05; const a = R2(0, 6.28), r = R2(0.1, 0.6); world(hero, Math.cos(a) * r, R2(1.2, 1.7), Math.sin(a) * r, w);
-          fx.emit(w.x, w.y, w.z, R2(-0.5, 0.5), R2(1.6, 3.2), R2(-0.5, 0.5), R2(0.5, 0.9), R2(0.035, 0.07), Math.random() < 0.5 ? '#ffb347' : '#ff7a2a', { g: -1, op: 1 }); }
-        smoke -= dt; if (smoke <= 0) { smoke = 0.12; world(hero, R2(-0.3, 0.3), 1.8, R2(-0.3, 0.3), w); fx.emit(w.x, w.y, w.z, R2(-0.3, 0.3), R2(0.8, 1.4), R2(-0.3, 0.3), R2(0.9, 1.4), R2(0.14, 0.24), '#6d655f', { grow: 2.6, op: warn ? 0.55 : 0.28 }); }
-      }
     },
   };
 }
