@@ -136,7 +136,7 @@ export class CritterView {
     this.shadow = new THREE.Mesh(S.discGeo, S.shadowMat); this.shadow.position.y = 0.03; this.group.add(this.shadow);
     this.markMat = new THREE.MeshBasicMaterial({ color: '#ff6b6b', transparent: true, opacity: 0.8, depthWrite: false });
     this.mark = new THREE.Mesh(S.markGeo, this.markMat); this.mark.position.y = 0.05; this.group.add(this.mark);
-    this.tilt = { x: 0, z: 0, vx: 0, vz: 0 }; this.sq = 0; this.sqv = 0; this.flash = 0; this.burnOn = false; this.burnK = 0; this.dying = -1; this.dd = { x: 0, y: 0 }; this.style = DEFAULT_STYLE; this.charK = 0; this.phase = Math.random() * 6; this.age = 0;      // phase: where in its stride it starts
+    this.tilt = { x: 0, z: 0, vx: 0, vz: 0 }; this.sq = 0; this.sqv = 0; this.flash = 0; this.burnOn = false; this.burnK = 0; this.dying = -1; this.dd = { x: 0, y: 0 }; this.style = DEFAULT_STYLE; this.charK = 0; this.charDark = 0.62; this.dissolveH = null; this.top = 0; this.planeA = null; this.phase = Math.random() * 6; this.age = 0;      // phase: where in its stride it starts
     this.rest = this.bones.map(b => b.position.clone());                              // the bones' rest positions; the walk offsets from these
     this.walkD = 0; this.speedSm = 0; this.pose = {}; this.arms = { l: 0, lv: 0, r: 0, rv: 0 }; this.stepN = undefined; this.lx = undefined; this.ly = 0; this.apose = {}; this.prevState = undefined;
     this.rig.visible = false; this.shadow.visible = false;
@@ -151,6 +151,7 @@ export class CritterView {
   #death(dt, r) {
     const S = this.style; this.dying += dt; const k = Math.min(1, this.dying / S.T), e = ease(k);
     if (S.split) { this.#splitDeath(r, k, e); return; }
+    if (S.dissolve) { this.#dissolveDeath(r, k); return; }
     const sq = S.squash * Math.min(1, k / 0.25), flat = ease(Math.min(1, Math.max(0, (k - 0.15) / 0.6))) * S.flat, gone = Math.max(0, (k - S.goneAt) / Math.max(0.05, 1 - S.goneAt));
     const sy = Math.max(0.001, (1 - 0.5 * sq - 0.9 * flat) * (1 - gone)), sxz = Math.max(0.001, (1 + 0.35 * sq + 0.4 * flat) * (1 - gone * gone));
     this.rig.scale.set(r * sxz, r * sy, r * sxz);
@@ -176,15 +177,24 @@ export class CritterView {
     else { this.planeA.set(this.nA.set(0, 1, 0), 1e6); this.planeB.set(this.nA.set(0, 1, 0), 1e6); }              // before it opens: nothing is clipped
     this.charK = 0; this.flash = Math.max(this.flash, 1 - k * 3); this.shadow.scale.setScalar(r * 1.15 * (1 + sp * 0.5) * (1 - gone)); if (k >= 1) this.group.visible = false;
   }
+  /** The flamethrower's death: the body goes black, sways, then crumbles from the top down (a clipping plane sinks through it) into sand. */
+  #dissolveDeath(r, k) {
+    const S = this.style; if (!this.planeA) this.#clipInit(); if (!this.top) { this.body.geometry.computeBoundingBox(); this.top = this.body.geometry.boundingBox.max.y; }
+    const sway = Math.sin(this.dying * 38) * S.stagger * (1 - ease(k)) * (k < 0.5 ? 1 : 0.4), u = Math.max(0, (k - 0.3) / 0.7), e = ease(u);
+    this.rig.scale.set(r, r * (1 - 0.18 * e), r); this.rig.position.set(sway, -0.1 * e * r, sway * 0.5);
+    this.charK = ease(Math.min(1, k / 0.3)); this.charDark = S.dark; this.flash = 0;
+    this.dissolveH = (this.top * (1 - e)) * r * (1 - 0.18 * e) + this.rig.position.y; this.planeA.set(this.nA.set(0, -1, 0), this.dissolveH);
+    this.shadow.scale.setScalar(r * 1.15 * (1 - e * 0.6)); if (k >= 1) this.group.visible = false;
+  }
+  #clipInit() { this.planeA = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6); this.planeB = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6); this.nA = new THREE.Vector3(); this.o0 = new THREE.Vector3(); this.mat.clippingPlanes = [this.planeA]; this.mat.side = THREE.DoubleSide; this.mat.clipShadows = true; this.mat.needsUpdate = true; }
   #makeHalves() {
     const geo = this.body.geometry; geo.computeBoundingBox(); const bb = geo.boundingBox;
-    this.planeA = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6); this.planeB = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6); this.nA = new THREE.Vector3(); this.o0 = new THREE.Vector3();
-    this.mat.clippingPlanes = [this.planeA]; this.mat.side = THREE.DoubleSide; this.mat.clipShadows = true; this.mat.needsUpdate = true;
+    if (!this.planeA) this.#clipInit();
     this.matB = this.mat.clone(); this.matB.clippingPlanes = [this.planeB]; this.matB.needsUpdate = true;
     this.bonesB = makeBones(this.B.pivots); this.skeletonB = new THREE.Skeleton(this.bonesB);
     this.halfB = new THREE.SkinnedMesh(geo, this.matB); this.halfB.castShadow = true; this.halfB.frustumCulled = false; this.body.frustumCulled = false; this.halfB.add(this.bonesB[BONE.root]); this.halfB.bind(this.skeletonB, new THREE.Matrix4()); this.rig.add(this.halfB);
-    const cy = (bb.min.y + bb.max.y) / 2, w = bb.max.z - bb.min.z, h = bb.max.y - bb.min.y, mk = (sign, host) => {      // the raw red inside, where the body was opened
-      const g = new THREE.Group(), outer = new THREE.Mesh(new THREE.CircleGeometry(0.5, 28), new THREE.MeshBasicMaterial({ color: '#b3323a', side: THREE.DoubleSide })), inner = new THREE.Mesh(new THREE.CircleGeometry(0.34, 24), new THREE.MeshBasicMaterial({ color: '#e0646b', side: THREE.DoubleSide }));
+    const cy = (bb.min.y + bb.max.y) / 2, w = bb.max.z - bb.min.z, h = bb.max.y - bb.min.y, mk = (sign, host) => {      // soft cream stuffing where the body opened (kept gentle on purpose)
+      const g = new THREE.Group(), outer = new THREE.Mesh(new THREE.CircleGeometry(0.5, 28), new THREE.MeshBasicMaterial({ color: '#cdbb98', side: THREE.DoubleSide })), inner = new THREE.Mesh(new THREE.CircleGeometry(0.34, 24), new THREE.MeshBasicMaterial({ color: '#efe4cc', side: THREE.DoubleSide }));
       inner.position.z = 0.01; g.add(outer, inner); g.scale.set(w * 0.7, h * 0.66, 1); g.rotation.y = sign * Math.PI / 2; g.position.set(0, cy, (bb.min.z + bb.max.z) / 2); g.visible = false; host.add(g); return g;
     };
     this.capA = mk(-1, this.body); this.capB = mk(1, this.halfB);
@@ -251,7 +261,7 @@ export class CritterView {
     if (c.state === 'dead' && this.dying >= 0) this.#death(dt, r);
     this.flash = Math.max(0, this.flash - dt * 8);
     this.burnK += ((this.burnOn ? 1 : 0) - this.burnK) * Math.min(1, dt * (this.burnOn ? 6 : 1.2));       // a burning critter chars (darkens, glows ember-orange) and slowly recovers
-    const bk = Math.max(this.burnK, this.charK); this.mat.color.setScalar(1 - 0.62 * bk); this.mat.emissive.setRGB(1, 1 - 0.65 * bk, 1 - 0.92 * bk);
-    this.mat.emissiveIntensity = Math.max(this.flash * 0.85, bk * (0.2 + 0.12 * Math.sin(this.age * 14 + this.phase)));
+    const bk = Math.max(this.burnK, this.charK); this.mat.color.setScalar(1 - (this.charK > 0.01 ? this.charDark : 0.62) * bk); this.mat.emissive.setRGB(1, 1 - 0.65 * bk, 1 - 0.92 * bk);
+    this.mat.emissiveIntensity = this.charK > 0.01 && this.charDark > 0.8 ? 0 : Math.max(this.flash * 0.85, bk * (0.2 + 0.12 * Math.sin(this.age * 14 + this.phase)));       // burnt to black: no ember glow
   }
 }

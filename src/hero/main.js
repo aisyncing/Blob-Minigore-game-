@@ -181,7 +181,7 @@ function critterDied(c, dx = 0, dy = 0, S = deathStyle(c.tier, 'bullet', { enabl
   deathFx(c, dx, dy, pal, S);
 }
 /** What a killed critter leaves behind: a flash and shockwave, tufts of fur, chunky pieces flung along the shot, a splat on the ground, and a jolt of camera. Bigger critters, bigger everything. */
-const fireDeaths = [];
+const fireDeaths = [], sandDeaths = [];
 function deathFx(c, dx, dy, pal, S) {
   const T = c.tier, big = T === 'big', mid = T === 'mid', sc = big ? 2.4 : mid ? 1.5 : 1, dl = Math.hypot(dx, dy), ux = dl > 1e-6 ? dx / dl : 0, uy = dl > 1e-6 ? dy / dl : 0, hasDir = dl > 1e-6;
   const dirt = S.kind === 'dirt', ash = S.kind === 'none' && S.splat > 0;
@@ -198,7 +198,8 @@ function deathFx(c, dx, dy, pal, S) {
   for (let i = 0; i < S.embers; i++) { const a = Math.random() * 6.28, sp = R2(0.4, 2); fx.emit(c.x + Math.cos(a) * c.r * 0.5, 0.6 + R2(0, 0.6), c.y + Math.sin(a) * c.r * 0.5, Math.cos(a) * sp, R2(2, 5), Math.sin(a) * sp, R2(0.7, 1.4), R2(0.04, 0.08), i & 1 ? '#ff9a2a' : '#ffd23f', { g: -2, op: 1 }); }       // embers float up
   for (let i = 0; i < S.sparkle; i++) { const a = Math.random() * 6.28, sp = R2(1, 4), col = '#' + new THREE.Color().setHSL(Math.random(), 0.9, 0.65).getHexString(); fx.emit(c.x, 0.9, c.y, Math.cos(a) * sp - ux * 3, R2(1, 4), Math.sin(a) * sp - uy * 3, R2(0.4, 0.7), R2(0.05, 0.1), col, { g: 4, op: 1 }); }        // rainbow sparkles
   if (S.fireLag) fireDeaths.push({ x: c.x, y: c.y, t: 0, r: c.r });
-  if (S.split) setTimeout(() => { fx.ring(c.x, c.y, c.r * 3, '#c2434a', 0.45); camera.shake(0.25); audio.sfx.hit(1); for (let i = 0; i < 12; i++) { const a = Math.random() * 6.28, sp = R2(2, 6); fx.chunk(c.x, 0.8, c.y, Math.cos(a) * sp, R2(4, 8), Math.sin(a) * sp, R2(0.12, 0.22), i & 1 ? '#b3323a' : pal.body, R2(0.8, 1.2)); } }, S.T * S.splitAt * 1000);       // the moment it opens
+  if (S.dissolve) sandDeaths.push({ c, t: 0, T: S.T });
+  if (S.split) setTimeout(() => { fx.ring(c.x, c.y, c.r * 3, '#fff6e8', 0.45); camera.shake(0.2); audio.sfx.hit(1); for (let i = 0; i < 12; i++) { const a = Math.random() * 6.28, sp = R2(2, 6); fx.emit(c.x, 0.8, c.y, Math.cos(a) * sp, R2(3, 7), Math.sin(a) * sp, R2(0.5, 0.9), R2(0.07, 0.14), i & 1 ? '#efe4cc' : pal.tuft, { g: 10, op: 1 }); } }, S.T * S.splitAt * 1000);       // the moment it opens
   camera.shake((big ? 0.32 : mid ? 0.09 : 0.03) * S.shake);
   const stop = (big ? P.hitPause * 2 : mid ? P.hitPause * 0.6 : 0) * S.stop / (big ? 2 : 1); pauseT = Math.max(pauseT, stop);
 }
@@ -230,6 +231,10 @@ function flameStep(h) {                                       // Marshmallow's b
 }
 /** the damage that lingers after the stream moves on, and the small flames and the charring on what is burning */
 function burnStep(h) {
+  for (let i = sandDeaths.length - 1; i >= 0; i--) {                                                          // crumbling into sand: grains fall from where the body is being eaten away
+    const f = sandDeaths[i], v = views.get(f.c); f.t += h; if (!v || v.dying < 0 || v.dissolveH === null || f.t > 1.4) { sandDeaths.splice(i, 1); continue; }
+    if (f.t > 0.3 * f.T) for (let n = 0; n < 2; n++) if (Math.random() < 0.35) fx.emit(f.c.x + R2(-0.6, 0.6) * f.c.r, Math.max(0.08, v.dissolveH), f.c.y + R2(-0.6, 0.6) * f.c.r, R2(-0.3, 0.3), R2(-0.2, 0.4), R2(-0.3, 0.3), R2(0.5, 0.9), R2(0.04, 0.08), Math.random() < 0.5 ? '#c9a86a' : '#a8895a', { g: 9, op: 1 });
+  }
   for (let i = fireDeaths.length - 1; i >= 0; i--) { const f = fireDeaths[i]; f.t += h; if (f.t > 0.5) { fireDeaths.splice(i, 1); continue; } flame.burning(f.x, f.y, f.r * (1 - f.t / 0.5) * 0.9, h); }       // a Firefurry's flame stays where it was hit and dies out, lagging behind the body
   for (const c of critters) {
     if (c.hot && c.alive && c.state !== 'warn') flame.burning(c.x, c.y, c.r * 0.9, h);                 // a Firefurry is on fire
@@ -272,7 +277,7 @@ function grenadeBlast(g) {                                    // a grenade came 
   camera.shake(0.45 * clamp(1 - Math.hypot(g.x - player.x, g.y - player.y) / 20, 0.3, 1)); audio.sfx.boom(); haptics.play('hurt');
   for (const t of targets.slice()) {
     if (!t.alive) continue; const dx = t.x - g.x, dy = t.y - g.y, d = Math.hypot(dx, dy) || 1, amount = blastDamage(d, g.radius, g.damage, t.r || 0); if (amount <= 0) continue;
-    hurtTarget(t, amount, dx / d, dy / d, { knock: 18, killer: 'grenade' });
+    hurtTarget(t, t.kind === 'critter' ? t.hp + 1 : amount, dx / d, dy / d, { knock: 18, killer: 'grenade' });       // everything inside the blast radius dies, not just what the grenade lands on
   }
 }
 function onCrate(ev) {
@@ -319,7 +324,7 @@ function shoot(_barrel, ammoLeft = 1) {
 function onHit(h) {
   const st = stats.recent.get(h.shot);
   if (h.kind === 'target') {
-    const tg = h.ref, v = views.get(tg), r = tg.damage(h.damage);
+    const tg = h.ref, v = views.get(tg), r = tg.damage(h.src === 'shotgun' && tg.kind === 'critter' ? tg.hp + 1 : h.damage);       // a shotgun blast kills whatever it hits: one shot, one kill
     if (!r.killed && tg.kind === 'critter') { const k = tg.hitSpawn?.(); if (k) addCritter(k); }
     haptics.hit(r.killed, smart());
     stats.hits++; stats.damage += r.dealt; if (st) { st.hits++; st.damage += r.dealt; st.nearest = Math.min(st.nearest, h.dist); }
@@ -549,7 +554,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // hooks for automated tests (harmless in play)
-window.__hero = { flame, rules: RULES, camp, addCritter, crates, loadout, grenades, weaponStats, clovers, beastMode, spawner, tutorial, updateHud: () => hud.update({ inRun: run.mode === 'run', playing: run.state === 'playing', health, score, director, critters, player }), run, health, score, director, critters, startRun, resetRange, menuStep, player, heroes, input, snap, arena, stage, tuning, P, setMode, choose, simStep, gun, pellets, targets, views, stats, shoot, fx, audio, haptics, updatePelletVisuals: () => shotViz.updatePellets(pellets.pellets), state: () => ({ mode, selected }), steps: () => steps };
+window.__hero = { damageAs: (c, killer) => hurtTarget(c, 1e6, 0, -1, { killer }), flame, rules: RULES, camp, addCritter, crates, loadout, grenades, weaponStats, clovers, beastMode, spawner, tutorial, updateHud: () => hud.update({ inRun: run.mode === 'run', playing: run.state === 'playing', health, score, director, critters, player }), run, health, score, director, critters, startRun, resetRange, menuStep, player, heroes, input, snap, arena, stage, tuning, P, setMode, choose, simStep, gun, pellets, targets, views, stats, shoot, fx, audio, haptics, updatePelletVisuals: () => shotViz.updatePellets(pellets.pellets), state: () => ({ mode, selected }), steps: () => steps };
 
 /* ------------------------------ the death lab (preview build only) ------------------------------
    A picker to replay how any enemy size dies to any weapon, through the REAL game code (real bullets, pellets, grenade, flames, chomp, roots), so the styles in
@@ -573,6 +578,7 @@ if (__DEATH_LAB__) {
     heroes[hi].snapAim(player.x, player.y, Math.PI); spawner.begin(1, 4, player);
     const dist = k === 'grenade' ? 9.3 : k === 'chomp' ? 1.1 : k === 'roots' ? 3 : k === 'flame' ? 3.5 : 5;
     const c = sel.t === 'hot' ? spawner.hot(player, RULES.camp.spawn)[0] : spawner.spawn(sel.t, player)[0]; addCritter(c); c.x = player.x; c.y = player.y - dist; c.state = 'chase'; c.alive = true; c.speed = 0; c.warnT = 0; c.hp = c.maxHp = sel.t === 'mid' && k === 'bullet' ? 25 : k === 'flame' ? 24 : k === 'chomp' || k === 'roots' ? 20 : 1; syncTargets();
+    if (k === 'grenade') for (const [ox, oy, away] of [[1.5, 0.6], [-1.6, -0.5], [0.4, -1.8], [-0.7, 1.7], [4.6, 0, true]]) { const e = spawner.spawn(sel.t === 'hot' ? 'small' : sel.t, player)[0]; addCritter(e); e.x = c.x + ox; e.y = c.y + oy; e.state = 'chase'; e.alive = true; e.speed = 0; e.warnT = 0; e.hp = e.maxHp = 1; }      // a ring of others round the blast: those inside the radius die with it, the one far out survives
     if (k === 'flame' || k === 'chomp' || k === 'roots') beastMode.start({ forever: true });
     if (k === 'shotgun') loadout.give('shotgun'); if (k === 'grenade') loadout.give('launcher');
     const shoots = k === 'bullet' || k === 'shotgun' || k === 'grenade' || k === 'flame';
@@ -581,6 +587,6 @@ if (__DEATH_LAB__) {
     refresh();
   }
   bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.t) sel.t = b.dataset.t; else if (b.dataset.k) sel.k = b.dataset.k; else if (b.id === 'dSlow') { labSlow = labSlow < 1 ? 1 : 0.3; b.setAttribute('aria-pressed', labSlow < 1); return; } else if (b.id === 'dAuto') { auto = !auto; b.setAttribute('aria-pressed', auto); if (!auto) clearTimeout(timer); return; } else if (b.id === 'dOff') { old = !old; DEATH_STYLES = !old; b.setAttribute('aria-pressed', old); } play(); });
-  window.__deathLab = { play, sel, fire(v) { labFire = !!v; }, stopAuto() { auto = false; clearTimeout(timer); } };
+  window.__deathLab = { damageAs(c, killer) { hurtTarget(c, 1e6, 0, -1, { killer }); }, play, sel, fire(v) { labFire = !!v; }, stopAuto() { auto = false; clearTimeout(timer); } };
   refresh(); startFocus(); setMode('play'); tutorial.cancel(); setTimeout(play, 600);
 }
