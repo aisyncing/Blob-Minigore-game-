@@ -20,7 +20,7 @@ const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _a = new THREE.
 
 export class Hero {
   constructor(design, stage, fx, rig) {
-    this.d = design.build(); this.key = design.key; this.fx = fx; this.meta = rig.meta;
+    this.d = design.build(); this.key = design.key; this.assets = rig; this.fx = fx; this.meta = rig.meta;
     this.root = new THREE.Group(); stage.scene.add(this.root);
     this.legs = new THREE.Group(); this.root.add(this.legs); for (const f of this.d.feet) this.legs.add(f);
     this.torso = new THREE.Group(); this.root.add(this.torso);
@@ -170,7 +170,7 @@ export class Hero {
     const shift = _b.set(-dx, 0, 0).applyQuaternion(_q).multiplyScalar(k).clone();
     arms.forEach(([up, fore, hand], i) => {
       const S = up.getWorldPosition(_a).clone(), E = fore.getWorldPosition(_c).clone(), H = hand.getWorldPosition(_d).clone(), hq = hand.getWorldQuaternion(_q2).clone();
-      const T = (i === 0 && this.dual) ? this.#gun(1).group.getWorldPosition(new THREE.Vector3()) : H.clone().add(shift), l1 = E.distanceTo(S), l2 = H.distanceTo(E);
+      const g0 = this.#gun(0), T = (i === 0 && this.dual) ? this.#gun(1).group.getWorldPosition(new THREE.Vector3()) : g0?.handsOnGun ? (i === 1 ? g0.group : g0.support).getWorldPosition(new THREE.Vector3()) : H.clone().add(shift), l1 = E.distanceTo(S), l2 = H.distanceTo(E);
       const dir = _e.copy(T).sub(S), d = Math.min(dir.length(), (l1 + l2) * 0.999); dir.normalize();
       const along = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - along * along));
       const pole = _f.copy(E).sub(S); pole.addScaledVector(dir, -pole.dot(dir)); if (pole.lengthSq() < 1e-8) pole.set(0, -1, 0); pole.normalize();

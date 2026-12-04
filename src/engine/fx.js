@@ -145,5 +145,5 @@ export function createFx(scene) {
       const t = 1 - r.life / r.max; r.m.scale.setScalar(r.size * (0.35 + t * 1.2)); r.m.material.opacity = 0.9 * (1 - t) * (1 - t);
     }
   }
-  return { emit, ring, dust, flash, smoke, sparks, casing, wad, number, sheet, chunk, splat, update };
+  return { emit, ring, dust, flash, smoke, sparks, casing, wad, number, sheet, chunk, splat, reset() { for (const c of chunks) { c.life = 0; c.m.visible = false; } for (const s of splats) { s.life = 0; s.m.visible = false; } for (const p of parts) { p.life = 0; p.m.visible = false; } }, update };
 }

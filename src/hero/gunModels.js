@@ -43,7 +43,8 @@ export function buildLauncher(asset) {
   return wrap([body], new THREE.Vector3(0, 0, bb.max.z * k - gz), GRIP.z + bb.max.z * k - gz, 0.14, 0.18);
 }
 
-const FLAME_HOLD = { down: 0.1, back: 0.22 };
+const FLAME_HOLD = { down: 0.24, back: 0.22, out: 0.22 };      // lower, and further out to the character's right (torso -x); the hands are solved onto the gun (hero.js #sideHold) so it is always in them
+const FRONT_HAND = { y: 66, z: -60 };           // where the free hand holds it: under the barrel, ahead of the tank (file units)
 const FLAMETHROWER = { length: 1.6, grip: { y: 45, z: 150 }, muzzle: { y: 100, z: -214 } };      // the file is ~484 units long with the muzzle toward -z; these are points in file units: where the hand holds the pistol grip, and the front of the barrel where the fire comes out
 /** The supplied flamethrower (src/assets/weapons/flamethrower.glb): a pistol grip, a barrel with a perforated muzzle, and a red fuel tank slung under it. It is turned to face +z like the other guns. */
 export function buildFlamethrower(asset) {
@@ -53,6 +54,7 @@ export function buildFlamethrower(asset) {
   body.rotation.y = Math.PI; body.scale.setScalar(k); body.position.set(0, -FLAMETHROWER.grip.y * k, FLAMETHROWER.grip.z * k);      // the grip point sits on the hand
   const my = (FLAMETHROWER.muzzle.y - FLAMETHROWER.grip.y) * k, mz = (-FLAMETHROWER.muzzle.z + FLAMETHROWER.grip.z) * k;
   const g = wrap([body], new THREE.Vector3(0, my, mz), GRIP.z - FLAME_HOLD.back + mz, 0.08, 0.06);
-  g.group.position.set(0, GRIP.y - FLAME_HOLD.down, GRIP.z - FLAME_HOLD.back);          // measured against the hero's right hand: the grip point of the model sits ON the hand (lower and a little further back than the other guns' grip)
+  g.group.position.set(-FLAME_HOLD.out, GRIP.y - FLAME_HOLD.down, GRIP.z - FLAME_HOLD.back);
+  const support = new THREE.Object3D(); support.position.set(0, (FRONT_HAND.y - FLAMETHROWER.grip.y) * k, (-FRONT_HAND.z + FLAMETHROWER.grip.z) * k); g.rock.add(support); g.support = support; g.handsOnGun = true;          // measured against the hero's right hand: the grip point of the model sits ON the hand (lower and a little further back than the other guns' grip)
   return g;
 }

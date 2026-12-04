@@ -39,7 +39,7 @@ export class PelletSim {
       const h = raycast(p.x, p.y, bx, by, world, targets);
       if (h) {
         const dist = p.traveled + len * h.t;
-        onHit?.({ kind: h.kind, ref: h.ref, x: h.x, y: h.y, nx: h.nx, ny: h.ny, damage: h.kind === 'target' ? damageAt(dist, p.opts) : 0, dist, dx: p.dx, dy: p.dy, shot: p.shot });
+        onHit?.({ kind: h.kind, ref: h.ref, x: h.x, y: h.y, nx: h.nx, ny: h.ny, damage: h.kind === 'target' ? damageAt(dist, p.opts) : 0, dist, dx: p.dx, dy: p.dy, shot: p.shot, src: p.opts.src });
         continue;
       }
       p.x = bx; p.y = by; p.traveled += len;
