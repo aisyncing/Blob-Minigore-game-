@@ -109,7 +109,7 @@ export function createArena(stage) {
   boardMesh.position.set(rb.x, rb.height / 2, rb.y); boardMesh.castShadow = boardMesh.receiveShadow = true; group.add(boardMesh);
   { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 112; const g = cv.getContext('2d'); g.fillStyle = '#e8d6b0'; g.fillRect(0, 0, 512, 112);
     g.strokeStyle = '#6b4a22'; g.lineWidth = 3; for (let x = 0; x <= 512; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 112); g.stroke(); } g.beginPath(); g.moveTo(0, 56); g.lineTo(512, 56); g.stroke();
-    g.fillStyle = '#e85d5d'; g.font = '700 30px Fredoka, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PATTERN BOARD', 256, 22);
+    g.fillStyle = '#e85d5d'; g.font = '400 32px "SF Fedora", Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PATTERN BOARD', 256, 22);
     const face = new THREE.Mesh(new THREE.PlaneGeometry(rb.hw * 2 - 0.2, 0.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true }));
     face.position.set(rb.x, rb.height - 0.4, rb.y + rb.hh + 0.012); group.add(face); }
   const marks = Array.from({ length: 140 }, () => { const m = new THREE.Mesh(new THREE.CircleGeometry(0.055, 8), new THREE.MeshBasicMaterial({ color: '#2a1b0e' })); m.visible = false; m.userData.mark = true; group.add(m); return m; });

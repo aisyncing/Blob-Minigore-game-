@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { openGame } from './harness.mjs';
 const OUT = process.env.SHOTS || '';
-const g = await openGame({ practice: false, query: '?tutorial=off' }); const { page } = g;
+const g = await openGame({ practice: false, query: process.env.Q || '?tutorial=off' }); const { page } = g;
 await page.waitForTimeout(500); await page.evaluate(() => document.querySelector('#bStart')?.click());
 const ok = m => console.log('ok', m), shot = n => OUT && page.screenshot({ path: `${OUT}/${n}.png` });
 const css = (sel, p) => page.evaluate(([s, q]) => getComputedStyle(document.querySelector(s))[q], [sel, p]);

@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { createStage, R2 } from '../engine/stage.js';
 import { clamp } from '../engine/math.js';
+for (const f of ['400 44px "SF Fedora"', '700 16px "Josefin Sans"', '400 14px "Special Elite"', '700 28px Caveat', '400 14px "Nunito Sans"', '700 14px "Nunito Sans"']) document.fonts?.load(f).catch(() => {});      // the embedded fonts, ready before the first frame that needs them (canvas text too)
 import { createFx } from '../engine/fx.js';
 import * as audio from '../engine/audio.js';
 import { createArena, SPAWN } from '../game/arena.js';

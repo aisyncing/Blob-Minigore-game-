@@ -37,3 +37,6 @@ Preview only: `dist/death-lab.html` (`__DEATH_STYLES__`); the normal game keeps 
 - "Wave N cleared" call-out in big centre-screen text for 1.8 s when a wave ends (the call-out was hidden in play before).
 - Game over: the screen edge goes red like a hit and stays red; a card offers Play again / Main menu (mouse, arrow keys + Enter, pad left/right + ✕, ○ = main menu). No more automatic jump to the menu.
 - Test: tests/browser/run-ui.mjs.
+
+## Iteration 18: typography
+Fonts are embedded in dist/hero.html (no network): SF Fedora by ShyFonts (titles, wave, score, banners, hero names; freeware for NONCOMMERCIAL use only, embedded unmodified, licence in src/assets/fonts/SF-Fedora-README.txt), Josefin Sans 700 (Kabel-like art deco headers, buttons, labels), Special Elite (typewriter: hints, clues, stats), Caveat 700 (pen: call-out subtitle, best score), Nunito Sans (body). Josefin, Special Elite, Caveat and Nunito are SIL OFL (via @fontsource). Canvas text (damage numbers, pattern board) uses SF Fedora. Roles are in the last block of src/hero/hero.css. If the game is ever sold, SF Fedora needs a licence from ShyFonts.

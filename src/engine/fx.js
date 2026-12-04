@@ -84,7 +84,7 @@ export function createFx(scene) {
     return { sp, cv, tex, life: 0, max: 0.8 };
   });
   function number(x, y, z, text, color = '#ffffff') {
-    const n = numbers.find(q => q.life <= 0) || numbers[0], g = n.cv.getContext('2d'); g.clearRect(0, 0, 128, 64); g.font = '700 40px Fredoka, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const n = numbers.find(q => q.life <= 0) || numbers[0], g = n.cv.getContext('2d'); g.clearRect(0, 0, 128, 64); g.font = '400 44px "SF Fedora", Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.lineWidth = 7; g.strokeStyle = '#1d1530'; g.strokeText(text, 64, 34); g.fillStyle = color; g.fillText(text, 64, 34); n.tex.needsUpdate = true;
     n.sp.position.set(x + R2(-0.2, 0.2), y, z); n.life = n.max = 0.8; n.sp.visible = true;
   }

@@ -1,7 +1,7 @@
 :root{
   --bg:#0c1512; --panel:rgba(20,30,32,.86); --panel2:#1d2a2e; --line:#2c3d42; --ink:#e9f1ee; --dim:#9bb0b0;
   --pink:#ff6fb1; --gold:#ffd23f; --green:#7be08a; --blue:#6cc4ff;
-  --font:'Fredoka','Trebuchet MS',system-ui,sans-serif; --mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  --font:'Nunito Sans','Trebuchet MS',system-ui,sans-serif; --display:'SF Fedora','Josefin Sans',Georgia,serif; --deco:'Josefin Sans','Trebuchet MS',sans-serif; --type:'Special Elite','Courier New',monospace; --hand:'Caveat','Segoe Script',cursive; --mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
@@ -213,3 +213,20 @@ body.in-run:not(.practice) #hpbar { display: block; }
 #pins .pin::after { content: ''; position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin: -7px; border-left: 14px solid #ffd23f; border-top: 7px solid transparent; border-bottom: 7px solid transparent; transform: rotate(var(--a, 0rad)) translateX(33px); }
 @keyframes pinBlink { 50% { opacity: .45; } }
 
+
+/* ---------- typography: 1930s adventure serial ----------
+   display (titles, wave, score, call-outs, names): SF Fedora   | headers, buttons, labels: Josefin Sans (art deco geometric, Kabel-like)
+   notes and clues: Special Elite (typewriter) and Caveat (pen) | everything else: Nunito Sans (humanist, easy to read in play) */
+html{font-synthesis:none}
+button,.pill,summary,.setup h3,#panel h2,.go b,.conn b{font-family:var(--deco);font-weight:700;letter-spacing:.07em;text-transform:uppercase}
+button{font-size:12px} button.big{font-size:16px;letter-spacing:.1em} #top button,#top .pill{font-size:11px}
+.setup h1{font-family:var(--display);font-weight:400;font-size:44px;letter-spacing:.03em;line-height:1;background:linear-gradient(#ffd23f 20%,#e8412f 85%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 rgba(0,0,0,.5))}
+.tname,.name,#waveV,#scoreV,#banner b,#over h2{font-family:var(--display);font-weight:400;letter-spacing:.04em}
+.name{font-size:1.7em} .tname{font-size:28px;text-transform:none}
+#waveV{font-size:38px;letter-spacing:.07em} #scoreV{font-size:34px} #banner b{letter-spacing:.05em}
+#scoreBox small,#tutorial .cap,#smgBar span,#pins .pin small,.beastTag,#comboV{font-family:var(--deco);font-weight:700}
+#tutorial .sub,#hint,.hint,.conn small,#runLine,#over p,#over small,.stat,.diag,.go span,#goHint,details>div.hint{font-family:var(--type);font-weight:400;letter-spacing:.02em}
+#banner small,#overBest{font-family:var(--hand);font-weight:700;letter-spacing:.01em}
+#banner small{font-size:clamp(24px,3.6vw,38px)} #overBest{font-size:28px;color:var(--gold)} #over p{font-size:14px}
+#tutorial .sub{font-size:12px;line-height:1.25}
+@media (max-width:640px){ .setup h1{font-size:34px} #waveV{font-size:28px} #scoreV{font-size:26px} }
