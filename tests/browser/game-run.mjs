@@ -15,13 +15,14 @@ await sim(120 * 8); s = await state(); assert.equal(s.wave, 1, 'wave 1 has start
 assert.equal(await page.evaluate(() => { __hero.updateHud(); return document.querySelector('#waveV').textContent.startsWith('WAVE 1'); }), true, 'HUD shows the wave');
 ok('wave 1 spawns critters out of the ground');
 
-// kill a big one: it splits into two mids
+// kill a big one: it splits in half, then three mids leap out
 const split = await page.evaluate(() => { const H = __hero, P = H.player; P.x = 0; P.y = 0; H.health.state.invulnT = 99;
   const C = H.critters[0].constructor, big = new C({ tier: 'big', x: 0, y: -3, warn: 0, rise: 0 }); H.critters.push(big); H.views.set(big, new (H.views.get(H.critters[0]).constructor)(H.arena.group, big));
   const before = H.critters.filter(c => c.tier === 'mid').length; P.aimX = 0; P.aimY = -1; P.hasAim = true;
   for (let k = 0; k < 12 && big.alive; k++) { H.shoot(0, 2); for (let i = 0; i < 60; i++) H.simStep(1 / 120); H.gun.reset(); }
-  return { dead: big.state === 'dead', mids: H.critters.filter(c => c.tier === 'mid').length - before, pts: H.score.state.points }; });
-assert.equal(split.dead, true, 'the big critter dies to point-blank machine-gun fire'); assert.ok(split.mids >= 2, 'and leaves two mids: ' + split.mids); assert.ok(split.pts >= 30, 'score for the kill');
+  window.__before = before; return { dead: big.state === 'dead', pts: H.score.state.points }; });
+await page.waitForTimeout(800); split.mids = await page.evaluate(() => __hero.critters.filter(c => c.tier === 'mid').length - window.__before);
+assert.equal(split.dead, true, 'the big critter dies to point-blank machine-gun fire'); assert.ok(split.mids >= 3, 'and three mids leap out of it: ' + split.mids); assert.ok(split.pts >= 30, 'score for the kill');
 ok('shooting a big critter splits it and scores');
 
 // a giant dropped into the old stuck spot inside the maze finds its way round the walls to the hero (the page wires up the route map)

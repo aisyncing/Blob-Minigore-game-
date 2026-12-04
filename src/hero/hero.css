@@ -186,9 +186,9 @@ body.mode-compare #runLine:not(:empty) { display: block; }
 body.in-run:not(.practice) #hpbar { display: block; }
 @media (max-width: 640px) { #hpbar { --s: .8; } }
 
-#smgBar { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); top: calc(max(14px, env(safe-area-inset-top, 0px)) + 34px); width: min(200px, 34vw); height: 12px; border-radius: 8px; background: rgba(12,20,24,.72); border: 2px solid rgba(255,255,255,.2); display: none; z-index: 4; pointer-events: none; }
+#smgBar { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); top: calc(max(54px, calc(env(safe-area-inset-top, 0px) + 44px)) + 140px); width: min(300px, 70vw); height: 14px; border-radius: 8px; background: rgba(12,20,24,.72); border: 2px solid rgba(255,255,255,.2); display: none; z-index: 4; pointer-events: none; }
 #smgBar i { display: block; height: 100%; width: 100%; border-radius: 6px; background: linear-gradient(#ffb347, #e8832a); transition: width .1s linear; }
-#smgBar span { position: absolute; left: 6px; top: -1px; font-size: 9px; font-weight: 800; letter-spacing: .2em; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.8); line-height: 12px; }
+#smgBar span { position: absolute; left: 6px; top: 16px; white-space: nowrap; font-size: 10px; font-weight: 800; letter-spacing: .2em; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.9); line-height: 12px; }
 #hud { top: max(12px, env(safe-area-inset-top, 0px)); } #scoreBox b { display: inline-block; transition: transform .12s; } #scoreBox.pop b { transform: scale(1.25); }
 /* edge pointers for the airdrops: a gold crate badge pinned where the crate lies in the direction of the screen edge */
 #pins { position: fixed; inset: 0; pointer-events: none; z-index: 3; }

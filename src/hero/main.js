@@ -258,6 +258,18 @@ function pulseStep(h) {                                       // Sprout's beast:
   for (const hit of hits) hurtTarget(hit.t, hit.amount, hit.dx, hit.dy, { knock: 22, killer: 'roots' });
 }
 /** One round from a crate gun in the given hand: shotgun pellets or a grenade. The gun is carried at the side, so the shot angles inward and crosses the aim line at AIM_FOCUS. */
+/** Where the grenade will come down. The player sets how far (lobDist, from the hero): mouse = the cursor; controller = LB / RB (or D-pad down / up); keyboard = Q / E. It is shown on the ground as a ring the size of the blast. */
+let lobDist = 6; const LOB = { min: 2.5, rate: 5 };
+function lobTarget(hand) {
+  const h = heroes[selected], ax = player.aimX, ay = player.aimY; h.muzzleWorld(_m, hand);
+  const mx = _m.x, my = _m.z, fx0 = player.x + ax * AIM_FOCUS - mx, fy0 = player.y + ay * AIM_FOCUS - my, fl = Math.hypot(fx0, fy0) || 1, dx = fx0 / fl, dy = fy0 / fl, range = Math.max(1, lobDist - Math.hypot(mx - player.x, my - player.y));
+  return { x: mx + dx * range, y: my + dy * range, range, dx, dy, mx, my };
+}
+function lobUpdate(h) {
+  const maxD = weaponStats('launcher', loadout.state.level.launcher).range;
+  if (snap.mouseAim) lobDist = clamp(Math.hypot(input.mouse.x - player.x, input.mouse.y - player.y), LOB.min, maxD);
+  else { const more = input.keys.has('KeyE') || snap.buttons[5]?.pressed || snap.buttons[12]?.pressed, less = input.keys.has('KeyQ') || snap.buttons[4]?.pressed || snap.buttons[13]?.pressed; lobDist = clamp(lobDist + ((more ? 1 : 0) - (less ? 1 : 0)) * LOB.rate * h, LOB.min, maxD); }
+}
 function shootCrate(shot) {
   const h = heroes[selected], ax = player.aimX, ay = player.aimY, S = shot.stats, hand = shot.hand; h.snapAim(player.x, player.y, Math.atan2(ax, ay)); h.muzzleWorld(_m, hand);
   const muzzle = { x: _m.x, y: _m.z }, fx0 = player.x + ax * AIM_FOCUS - muzzle.x, fy0 = player.y + ay * AIM_FOCUS - muzzle.y, fl = Math.hypot(fx0, fy0) || 1, dir = { x: fx0 / fl, y: fy0 / fl }, id = ++shotId;
@@ -266,7 +278,7 @@ function shootCrate(shot) {
     fx.flash(_m.x, 0.8, _m.z, ax, ay, 2.2); fx.sparks(_m.x, _m.z, ax, ay, '#ffb347', 6); camera.shake(0.12); audio.sfx.shotgun();
     const px = -ay, py = ax; fx.casing(_m.x - ax * 0.4 + px * 0.2, 0.85, _m.z - ay * 0.4 + py * 0.2, px * R2(1.2, 2.4), R2(3, 4.5), py * R2(1.2, 2.4), false);
   } else {
-    grenades.spawn(muzzle.x, muzzle.y, dir.x, dir.y, S);
+    grenades.spawn(muzzle.x, muzzle.y, dir.x, dir.y, { ...S, range: lobTarget(hand).range });       // it comes down where the ring was
     fx.flash(_m.x, 0.8, _m.z, ax, ay, 1.6); fx.emit(_m.x, 0.8, _m.z, ax * 2, 0.6, ay * 2, 0.6, 0.35, '#cfc8bb', { grow: 2, op: 0.5 }); camera.shake(0.18); audio.sfx.launcher();
   }
   player.kb.x -= ax * S.recoil * 0.15; player.kb.y -= ay * S.recoil * 0.15; h.fire(hand); camera.kick(-ax * P.camKick * 4, -ay * P.camKick * 4); haptics.play('barrel1');
@@ -381,6 +393,7 @@ function simStep(h) {
   const reloadKey = input.keys.has('KeyR') || !!snap.buttons[2]?.pressed;
   const hero = heroes[selected], flaming = beastMode.active && hero.key === 'marshmallow' && run.state === 'playing', crateOn = loadout.active && !flaming && run.state === 'playing';
   hero.setLoadout(flaming ? ['flamethrower'] : crateOn ? loadout.kinds : []);              // crate guns are in hand while they have rounds; the flamethrower beats them while rampaging; otherwise the machine gun
+  if (crateOn && loadout.kinds.includes('launcher')) lobUpdate(h);
   if (crateOn) { for (const shot of loadout.update(h, snap.fire)) shootCrate(shot); } else loadout.update(h, false);
   grenades.step(h, arena.world, grenadeBlast);
   if (flaming && snap.fire) flameStep(h);
@@ -540,9 +553,9 @@ function frame(now) {
   for (const c of critters) views.get(c).update(dtv, clock, Math.hypot(c.x - player.x, c.y - player.y));
   if (mode === 'play') {
     const inRun = run.mode === 'run';
-    hud.update({ inRun, playing: run.state === 'playing', health, score, director, critters, player, crateList: crates.list, hero: heroes[selected].key, special: { id: loadout.active ? loadout.kinds.join('+') : null, frac: loadout.fraction }, beast: beastMode.state, dt: dtv });
+    hud.update({ inRun, playing: run.state === 'playing', health, score, director, critters, player, crateList: crates.list, hero: heroes[selected].key, special: { id: loadout.active ? loadout.kinds.join('+') : null, frac: loadout.fraction, lob: Math.round(lobDist), hint: snap.source === 'controller' ? 'LB / RB' : 'Q / E or mouse' }, beast: beastMode.state, dt: dtv });
     tutorialView.update(tutorial.state.stage, player, snap);
-    halos.update(player); cloverView.update(dtv, clock, player, clovers.list, beastMode.state); crateView.update(clock, crates.list); grenadeView.update(grenades.list, clock);
+    halos.update(player); cloverView.update(dtv, clock, player, clovers.list, beastMode.state); crateView.update(clock, crates.list); grenadeView.update(grenades.list, clock); { const lh = loadout.state.hands.findIndex(x => x && x.kind === 'launcher'), flamingNow = beastMode.active && heroes[selected].key === 'marshmallow'; if (lh >= 0 && mode === 'play' && run.state === 'playing' && !flamingNow) { const T = lobTarget(lh); grenadeView.marker(T.x, T.y, weaponStats('launcher', loadout.state.level.launcher).radius, clock); } else grenadeView.marker(0, 0, 0, clock); }
     $('#vig').classList.toggle('low', run.mode === 'run' && run.state === 'playing' && health.state.hp === 1);        // the only health cue left: the screen edge stays faintly red on the last heart
     if (run.state === 'over' && run.overT > 3.2) setMode('compare');                                              // no game-over screen: after a moment you are back on the home screen with your result
     heroes[selected].root.visible = !inRun || !(health.invulnerable && run.state === 'playing' && Math.floor(clock * 14) % 2 === 0);      // the hero flickers while it cannot be hurt
@@ -554,39 +567,5 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // hooks for automated tests (harmless in play)
-window.__hero = { damageAs: (c, killer) => hurtTarget(c, 1e6, 0, -1, { killer }), flame, rules: RULES, camp, addCritter, crates, loadout, grenades, weaponStats, clovers, beastMode, spawner, tutorial, updateHud: () => hud.update({ inRun: run.mode === 'run', playing: run.state === 'playing', health, score, director, critters, player }), run, health, score, director, critters, startRun, resetRange, menuStep, player, heroes, input, snap, arena, stage, tuning, P, setMode, choose, simStep, gun, pellets, targets, views, stats, shoot, fx, audio, haptics, updatePelletVisuals: () => shotViz.updatePellets(pellets.pellets), state: () => ({ mode, selected }), steps: () => steps };
+window.__hero = { setLob: v => { lobDist = v; }, getLob: () => lobDist, damageAs: (c, killer) => hurtTarget(c, 1e6, 0, -1, { killer }), flame, rules: RULES, camp, addCritter, crates, loadout, grenades, weaponStats, clovers, beastMode, spawner, tutorial, updateHud: () => hud.update({ inRun: run.mode === 'run', playing: run.state === 'playing', health, score, director, critters, player }), run, health, score, director, critters, startRun, resetRange, menuStep, player, heroes, input, snap, arena, stage, tuning, P, setMode, choose, simStep, gun, pellets, targets, views, stats, shoot, fx, audio, haptics, updatePelletVisuals: () => shotViz.updatePellets(pellets.pellets), state: () => ({ mode, selected }), steps: () => steps };
 
-/* ------------------------------ the death lab (preview build only) ------------------------------
-   A picker to replay how any enemy size dies to any weapon, through the REAL game code (real bullets, pellets, grenade, flames, chomp, roots), so the styles in
-   src/game/deathStyle.js can be judged before they go into the game. */
-if (__DEATH_LAB__) {
-  const st = document.createElement('style'); st.textContent = `#dlab{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:20;display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;align-items:center;max-width:96vw;padding:10px 14px;border-radius:16px;background:rgba(14,22,24,.88);border:1px solid #2c3d42;font:600 13px Fredoka,system-ui,sans-serif;color:#e9f1ee}
-#dlab .g{display:flex;gap:5px;align-items:center;flex-wrap:wrap} #dlab .l{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#9bb0b0} #dlab button{font:inherit;padding:7px 11px;border-radius:9px;border:1px solid #2c3d42;background:#1d2a2e;color:#e9f1ee;cursor:pointer} #dlab button[aria-pressed=true]{background:#ff6fb1;color:#2a0f1d;border-color:#ff6fb1} #dlab #dname{width:100%;text-align:center;font-size:12px;color:#ffd23f}`;
-  document.head.appendChild(st);
-  const bar = document.createElement('div'); bar.id = 'dlab';
-  const TIERS = [['small', 'Minifurry'], ['mid', 'Furry'], ['big', 'Giant Furry'], ['hot', 'Firefurry']];
-  bar.innerHTML = '<div id="dname"></div><div class="g"><span class="l">Enemy</span>' + TIERS.map(([k, n]) => `<button data-t="${k}">${n}</button>`).join('') + '</div><div class="g"><span class="l">Killed by</span>' + KILLERS.map(k => `<button data-k="${k}">${KILLER_NAMES[k]}</button>`).join('') + '</div><div class="g"><button id="dPlay">Replay</button><button id="dSlow" aria-pressed="false">Slow-mo</button><button id="dAuto" aria-pressed="true">Auto-repeat</button><button id="dOff" aria-pressed="false">Old single style</button></div>';
-  document.body.appendChild(bar);
-  const sel = { t: 'mid', k: 'bullet' }; let auto = true, old = false, timer = null, fireIv = null, fireT = null;
-  const HERO = { flame: 2, chomp: 0, roots: 1 };
-  function refresh() { bar.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === sel.t)); bar.querySelectorAll('[data-k]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === sel.k)); const S = deathStyle(sel.t === 'hot' ? 'small' : sel.t, sel.k, { fiery: sel.t === 'hot', enabled: !old }); $('#dname').textContent = (old ? 'Old single style' : S.name) + (sel.t === 'mid' && !old ? ' (it is hit 3 times; each hit sheds a Minifurry)' : ''); }
-  function play() {
-    clearTimeout(timer); clearTimeout(fireT); clearInterval(fireIv); labFire = false; if (mode !== 'play') setMode('play'); tutorial.cancel();
-    const k = sel.k, hi = HERO[k] ?? 0; choose(hi); heroes.forEach((h, j) => h.setVisible(j === hi));
-    for (const c of critters) { views.get(c)?.dispose(); views.delete(c); } critters.length = 0; syncTargets(); director.reset(); grenades.clear(); pellets.clear(); flame.clear(); fx.reset(); loadout.reset(); beastMode.reset(); camp.reset(); pulseState.t = undefined;
-    player.x = SPAWN.x; player.y = SPAWN.y; player.v.x = player.v.y = 0; player.kb.x = player.kb.y = 0; player.aimX = 0; player.aimY = -1; player.hasAim = true; Object.assign(snap, { fire: false, mouseAim: false }); snap.aim.x = 0; snap.aim.y = -1; snap.aim.mag = 1; snap.move.x = snap.move.y = snap.move.mag = 0;
-    heroes[hi].snapAim(player.x, player.y, Math.PI); spawner.begin(1, 4, player);
-    const dist = k === 'grenade' ? 9.3 : k === 'chomp' ? 1.1 : k === 'roots' ? 3 : k === 'flame' ? 3.5 : 5;
-    const c = sel.t === 'hot' ? spawner.hot(player, RULES.camp.spawn)[0] : spawner.spawn(sel.t, player)[0]; addCritter(c); c.x = player.x; c.y = player.y - dist; c.state = 'chase'; c.alive = true; c.speed = 0; c.warnT = 0; c.hp = c.maxHp = sel.t === 'mid' && k === 'bullet' ? 25 : k === 'flame' ? 24 : k === 'chomp' || k === 'roots' ? 20 : 1; syncTargets();
-    if (k === 'grenade') for (const [ox, oy, away] of [[1.5, 0.6], [-1.6, -0.5], [0.4, -1.8], [-0.7, 1.7], [4.6, 0, true]]) { const e = spawner.spawn(sel.t === 'hot' ? 'small' : sel.t, player)[0]; addCritter(e); e.x = c.x + ox; e.y = c.y + oy; e.state = 'chase'; e.alive = true; e.speed = 0; e.warnT = 0; e.hp = e.maxHp = 1; }      // a ring of others round the blast: those inside the radius die with it, the one far out survives
-    if (k === 'flame' || k === 'chomp' || k === 'roots') beastMode.start({ forever: true });
-    if (k === 'shotgun') loadout.give('shotgun'); if (k === 'grenade') loadout.give('launcher');
-    const shoots = k === 'bullet' || k === 'shotgun' || k === 'grenade' || k === 'flame';
-    fireT = setTimeout(() => { if (shoots) labFire = true; const t0 = performance.now(); fireIv = setInterval(() => { if (!c.alive || performance.now() - t0 > 3000 || k === 'grenade' && performance.now() - t0 > 400) { labFire = false; clearInterval(fireIv); } }, 30); }, 450);      // hold the trigger until it is dead (the grenade: one shot)
-    if (auto) timer = setTimeout(play, 4200 * (labSlow < 1 ? 2 : 1));
-    refresh();
-  }
-  bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.t) sel.t = b.dataset.t; else if (b.dataset.k) sel.k = b.dataset.k; else if (b.id === 'dSlow') { labSlow = labSlow < 1 ? 1 : 0.3; b.setAttribute('aria-pressed', labSlow < 1); return; } else if (b.id === 'dAuto') { auto = !auto; b.setAttribute('aria-pressed', auto); if (!auto) clearTimeout(timer); return; } else if (b.id === 'dOff') { old = !old; DEATH_STYLES = !old; b.setAttribute('aria-pressed', old); } play(); });
-  window.__deathLab = { damageAs(c, killer) { hurtTarget(c, 1e6, 0, -1, { killer }); }, play, sel, fire(v) { labFire = !!v; }, stopAuto() { auto = false; clearTimeout(timer); } };
-  refresh(); startFocus(); setMode('play'); tutorial.cancel(); setTimeout(play, 600);
-}

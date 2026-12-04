@@ -22,7 +22,7 @@ assert.equal(sg.weapon, 'shotgun'); assert.ok(sg.maxPellets >= 5, 'a blast of pe
 
 // grenade launcher: bursts at its fixed range and hurts what is there
 await setup();
-const gl = await run(() => { const H = __hero, C = H.critters[0]?.constructor; H.loadout.give('launcher'); const S = H.weaponStats('launcher', 1);
+const gl = await run(() => { const H = __hero, C = H.critters[0]?.constructor; H.loadout.give('launcher'); const S = H.weaponStats('launcher', 1); H.setLob(S.range);
   const mk = (y) => { const c = new (H.critters.constructor === Array ? Object : Object)(); return c; };
   const T = H.targets.find(t => t.kind !== 'critter'); Object.assign(T, { x: 0, y: S.range + 1.2, alive: true, hp: 200, maxHp: 200, respawnT: 1e9 }); const hp0 = T.hp;
   H.snap.fire = true; let blastAt = null; H.simStep(1 / 120); H.snap.fire = false; const gr = H.grenades.list[0]; const flying = !!gr;
@@ -30,9 +30,16 @@ const gl = await run(() => { const H = __hero, C = H.critters[0]?.constructor; H
   return { flying, hurt: hp0 - T.hp, left: H.grenades.list.length, hp0, range: S.range }; });
 assert.ok(gl.flying, 'the shot is a grenade in the air'); assert.equal(gl.left, 0, 'it burst'); assert.ok(gl.hurt > 10, 'the burst hurt what was near the landing spot: ' + gl.hurt); ok('grenade launcher: lands at its range and hurts (' + Math.round(gl.hurt) + ')');
 
+// the landing distance is under the player's control: the ring, Q / E, and a grenade that comes down where the ring was
+await setup();
+const lob = await run(() => { const H = __hero; H.loadout.give('launcher'); H.setLob(6); H.input.keys.add('KeyE'); for (let i = 0; i < 120; i++) H.simStep(1 / 120); H.input.keys.delete('KeyE'); const up = H.getLob();
+  H.input.keys.add('KeyQ'); for (let i = 0; i < 480; i++) H.simStep(1 / 120); H.input.keys.delete('KeyQ'); const down = H.getLob();
+  H.setLob(5); H.snap.fire = true; H.simStep(1 / 120); H.snap.fire = false; const g = H.grenades.list[0]; return { up, down, range: g && g.range }; });
+assert.ok(lob.up > 6.5, 'E lengthens it: ' + lob.up); assert.ok(lob.down <= 2.6, 'Q shortens it to the minimum: ' + lob.down); assert.ok(lob.range && lob.range > 3 && lob.range < 5, 'the grenade is lobbed the distance that was set (5 from the hero): ' + lob.range); ok('grenade distance: E longer, Q shorter, lands where set');
+
 // a grenade flies OVER something close in front of it
 await setup();
-const over = await run(() => { const H = __hero; H.loadout.give('launcher'); const T = H.targets.find(t => t.kind !== 'critter'); Object.assign(T, { x: 0, y: 3, alive: true, hp: 200, maxHp: 200, respawnT: 1e9 });
+const over = await run(() => { const H = __hero; H.loadout.give('launcher'); H.setLob(9.5); const T = H.targets.find(t => t.kind !== 'critter'); Object.assign(T, { x: 0, y: 3, alive: true, hp: 200, maxHp: 200, respawnT: 1e9 });
   H.snap.fire = true; H.simStep(1 / 120); H.snap.fire = false; for (let i = 0; i < 120 * 2; i++) H.simStep(1 / 120); return 200 - T.hp; });
 assert.ok(over < 5, 'a target right in front is out of the burst: ' + over); ok('launcher: fixed range (something close is not hit)');
 

@@ -79,7 +79,7 @@ export function createHud(camera) {
       put('hero', hero, k => { const h = HEROES[k] || HEROES.gumdrop; el.hpbar.dataset.hero = k; el.hpName.textContent = h.name; el.hpPic.src = h.pic; });
       put('beast', !!beast?.active && playing, on => { el.hpbar.classList.toggle('beast', on); });      // the icon burns for as long as the beast lasts, and only while a run is being played
       put('smgShown', !!special?.id, on => { el.smg.style.display = on ? 'block' : 'none'; });
-      if (special?.id) { put('smgName', special.id, n => { el.smg.querySelector('span').textContent = n.replace('shotgun', 'SHOTGUN').replace('launcher', 'LAUNCHER').replace('+', ' + '); }); put('smgAmmo', Math.round(special.frac * 100), v => { el.smgFill.style.width = v + '%'; }); }
+      if (special?.id) { put('smgName', special.id + (special.id.includes('launcher') ? ' ' + special.lob + ' ' + special.hint : ''), n => { el.smg.querySelector('span').textContent = n.replace('shotgun', 'SHOTGUN').replace('launcher', 'LAUNCHER').replace('+', ' + ').replace(/ (\d+) (.*)$/, (m, d, hint) => ' · distance ' + d + ' (' + hint + ')'); }); put('smgAmmo', Math.round(special.frac * 100), v => { el.smgFill.style.width = v + '%'; }); }
       const target = score.state.points; shown += (target - shown) * Math.min(1, dt * 12); if (Math.abs(target - shown) < 1) shown = target;      // the number rolls up to the real score
       put('points', Math.round(shown), p => { el.score.textContent = p.toLocaleString(); if (p > 0) { el.scoreBox.classList.add('pop'); setTimeout(() => el.scoreBox.classList.remove('pop'), 120); } });
       put('combo', score.state.chain >= 2 ? `x${score.mult} · ${score.state.chain} chain` : '', c => { el.combo.textContent = c; });

@@ -22,3 +22,7 @@ Preview only: `dist/death-lab.html` (`__DEATH_STYLES__`); the normal game keeps 
   - Flamethrower: the body turns black, sways, then crumbles from the top down into sand (a clipping plane sinks through it, grains fall, a sand pile is left).
   - Chomp (Gumdrop) and roots (Sprout) keep their own: eaten / dragged under.
 - Lab: the grenade replay puts a ring of other critters round the blast (those inside die, one far out survives).
+
+## Approved and in the game (Iteration 15)
+- The new death styles are ON in the normal build (`__DEATH_STYLES__` is true in `tools/build.mjs`); the death-lab build, its UI code and its test were removed.
+- **Grenade distance is now the player's to set** (`lobDist`, `lobTarget`, `lobUpdate` in `src/hero/main.js`): the grenade comes down where an orange ring on the ground shows, and the ring is as big as the blast. Controller: **LB shorter / RB longer** (D-pad down / up work too). Keyboard: **Q / E**. Mouse: the cursor sets it. Default 6, from 2.5 up to the launcher's range (9.5). The HUD bar under the portrait shows `LAUNCHER · distance N (LB / RB)`. Test: `tests/browser/weapons.mjs`.
