@@ -34,13 +34,6 @@ const glowTexture = () => paintCanvas(128, 128, (g, w, h) => { const s = g.creat
 
 function marshmallow(d, fx, hero) {
   const cube = d.body.children[0], toast = overlay(cube, selfLit(toastTexture()), 1.014);
-  // on fire: the flames of the supplied bonfire model, in a few clusters round the cube (on top, the two top corners, the sides and the back)
-  const fire = hero.assets?.bonfire, spots = [[0, 1.42, 0.1, 0.30, 0], [-0.5, 1.36, -0.3, 0.22, 2.1], [0.5, 1.36, -0.28, 0.23, 4.2], [-0.76, 0.78, 0.15, 0.2, 1.3], [0.76, 0.78, 0.17, 0.2, 3.4], [0, 0.85, -0.78, 0.24, 5.5], [0, 0.55, 0.8, 0.16, 6.1]];
-  const blaze = spots.map(([x, y, z, k, ph]) => {
-    if (!fire) return null;
-    const g = new THREE.Group(), inner = fire.clone(true), mats = []; inner.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.depthWrite = false; o.material.fog = false; o.frustumCulled = false; mats.push(o.material); } });
-    inner.position.y = 0.4; g.add(inner); g.position.set(x, y, z); g.visible = false; g.rotation.z = x * 0.35; d.body.add(g); return { g, mats, k, ph };      // the model's round fire ball is sunk into the body so only the licking tongues show
-  });
   const ant = d.accessory;
   return {
     size: 1.25,
@@ -48,12 +41,6 @@ function marshmallow(d, fx, hero) {
       const bc = sat(b), live = bc > 0.02;
       toast.visible = live; toast.material.opacity = bc * (warn ? 0.7 + 0.3 * Math.sin(t * 16) : 1);
       d.body.scale.set(1 + 0.05 * bc * Math.sin(t * 7), 1 + 0.06 * bc * Math.sin(t * 7 + 1), 1 + 0.05 * bc * Math.sin(t * 7));       // puffing up, like it is cooking
-      for (const f of blaze) {
-        if (!f) continue; f.g.visible = live; if (!live) continue;
-        const flick = warn ? 0.25 + 0.75 * Math.abs(Math.sin(t * 15 + f.ph)) : 1, s = f.k * ease(bc) * flick;           // sputters when it is about to go out
-        f.g.scale.set(s * (1 + 0.07 * Math.sin(t * 7 + f.ph)), s * (1 + 0.14 * Math.sin(t * 9.5 + f.ph * 1.7)), s * (1 + 0.07 * Math.sin(t * 6 + f.ph)));
-        f.g.rotation.y = t * 0.9 + f.ph; f.g.rotation.x = Math.sin(t * 4.3 + f.ph) * 0.1; for (const m of f.mats) m.opacity = sat(bc * 1.3);
-      }
       if (ant) ant.rotation.z += Math.sin(t * 20) * 0.02 * bc;                                   // the antenna shivers in the heat
     },
   };

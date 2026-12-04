@@ -4,7 +4,6 @@ import meta from '../assets/hero_rig.json';
 import smgGlb from '../assets/weapons/stylized_smg_mac10.glb';
 import launcherGlb from '../assets/weapons/launcher.glb';
 import flamethrowerGlb from '../assets/weapons/flamethrower.glb';
-import bonfireGlb from '../assets/fx/bonfire_flames.glb';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -18,8 +17,7 @@ export async function loadRig() {
   let smg = null; try { smg = (await new GLTFLoader().parseAsync(smgGlb.buffer.slice(smgGlb.byteOffset, smgGlb.byteOffset + smgGlb.byteLength), '')).scene; } catch (e) { console.warn('SMG model not loaded', e); }
   const launcher = (await new GLTFLoader().parseAsync(launcherGlb.buffer.slice(launcherGlb.byteOffset, launcherGlb.byteOffset + launcherGlb.byteLength), '')).scene;      // the crate grenade launcher, from the supplied pack
   const flamethrower = (await new GLTFLoader().parseAsync(flamethrowerGlb.buffer.slice(flamethrowerGlb.byteOffset, flamethrowerGlb.byteOffset + flamethrowerGlb.byteLength), '')).scene;      // Marshmallow's beast weapon, supplied
-  const bonfire = (await new GLTFLoader().parseAsync(bonfireGlb.buffer.slice(bonfireGlb.byteOffset, bonfireGlb.byteOffset + bonfireGlb.byteLength), '')).scene;      // the flames of the supplied bonfire model (tools/prune-glb.py): Marshmallow's beast mode sets him on fire with them
-  return { scene: gltf.scene, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])), meta, smg, launcher, flamethrower, bonfire };
+  return { scene: gltf.scene, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])), meta, smg, launcher, flamethrower };
 }
 
 /** One independent copy of the rig for a hero. The sleeve takes the design's colour; everything else keeps the authored colours. */
