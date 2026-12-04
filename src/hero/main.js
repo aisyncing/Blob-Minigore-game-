@@ -74,10 +74,10 @@ const heroes = DESIGNS.map(d => new Hero(d, stage, fx, rig));
 const clovers = createClovers(), beastMode = createBeast(), cloverView = createCloverView(stage.scene);   // Iteration 6: dropped clovers, the meter and beast mode (src/game/clovers.js)
 const loadout = createLoadout(), crates = createCrates(), crateView = createCrateView(stage.scene, rig), pulseState = {};   // the crate weapons in hand, airdrops, the root pulse's timer
 const camp = createCamp(); let campRing = 0; const autoGate = createAutoGate(RULES.aim.auto);          // standing still is punished (src/game/camp.js); the gate: Auto-aim is only on while you move
-const flame = __FIRE__ ? createFlame(stage.scene, stage.camera) : null;          // the realistic flamethrower (docs/flamethrower-research.md, option D): only in the preview build until it is approved
+const flame = createFlame(stage.scene, stage.camera);          // the realistic flamethrower (docs/flamethrower-research.md, option D)
 const grenades = new GrenadeSim(), grenadeView = createGrenadeView(stage.scene);
 let wasBeast = false;
-const cheats = __FIRE__ || /[?&]beast/.test(location.search); let prevY = false;   // ?beast keeps the B key / controller Y shortcut that starts beast mode by hand
+const cheats = /[?&]beast/.test(location.search); let prevY = false;   // ?beast keeps the B key / controller Y shortcut that starts beast mode by hand
 let selected = 0, mode = 'compare';
 const turntable = createTurntable({ scene: stage.scene, camera: stage.camera, heroes, labels: $('#turntableNames') });
 
@@ -147,7 +147,7 @@ function clearCritters() { for (const c of critters) { views.get(c)?.dispose(); 
 function setDummies(on) { for (const t of dummies) { t.alive = on; t.hp = t.maxHp; t.respawnT = on ? 2.5 : 1e9; t.deadFor = 0; views.get(t).group.visible = on; if (on) views.get(t).respawn(); } }
 function resetPlayer() { player.x = SPAWN.x; player.y = SPAWN.y; player.v.x = player.v.y = 0; player.kb.x = player.kb.y = 0; player.speed = 0; gun.reset(); pellets.clear(); }
 function startRun() {
-  beastMode.reset(); clovers.reset(); cloverView.clear(); loadout.reset(); camp.reset(); flame?.clear(); grenades.clear(); grenadeView.clear(); crates.reset(); crateView.clear(); director.setSurge(false); wasBeast = false;
+  beastMode.reset(); clovers.reset(); cloverView.clear(); loadout.reset(); camp.reset(); flame.clear(); grenades.clear(); grenadeView.clear(); crates.reset(); crateView.clear(); director.setSurge(false); wasBeast = false;
   clearCritters(); spawner.halos.length = 0; director.reset(); health.reset(); score.reset(); run.state = run.mode === 'run' ? 'playing' : 'idle'; run.overT = 0; run.time = 0; hud.reset();
   resetPlayer(); pauseT = 0;
   tutorial.cancel(); if (run.mode === 'run' && !tutorialOff) tutorial.begin();      // a run that is still in the lesson starts it over; a finished lesson stays finished
@@ -200,16 +200,16 @@ function hurtTarget(t, amount, dx, dy, { knock = 0 } = {}) {
   if (r.killed) { stats.kills++; v.kill(); audio.sfx.pop(); haptics.hit(true, smart()); if (t.kind === 'critter') critterDied(t); else dummyDied(t); }
   return r;
 }
-function flameStep(h) {                                       // Marshmallow's beast: the flamethrower. Damage here; the flames themselves (src/engine/flame.js) are only drawn in the preview build until approved
+function flameStep(h) {                                       // Marshmallow's beast: the flamethrower. Damage here; the flames themselves are src/engine/flame.js
   const R = RULES.powers.flame, ax = player.aimX, ay = player.aimY;
   for (const hit of flameHits(player, { x: ax, y: ay }, targets, h)) { hurtTarget(hit.t, hit.amount, hit.dx, hit.dy); if (hit.t.kind === 'critter' && hit.t.alive) hit.t.burnT = R.burn; }       // anything in the cone takes damage and keeps taking a little for a moment
-  if (__FIRE__) { const hero = heroes[selected]; hero.snapAim(player.x, player.y, Math.atan2(ax, ay)); hero.muzzleWorld(_m); flame.fire(_m.x, _m.z, ax, ay, h, { range: R.range, half: R.half }); }
+  const hero = heroes[selected]; hero.snapAim(player.x, player.y, Math.atan2(ax, ay)); hero.muzzleWorld(_m); flame.fire(_m.x, _m.z, ax, ay, h, { range: R.range, half: R.half });      // the stream starts at the muzzle of the flamethrower in Marshmallow's hands
 }
-/** the damage that lingers after the stream moves on, and (preview build) the small flames and the charring on what is burning */
+/** the damage that lingers after the stream moves on, and the small flames and the charring on what is burning */
 function burnStep(h) {
   for (const c of critters) {
     const burning = c.burnT > 0 && c.alive;
-    if (__FIRE__) { const v = views.get(c); if (v) v.burnOn = burning; if (burning) flame.burning(c.x, c.y, c.r, h); }
+    const v = views.get(c); if (v) v.burnOn = burning; if (burning) flame.burning(c.x, c.y, c.r, h);
     if (!burning) continue; c.burnT -= h; hurtTarget(c, RULES.powers.flame.burnDps * h, 0, 0);
   }
 }
@@ -348,7 +348,7 @@ function simStep(h) {
   prevFire = snap.fire;
   const reloadKey = input.keys.has('KeyR') || !!snap.buttons[2]?.pressed;
   const hero = heroes[selected], flaming = beastMode.active && hero.key === 'marshmallow' && run.state === 'playing', crateOn = loadout.active && !flaming && run.state === 'playing';
-  hero.setLoadout(crateOn ? loadout.kinds : []);              // crate guns are in hand while they have rounds; the flamethrower beats them while rampaging; otherwise the machine gun
+  hero.setLoadout(flaming ? ['flamethrower'] : crateOn ? loadout.kinds : []);              // crate guns are in hand while they have rounds; the flamethrower beats them while rampaging; otherwise the machine gun
   if (crateOn) { for (const shot of loadout.update(h, snap.fire)) shootCrate(shot); } else loadout.update(h, false);
   grenades.step(h, arena.world, grenadeBlast);
   if (flaming && snap.fire) flameStep(h);
@@ -414,11 +414,11 @@ function choose(i) {
 // the button always names the hero that is selected right now, however it was selected (turntable, 1/2/3, controller)
 function updateModeButton() { $('#bMode').textContent = mode === 'compare' ? `Play as ${heroes[selected].d.name}` : 'Compare designs'; }
 function setMode(m) {
-  beastMode.reset(); clovers.reset(); cloverView.clear(); loadout.reset(); camp.reset(); flame?.clear(); grenades.clear(); grenadeView.clear(); crates.reset(); crateView.clear(); director.setSurge(false); wasBeast = false; const was = mode; mode = m; updateModeButton();
+  beastMode.reset(); clovers.reset(); cloverView.clear(); loadout.reset(); camp.reset(); flame.clear(); grenades.clear(); grenadeView.clear(); crates.reset(); crateView.clear(); director.setSurge(false); wasBeast = false; const was = mode; mode = m; updateModeButton();
   if (was === 'compare' && m === 'play') haptics.menuConfirm();   // confirms the pick: a two soft taps
   arena.setVisible(m === 'play'); turntable.setVisible(m === 'compare'); shotViz.setVisible(m === 'play');
   heroes.forEach((h, k) => { h.setVisible(m === 'compare' || k === selected); h.reloadPrev = -1; });
-  if (m === 'play') { resetPlayer(); turntable.release(); startRun(); if (__FIRE__ && heroes[selected].key === 'marshmallow') beastMode.start({ forever: true }); }      // (preview build: Marshmallow starts already in beast mode so the flamethrower can be seen at once)
+  if (m === 'play') { resetPlayer(); turntable.release(); startRun(); }
   if (m === 'compare') { tutorial.cancel(); clearCritters(); run.state = 'idle'; hud.hideOver(); setDummies(true); }
   document.body.classList.toggle('in-run', m === 'play');
   if (m === 'compare') $('#panel').classList.add('collapsed');            // the tuning panel only opens when asked for
@@ -515,7 +515,7 @@ function frame(now) {
     if (run.state === 'over' && run.overT > 3.2) setMode('compare');                                              // no game-over screen: after a moment you are back on the home screen with your result
     heroes[selected].root.visible = !inRun || !(health.invulnerable && run.state === 'playing' && Math.floor(clock * 14) % 2 === 0);      // the hero flickers while it cannot be hurt
   }
-  fx.update(dt); if (__FIRE__) flame.update(dt, stage.renderer.domElement.height / (2 * Math.tan(stage.camera.fov * Math.PI / 360))); camera.update(Math.max(realDt, 1e-4), mode, { player, P, mouseAim: snap.mouseAim, mouse: input.mouse, aimMag: snap.aim.mag }); stage.render();
+  fx.update(dt); flame.update(dt, stage.renderer.domElement.height / (2 * Math.tan(stage.camera.fov * Math.PI / 360))); camera.update(Math.max(realDt, 1e-4), mode, { player, P, mouseAim: snap.mouseAim, mouse: input.mouse, aimMag: snap.aim.mag }); stage.render();
   if ((now / 100 | 0) !== ((now - raw) / 100 | 0)) panel.diag();
   requestAnimationFrame(frame);
 }

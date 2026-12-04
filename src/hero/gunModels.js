@@ -42,3 +42,14 @@ export function buildLauncher(asset) {
   body.position.set(0, -gy - 0.0, -gz);
   return wrap([body], new THREE.Vector3(0, 0, bb.max.z * k - gz), GRIP.z + bb.max.z * k - gz, 0.14, 0.18);
 }
+
+const FLAMETHROWER = { length: 1.6, grip: { y: 45, z: 150 }, muzzle: { y: 100, z: -214 } };      // the file is ~484 units long with the muzzle toward -z; these are points in file units: where the hand holds the pistol grip, and the front of the barrel where the fire comes out
+/** The supplied flamethrower (src/assets/weapons/flamethrower.glb): a pistol grip, a barrel with a perforated muzzle, and a red fuel tank slung under it. It is turned to face +z like the other guns. */
+export function buildFlamethrower(asset) {
+  asset.updateMatrixWorld(true);
+  const k = FLAMETHROWER.length / 484, body = new THREE.Group();
+  asset.traverse(o => { if (!o.isMesh) return; const m = new THREE.Mesh(o.geometry, toon(o.material.color.clone(), {})); m.castShadow = true; m.matrixAutoUpdate = false; m.matrix.copy(o.matrixWorld); body.add(m); });
+  body.rotation.y = Math.PI; body.scale.setScalar(k); body.position.set(0, -FLAMETHROWER.grip.y * k, FLAMETHROWER.grip.z * k);      // the grip point sits on the hand
+  const my = (FLAMETHROWER.muzzle.y - FLAMETHROWER.grip.y) * k, mz = (-FLAMETHROWER.muzzle.z + FLAMETHROWER.grip.z) * k;
+  return wrap([body], new THREE.Vector3(0, my, mz), GRIP.z + mz, 0.08, 0.06);
+}

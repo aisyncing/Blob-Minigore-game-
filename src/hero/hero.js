@@ -12,7 +12,7 @@ import { reloadPose, crossed } from './reload.js';
 import { toon, clamp, R2 } from '../engine/stage.js';
 import { createBeast } from './beast.js';
 import { buildSmg, torsoToGunRoot } from './smgModel.js';
-import { buildShotgun, buildLauncher } from './gunModels.js';
+import { buildShotgun, buildLauncher, buildFlamethrower } from './gunModels.js';
 
 const _v = new THREE.Vector3();
 const SIDE_X = 0.52;     // the gun is carried at the character's right side, this far out from the middle (it used to point straight at the face)
@@ -36,7 +36,7 @@ export class Hero {
     // the guns ride on the rig's gun bone in torso space. Two sets, one per hand: the right-hand set sits where the authored right hand is, the left-hand set is the same
     // spot mirrored to the character's other side (only used when two crate weapons are held at once: dual wield). The machine gun (the supplied MAC-10 model) is in hand
     // whenever no crate weapon is.
-    const makeSet = () => ({ mg: buildSmg(rig.smg), shotgun: buildShotgun(rig.scene), launcher: buildLauncher(rig.launcher) });
+    const makeSet = () => ({ mg: buildSmg(rig.smg), shotgun: buildShotgun(rig.scene), launcher: buildLauncher(rig.launcher), flamethrower: buildFlamethrower(rig.flamethrower) });
     this.set = [makeSet(), makeSet()]; this.hands = ['mg', null]; this.weapon = 'mg'; this.fireT = 99; this.wReload = 0;
     const gunRoot = this.rig.getObjectByName('gunRoot');
     this.set.forEach((gs, side) => Object.values(gs).forEach(g => {
