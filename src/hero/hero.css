@@ -88,7 +88,7 @@ body:not(.in-run) #hud,body:not(.in-run) #arrows,body:not(.in-run) #pins,body:no
 #over h2{margin:0 0 8px;font-size:34px;letter-spacing:0;text-transform:none;color:var(--ink)} #over p{margin:4px 0;font-size:15px} #over small{display:block;margin-top:10px;color:var(--dim)} #over b{background:var(--ink);color:#122;border-radius:5px;padding:0 6px;font-size:11px}
 body.practice #hud{display:none}
 /* the wave and the score, top centre, always on screen while you play: white, the game's own font, a dark outline so they read on any ground */
-#hud{top:max(10px,env(safe-area-inset-top,0px));gap:0}
+#hud{top:max(20px,calc(env(safe-area-inset-top,0px) + 12px));gap:0}
 #waveV,#scoreBox{color:#fff;font-weight:700;-webkit-text-stroke:5px var(--ink2,#17323a);paint-order:stroke fill;text-shadow:0 4px 0 rgba(23,50,58,.9);line-height:1.05}
 #waveV{font-size:34px;letter-spacing:.06em;text-transform:uppercase;transition:transform .2s} #waveV.horde{color:#ff8d7e;animation:hordePulse .8s ease-in-out infinite alternate}
 #scoreBox{display:flex;gap:10px;align-items:baseline;font-variant-numeric:tabular-nums;margin-top:2px}
@@ -152,7 +152,7 @@ body.in-run #top, body.in-run #hint, body.in-run #ammo, body.in-run #panel, body
 #vig.low { box-shadow: inset 0 0 150px 30px rgba(255, 40, 70, .26); }
 #vig.low.hurt { box-shadow: inset 0 0 160px 50px rgba(255, 40, 70, .55); }
 #runLine { position: fixed; left: 50%; top: max(62px, 9%); transform: translateX(-50%); display: none; z-index: 4; pointer-events: none; color: #fff; font-weight: 700; font-size: 15px; letter-spacing: .02em; text-shadow: 0 2px 8px rgba(0,0,0,.7); padding: 6px 14px; border-radius: 999px; background: rgba(15,25,28,.55); }
-body.mode-compare #runLine:not(:empty) { display: block; }
+body.mode-compare #runLine.has { display: block; }
 /* health bar: the hero's portrait in a rounded diamond, the name, and a jelly bar that drains smoothly, leaves a pale trail, shakes on a hit, pulses when low, turns gold (and the icon catches fire) in beast mode */
 /* ---------- the bar ---------- */
 #hpbar{--cream:#fff6e8; --ink:#17323a; --gold:#ffd23f; --s:1.15; --c:#5fe28a; --f:1; --ring:#ff6fb1; display:none; position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:max(54px,calc(env(safe-area-inset-top,0px) + 44px));z-index:3;
@@ -225,8 +225,22 @@ button{font-size:12px} button.big{font-size:16px;letter-spacing:.1em} #top butto
 .name{font-size:1.7em} .tname{font-size:28px;text-transform:none}
 #waveV{font-size:38px;letter-spacing:.07em} #scoreV{font-size:34px} #banner b{letter-spacing:.05em}
 #scoreBox small,#tutorial .cap,#smgBar span,#pins .pin small,.beastTag,#comboV{font-family:var(--deco);font-weight:700}
-#tutorial .sub,#hint,.hint,.conn small,#runLine,#over p,#over small,.stat,.diag,.go span,#goHint,details>div.hint{font-family:var(--type);font-weight:400;letter-spacing:.02em}
-#banner small,#overBest{font-family:var(--hand);font-weight:700;letter-spacing:.01em}
-#banner small{font-size:clamp(24px,3.6vw,38px)} #overBest{font-size:28px;color:var(--gold)} #over p{font-size:14px}
+#tutorial .sub,#hint,.hint,.conn small,#over p,#over small,.stat,.diag,.go span,#goHint,details>div.hint{font-family:var(--type);font-weight:400;letter-spacing:.02em}
+#banner small,.rs-best{font-family:var(--hand);font-weight:700;letter-spacing:.01em}
+#banner small{font-size:clamp(24px,3.6vw,38px)} #over p{font-size:14px}
 #tutorial .sub{font-size:12px;line-height:1.25}
 @media (max-width:640px){ .setup h1{font-size:34px} #waveV{font-size:28px} #scoreV{font-size:26px} }
+
+/* the result of a run: a small expedition poster. Used on the home screen (last run) and on the game-over card */
+#runLine{top:max(58px,8%);padding:12px 26px 10px;border-radius:6px;background:linear-gradient(rgba(34,24,14,.9),rgba(20,14,9,.9));border:2px solid #e9d39b;box-shadow:0 0 0 4px rgba(20,14,9,.9),0 0 0 6px rgba(233,211,155,.55),0 12px 30px rgba(0,0,0,.55);text-align:center;font-weight:400;text-shadow:none}
+#runLine h4{margin:0 0 6px;font-family:var(--deco);font-weight:700;font-size:12px;letter-spacing:.34em;text-transform:uppercase;color:var(--gold);display:flex;align-items:center;gap:12px}
+#runLine h4::before,#runLine h4::after{content:"";flex:1;height:2px;background:linear-gradient(90deg,transparent,var(--gold));opacity:.8} #runLine h4::after{transform:scaleX(-1)}
+.rs{display:flex;justify-content:center;align-items:flex-end}
+.rs-cell{padding:0 20px;text-align:center;border-left:2px solid rgba(233,211,155,.35)} .rs-cell:first-child{border-left:0}
+.rs-cell small{display:block;font-family:var(--deco);font-weight:700;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:#e9d39b;margin-bottom:2px}
+.rs-cell .v{display:block;font-family:var(--display);font-weight:400;font-size:38px;line-height:1;color:#fff;letter-spacing:.03em;-webkit-text-stroke:5px #2a1a0c;paint-order:stroke fill;text-shadow:0 4px 0 #2a1a0c;font-variant-numeric:tabular-nums}
+.rs-cell.big .v{font-size:54px;color:#ffd23f;-webkit-text-stroke:6px #2a1a0c;paint-order:stroke fill;text-shadow:0 5px 0 #2a1a0c}
+.rs-best{margin-top:8px;font-size:28px;color:var(--gold);line-height:1;text-shadow:0 2px 0 #2a1a0c}
+#over .box{padding:20px 30px 18px} #over #overStats{margin:2px 0 4px}
+@media (max-width:640px){ .rs-cell{padding:0 10px} .rs-cell .v{font-size:28px} .rs-cell.big .v{font-size:38px} #runLine{padding:10px 14px 8px} }
+#runLine .rs-cell small,#over .rs-cell small{font-family:var(--deco);font-size:11px;line-height:1;letter-spacing:.3em;color:#e9d39b;margin:0 0 8px;font-weight:700}

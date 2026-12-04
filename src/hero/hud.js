@@ -14,9 +14,15 @@ const HEART = '<svg viewBox="0 0 24 22" width="26" height="24"><path d="M12 21C5
 const ARROWS = 14, PINS = 3;
 const CRATE_ICON = '<svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4zM5 8.3v7.4l6 2.7v-7.4zm14 0l-6 2.7v7.4l6-2.7z"/></svg>';
 
+/** The result of a run as a small poster: wave, kills and points in big display type, then the best score in pen script. */
+export function resultHtml({ wave, kills, points, best, isBest }) {
+  const cell = (label, v, cls = '') => `<div class="rs-cell ${cls}"><small>${label}</small><span class="v">${v}</span></div>`;
+  return `<div class="rs">${cell('Wave', wave)}${cell('Kills', kills.toLocaleString())}${cell('Points', points.toLocaleString(), 'big')}</div><div class="rs-best">${isBest ? 'A new best score!' : 'Best score ' + best.toLocaleString()}</div>`;
+}
+
 export function createHud(camera) {
   const el = { ammo: $('#ammo'), shells: $('#shells'), reload: $('#reloadBar i'), hud: $('#hud'), arrows: $('#arrows'), hearts: $('#hearts'), score: $('#scoreV'), combo: $('#comboV'), wave: $('#waveV'),
-    banner: $('#banner'), over: $('#over'), overStats: $('#overStats'), overBest: $('#overBest'),
+    banner: $('#banner'), over: $('#over'), overStats: $('#overStats'),
     opts: [$('#bRetry'), $('#bMenu')], vig: $('#vig'), hpbar: $('#hpbar'), hpName: $('#hpbar .name'), hpPic: $('#hpbar .pic img'), hpFill: $('#hpbar .fill'), hpTrail: $('#hpbar .trail'), smg: $('#smgBar'), smgFill: $('#smgBar i'), pins: $('#pins'), scoreBox: $('#scoreBox') };
   const pinEls = Array.from({ length: PINS }, () => { const p = document.createElement('div'); p.className = 'pin'; p.innerHTML = CRATE_ICON + '<small></small>'; el.pins.appendChild(p); return { p, label: p.querySelector('small') }; });
   let shown = 0, hpPrev = null;                          // the score on screen (it rolls up to the real one), the last health seen
@@ -90,7 +96,7 @@ export function createHud(camera) {
     },
     banner(title, sub = '') { const b = el.banner; b.querySelector('b').textContent = title; b.querySelector('small').textContent = sub; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); },
     /** The game-over card: the screen edge goes red (the same red as a hit, but it stays) and two choices appear. */
-    showOver(stats, best) { el.overStats.textContent = stats; el.overBest.textContent = best; el.over.classList.add('show'); el.vig.classList.add('dead'); el.banner.classList.remove('show'); this.overSelect(0); },
+    showOver(result) { el.overStats.innerHTML = resultHtml(result); el.over.classList.add('show'); el.vig.classList.add('dead'); el.banner.classList.remove('show'); this.overSelect(0); },
     hideOver() { el.over.classList.remove('show'); el.vig.classList.remove('dead'); },
     /** Highlight one of the two game-over choices (0 = Play again, 1 = Main menu). */
     overSelect(i) { el.opts.forEach((b, k) => { b.classList.toggle('sel', k === i); b.classList.toggle('primary', k === i); }); },

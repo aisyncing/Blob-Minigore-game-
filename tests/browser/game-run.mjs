@@ -38,7 +38,7 @@ ok('shooting a big critter splits it and scores');
 
 // bites cost hearts, one at a time, then the run ends
 await page.evaluate(() => { __hero.health.state.invulnT = 0; });
-await sim(120 * 40); s = await state(); assert.equal(s.run, 'over', 'five hearts gone: game over'); assert.equal(s.hp, 0); assert.ok(/Last run: wave/.test(await page.evaluate(() => document.querySelector('#runLine').textContent)), 'the result is kept for the home screen (there is no game-over panel any more)');
+await sim(120 * 40); s = await state(); assert.equal(s.run, 'over', 'five hearts gone: game over'); assert.equal(s.hp, 0); assert.ok(/Last expedition.*Wave.*Kills.*Points/i.test(await page.evaluate(() => document.querySelector('#runLine').textContent)), 'the result is kept for the home screen (there is no game-over panel any more)');
 ok('critters bite, hearts run out, game over');
 
 // retry from the controller: A starts a fresh run, only after the short delay

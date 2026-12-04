@@ -41,7 +41,7 @@ import { Critter } from '../game/critters.js';
 import { PAGE, $ } from './page.js';
 import { createTurntable } from './turntable.js';
 import { createShotVisuals } from './shotViz.js';
-import { createHud } from './hud.js';
+import { createHud, resultHtml } from './hud.js';
 import { createHaloView } from './spawnHalo.js';
 import { createCloverView } from './cloverView.js';
 import { createCrateView } from './crateView.js';
@@ -180,8 +180,9 @@ const overPick = i => { overSel = i; hud.overSelect(i); }, overGo = i => { if (i
 function endRun() {
   run.state = 'over'; run.overT = 0; overSel = 0; audio.sfx.over(); haptics.play('hurt');
   const pts = score.state.points, isBest = pts > run.best; if (isBest) { run.best = pts; try { localStorage.setItem(bestKey, String(pts)); } catch { /* ignore */ } }
-  $('#runLine').textContent = `Last run: wave ${Math.max(1, director.state.wave)} · ${score.state.kills} kills · ${pts.toLocaleString()} points${isBest ? ' · NEW BEST' : ` · Best ${run.best.toLocaleString()}`}`; heroes[selected].root.visible = true;
-  hud.showOver(`Wave ${Math.max(1, director.state.wave)} · ${pts.toLocaleString()} points`, isBest ? 'New best!' : `Best ${run.best.toLocaleString()}`);
+  const result = { wave: Math.max(1, director.state.wave), kills: score.state.kills, points: pts, best: run.best, isBest };
+  $('#runBody').innerHTML = resultHtml(result); $('#runLine').classList.add('has'); heroes[selected].root.visible = true;
+  hud.showOver(result);
 }
 function hurtPlayer(c) {
   if (beastMode.active) return;                              // a beast cannot be hurt
