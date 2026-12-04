@@ -25,4 +25,8 @@ Preview only: `dist/death-lab.html` (`__DEATH_STYLES__`); the normal game keeps 
 
 ## Approved and in the game (Iteration 15)
 - The new death styles are ON in the normal build (`__DEATH_STYLES__` is true in `tools/build.mjs`); the death-lab build, its UI code and its test were removed.
-- **Grenade distance is now the player's to set** (`lobDist`, `lobTarget`, `lobUpdate` in `src/hero/main.js`): the grenade comes down where an orange ring on the ground shows, and the ring is as big as the blast. Controller: **LB shorter / RB longer** (D-pad down / up work too). Keyboard: **Q / E**. Mouse: the cursor sets it. Default 6, from 2.5 up to the launcher's range (9.5). The HUD bar under the portrait shows `LAUNCHER · distance N (LB / RB)`. Test: `tests/browser/weapons.mjs`.
+- **Grenade distance is now the player's to set** (`lobDist`, `lobTarget`, `lobUpdate` in `src/hero/main.js`): the grenade comes down where an orange ring on the ground shows, and the ring is as big as the blast. Controller: **L1 shorter / R1 longer** (D-pad down / up work too). Keyboard: **Q / E**. Mouse: the cursor sets it. Default 6, from 2.5 up to the launcher's range (9.5). The HUD bar under the portrait shows `LAUNCHER · distance N (LB / RB)`. Test: `tests/browser/weapons.mjs`.
+
+## Iteration 16: PS5 wording and graphics, and a real first-run lesson
+- Every on-screen mention of Xbox-style buttons is now PS5: L1 / R1 (grenade distance), L2 / R2, ✕ (Cross) to start / play again, △ for the beast shortcut. The controller picture in the tutorial is a DualSense (touchpad, PS button, symmetrical sticks, △ ○ ✕ □).
+- The lesson's shooting step (`RULES.tutorial.slowShoot` = 0.35 speed, slower than the 0.5 of the move step) now has an enemy: a small critter walks in from ~10 units, stops 5.5 units away and waits, with a gold ring pulsing round it. The step ends when it dies (`tutorial.expectKill / onEnemyDead`). The prompt says "Right stick aims at it, then pull R2".

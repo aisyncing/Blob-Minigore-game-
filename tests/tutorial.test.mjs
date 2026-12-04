@@ -52,7 +52,7 @@ test('game speed: slow while a step waits, normal in the breather and after, and
   run(t, C.moveHold + 0.05, { moveMag: 1 }); assert.equal(t.state.stage, 'gap');           // step 1 completes; speed is on its way back to 1
   assert.ok(t.timeScale > C.slow && t.timeScale < 1, 'mid-ease: ' + t.timeScale);
   run(t, C.ease + 0.05, {}); assert.equal(t.timeScale, 1, 'settles on exactly 1');
-  run(t, C.gap, {}); assert.equal(t.state.stage, 'shoot'); run(t, C.ease + 0.05, {}); assert.equal(t.timeScale, C.slow);
+  run(t, C.gap, {}); assert.equal(t.state.stage, 'shoot'); run(t, C.ease + 0.05, {}); assert.equal(t.timeScale, C.slowShoot, 'the shooting step is even slower');
   t.onShot(); run(t, C.ease + 0.05, {}); assert.equal(t.timeScale, 1);
 });
 
@@ -66,4 +66,10 @@ test('cancel restores normal speed at once and the next begin starts over; a fin
 
 test('skip finishes the lesson at normal speed', () => {
   const t = createTutorial(); t.begin(); t.skip(); assert.equal(t.state.stage, 'done'); assert.equal(t.timeScale, 1); assert.equal(t.active, false);
+});
+
+test('with a lesson enemy, step 2 only completes when that enemy dies, not at the first shot', () => {
+  const t = atShoot(); t.expectKill(); t.onShot(); assert.equal(t.state.stage, 'shoot', 'a shot alone does not finish it');
+  t.onEnemyDead(); assert.equal(t.state.stage, 'done');
+  const u = atShoot(); u.onEnemyDead(); assert.equal(u.state.stage, 'done'); const v = createTutorial(); v.begin(); v.cancel(); assert.equal(v.state.needKill, false);
 });

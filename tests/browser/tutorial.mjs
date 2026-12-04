@@ -34,10 +34,13 @@ async function start(opts) {
   await faded(page, false); c = await card(page); assert.equal(c.shown, false, 'the prompt has faded out between the steps');
   await stage(page, 'shoot'); await faded(page, true); c = await card(page); assert.ok(c.shown && c.step === 'shoot' && c.cap === 'Shoot' && c.inView && c.clearOfAmmo, 'step 2 prompt: ' + JSON.stringify(c));
   assert.equal((await S(page)).dirT, 1.5, 'wave 1 still waits for step 2');
-  await page.waitForTimeout(400); s = await S(page); assert.ok(s.scale <= 0.5, 'slow again for step 2: ' + s.scale);
+  await page.waitForTimeout(400); s = await S(page); assert.ok(s.scale <= 0.36, 'slower still for step 2: ' + s.scale);
   await pad({ axes: [0, 0, 0, 0] }); await page.waitForTimeout(100);
   await pad({ buttons: { RT: 1 } }); await page.waitForTimeout(60); await pad({ buttons: { RT: 0 } });     // a quick tap
-  await stage(page, 'done'); await faded(page, false); s = await S(page); assert.equal((await card(page)).shown, false, 'the prompt is gone once R2 is pressed');
+  await page.waitForTimeout(300); assert.equal((await S(page)).stage, 'shoot', 'one tap does not end it: there is an enemy to shoot');
+  await page.waitForFunction(() => __hero.critters.some(c => c.state === 'chase'), null, { timeout: 15000 });
+  await page.evaluate(() => { __hero.damageAs(__hero.critters.find(c => c.state === 'chase'), 'bullet'); });
+  await stage(page, 'done'); await faded(page, false); s = await S(page); assert.equal((await card(page)).shown, false, 'the prompt is gone once the enemy is shot');
   assert.equal(s.shots, shots0 + 1, 'one tap fired exactly one real shot'); assert.equal(s.scale, 1, 'back to normal speed');
   await page.waitForFunction(() => __hero.director.state.wave === 1, null, { timeout: 6000 });
   await page.evaluate(() => __hero.startRun()); s = await S(page); assert.equal(s.stage, 'done', 'a retry does not repeat the lesson'); assert.equal(s.scale, 1);
@@ -60,7 +63,10 @@ async function start(opts) {
   await page.keyboard.down('KeyD'); await stage(page, 'gap'); await page.keyboard.up('KeyD');
   await stage(page, 'shoot'); const shots0 = (await S(page)).shots;
   await page.mouse.move(700, 300); await page.mouse.down(); await page.waitForTimeout(60); await page.mouse.up();
-  await stage(page, 'done'); const s = await S(page); assert.equal(s.shots, shots0 + 1, 'one click, one shot');
+  assert.equal((await S(page)).stage, 'shoot', 'a click alone does not end the lesson: there is an enemy to shoot');
+  await page.waitForFunction(() => __hero.critters.some(c => c.state === 'chase'), null, { timeout: 15000 }); const en = await page.evaluate(() => { const c = __hero.critters.find(c => c.state === 'chase'); return { d: Math.hypot(c.x - __hero.player.x, c.y - __hero.player.y), tier: c.tier }; }); assert.ok(en.d > 4.5 && en.tier === 'small', 'a small enemy walks in from a distance: ' + JSON.stringify(en));
+  await page.evaluate(() => { __hero.damageAs(__hero.critters.find(c => c.state === 'chase'), 'bullet'); });
+  await stage(page, 'done'); const s = await S(page); assert.ok(s.shots >= shots0 + 1, 'the click fired a shot');
   assert.deepEqual(g.errors, []); await g.close();
 }
 { // a phone-sized screen: the prompt stays on screen and clear of the ammo display

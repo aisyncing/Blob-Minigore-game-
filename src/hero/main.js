@@ -36,6 +36,7 @@ import { Hero } from './hero.js';
 import { loadRig } from './rigAsset.js';
 import { DummyView } from './dummy.js';
 import { CritterView, PALETTE } from './critter.js';
+import { Critter } from '../game/critters.js';
 import { PAGE, $ } from './page.js';
 import { createTurntable } from './turntable.js';
 import { createShotVisuals } from './shotViz.js';
@@ -79,7 +80,7 @@ const camp = createCamp(); let campRing = 0; const autoGate = createAutoGate(RUL
 const flame = createFlame(stage.scene, stage.camera);          // the realistic flamethrower (docs/flamethrower-research.md, option D)
 const grenades = new GrenadeSim(), grenadeView = createGrenadeView(stage.scene);
 let wasBeast = false;
-const cheats = /[?&]beast/.test(location.search); let prevY = false;   // ?beast keeps the B key / controller Y shortcut that starts beast mode by hand
+const cheats = /[?&]beast/.test(location.search); let prevY = false;   // ?beast keeps the B key / controller △ shortcut that starts beast mode by hand
 let selected = 0, mode = 'compare';
 const turntable = createTurntable({ scene: stage.scene, camera: stage.camera, heroes, labels: $('#turntableNames') });
 
@@ -145,7 +146,23 @@ const tutorial = createTutorial(), tutorialOff = /[?&]tutorial=off/.test(locatio
 const run = { mode: /[?&]practice/.test(location.search) ? 'practice' : 'run', state: 'idle', overT: 0, best: loadBest(), time: 0 };   // mode: 'run' (survival) or 'practice' (just the dummies)
 const syncTargets = () => { targets.length = dummies.length; for (const c of critters) if (c.alive) targets.push(c); };
 function addCritter(c) { critters.push(c); views.set(c, new CritterView(arena.group, c)); return c; }
-function clearCritters() { for (const c of critters) { views.get(c)?.dispose(); views.delete(c); } critters.length = 0; syncTargets(); }
+/* the first-run lesson's enemy: in the shooting step one small critter walks toward the hero in slow motion, stops a few steps away and waits to be shot (the lesson ends when it dies) */
+let tutEnemy = null, tutSpeed = 0, tutRing = 0;
+function spawnTutorialEnemy() {
+  const ax = player.hasAim ? player.aimX : 0, ay = player.hasAim ? player.aimY : -1, base = Math.atan2(ay, ax);
+  for (const da of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4]) for (const d of [10, 11, 12]) {
+    const x = player.x + Math.cos(base + da) * d, y = player.y + Math.sin(base + da) * d;
+    if (spawner.valid('small', x, y, player)) { tutEnemy = addCritter(new Critter({ tier: 'small', x, y, warn: 1.0, rise: 0.45, speedK: 0.9 })); tutSpeed = tutEnemy.speed; tutorial.expectKill(); return; }
+  }
+}
+function tutorialEnemyStep(h) {
+  if (tutorial.state.stage !== 'shoot') return;
+  if (!tutEnemy) { spawnTutorialEnemy(); return; }
+  const c = tutEnemy; if (!c.alive && c.state !== 'warn' && c.state !== 'rise') return;
+  c.speed = Math.hypot(c.x - player.x, c.y - player.y) < 5.5 ? 0 : tutSpeed;        // it never reaches the hero: it waits to be shot
+  if (c.state === 'chase' && (tutRing -= h) <= 0) { tutRing = 0.5; fx.ring(c.x, c.y, c.r * 2.4, '#ffd23f', 0.6); }       // a gold ring pulses round it
+}
+function clearCritters() { tutEnemy = null; for (const c of critters) { views.get(c)?.dispose(); views.delete(c); } critters.length = 0; syncTargets(); }
 function setDummies(on) { for (const t of dummies) { t.alive = on; t.hp = t.maxHp; t.respawnT = on ? 2.5 : 1e9; t.deadFor = 0; views.get(t).group.visible = on; if (on) views.get(t).respawn(); } }
 function resetPlayer() { player.x = SPAWN.x; player.y = SPAWN.y; player.v.x = player.v.y = 0; player.kb.x = player.kb.y = 0; player.speed = 0; gun.reset(); pellets.clear(); }
 function startRun() {
@@ -171,6 +188,7 @@ function hurtPlayer(c) {
   if (health.dead) endRun();
 }
 function critterDied(c, dx = 0, dy = 0, S = deathStyle(c.tier, 'bullet', { enabled: false })) {
+  if (c === tutEnemy) { tutEnemy = null; tutorial.onEnemyDead(); }
   const pal = PALETTE[c.tier]; let gained = score.kill(c.def.score); c.goneAt = clock + Math.max(RUN.corpseLinger, S.T);
   if (beastMode.scoreMult > 1) { const extra = gained * (beastMode.scoreMult - 1); score.state.points += extra; gained += extra; }       // beast mode doubles every kill
   if (run.mode === 'run' && !beastMode.active) clovers.maybeDrop(c.x, c.y, c.tier);
@@ -258,7 +276,7 @@ function pulseStep(h) {                                       // Sprout's beast:
   for (const hit of hits) hurtTarget(hit.t, hit.amount, hit.dx, hit.dy, { knock: 22, killer: 'roots' });
 }
 /** One round from a crate gun in the given hand: shotgun pellets or a grenade. The gun is carried at the side, so the shot angles inward and crosses the aim line at AIM_FOCUS. */
-/** Where the grenade will come down. The player sets how far (lobDist, from the hero): mouse = the cursor; controller = LB / RB (or D-pad down / up); keyboard = Q / E. It is shown on the ground as a ring the size of the blast. */
+/** Where the grenade will come down. The player sets how far (lobDist, from the hero): mouse = the cursor; controller = L1 / R1 (or D-pad down / up); keyboard = Q / E. It is shown on the ground as a ring the size of the blast. */
 let lobDist = 6; const LOB = { min: 2.5, rate: 5 };
 function lobTarget(hand) {
   const h = heroes[selected], ax = player.aimX, ay = player.aimY; h.muzzleWorld(_m, hand);
@@ -421,6 +439,7 @@ function simStep(h) {
       if (cr.hot) for (const c of spawner.hot(player, RULES.camp.spawn, RULES.camp.hotSpeed)) addCritter(c);
     } else camp.reset();
     routes.update(player.x, player.y);
+    tutorialEnemyStep(h);
     const ctx = { player: { x: player.x, y: player.y, r: rad }, world: arena.world, others: critters, nav: routes };
     for (const c of critters) { const res = c.step(h, ctx); if (res) { strikeFx(c); if (res === 'attack' && run.state === 'playing') hurtPlayer(c); } }   // 'attack' landed, 'whiff' dodged
     if (run.state === 'playing' && !tutorial.active && !__DEATH_LAB__) {                          // wave 1 waits for the lesson (the death lab has no waves)
@@ -553,7 +572,7 @@ function frame(now) {
   for (const c of critters) views.get(c).update(dtv, clock, Math.hypot(c.x - player.x, c.y - player.y));
   if (mode === 'play') {
     const inRun = run.mode === 'run';
-    hud.update({ inRun, playing: run.state === 'playing', health, score, director, critters, player, crateList: crates.list, hero: heroes[selected].key, special: { id: loadout.active ? loadout.kinds.join('+') : null, frac: loadout.fraction, lob: Math.round(lobDist), hint: snap.source === 'controller' ? 'LB / RB' : 'Q / E or mouse' }, beast: beastMode.state, dt: dtv });
+    hud.update({ inRun, playing: run.state === 'playing', health, score, director, critters, player, crateList: crates.list, hero: heroes[selected].key, special: { id: loadout.active ? loadout.kinds.join('+') : null, frac: loadout.fraction, lob: Math.round(lobDist), hint: snap.source === 'controller' ? 'L1 / R1' : 'Q / E or mouse' }, beast: beastMode.state, dt: dtv });
     tutorialView.update(tutorial.state.stage, player, snap);
     halos.update(player); cloverView.update(dtv, clock, player, clovers.list, beastMode.state); crateView.update(clock, crates.list); grenadeView.update(grenades.list, clock); { const lh = loadout.state.hands.findIndex(x => x && x.kind === 'launcher'), flamingNow = beastMode.active && heroes[selected].key === 'marshmallow'; if (lh >= 0 && mode === 'play' && run.state === 'playing' && !flamingNow) { const T = lobTarget(lh); grenadeView.marker(T.x, T.y, weaponStats('launcher', loadout.state.level.launcher).radius, clock); } else grenadeView.marker(0, 0, 0, clock); }
     $('#vig').classList.toggle('low', run.mode === 'run' && run.state === 'playing' && health.state.hp === 1);        // the only health cue left: the screen edge stays faintly red on the last heart

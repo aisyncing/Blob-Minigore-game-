@@ -7,7 +7,7 @@ const require = createRequire('/opt/node-tools/node_modules/');
 export const { chromium } = require('playwright');
 
 export const PAD_SHIM = `(() => {
-  const mk = () => ({ id: 'Simulated Xbox Controller (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 0,
+  const mk = () => ({ id: 'Simulated DualSense Controller (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 0,
     axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) });
   const pad = mk(); window.__pad = { pad, present: false };
   // like a real browser, the pad stays hidden until the player presses something on it

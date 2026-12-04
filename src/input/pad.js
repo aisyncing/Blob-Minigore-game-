@@ -1,7 +1,7 @@
 // Thin wrapper over the Gamepad API. `getPads` is injectable so tests can fake it.
 
 const STANDARD = { lx: 0, ly: 1, rx: 2, ry: 3, lt: 6, rt: 7 };
-export const BUTTON_NAMES = ['A','B','X','Y','LB','RB','LT','RT','Back','Start','L3','R3','Up','Down','Left','Right','Home'];
+export const BUTTON_NAMES = ['Cross','Circle','Square','Triangle','L1','R1','L2','R2','Create','Options','L3','R3','Up','Down','Left','Right','PS'];      // the PS5 DualSense names for the standard-mapping buttons
 
 export function createPadReader(getPads = () => (typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [])) {
   let activeIndex = -1;

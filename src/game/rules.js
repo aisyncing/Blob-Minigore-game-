@@ -68,6 +68,7 @@ export const RULES = {
     spawn: { min: 7, max: 9.5, arc: 1.05 },      // new critters arrive this far away, within +-arc radians of straight behind where you face (the usual warning halo still shows 1 s before)
   },
   tutorial: {               // the two-step first-run lesson (src/game/tutorial.js)
+    slowShoot: 0.35,        // the shooting step is slower still, so a new player can see the enemy coming and when to fire
     slow: 0.5,              // game speed while a lesson waits (1 = normal). 0.5 = exactly one 120 Hz step per frame on a 60 Hz screen, so it moves evenly; 0.4 hitches every 5th frame
     ease: 0.15,             // seconds to go between slow and normal speed
     moveMag: 0.5,           // the left stick must read at least this (after the deadzone) ...

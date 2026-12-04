@@ -78,7 +78,7 @@ const NOSTEP = () => {};
   await page.evaluate(() => { window.__pad.present = true; });
   await page.click('#bDrift'); await page.waitForTimeout(300); await page.evaluate(() => { window.__pad.pad.id = 'Another Controller'; }); await page.waitForTimeout(300);
   assert.match(await out(), /different controller/i, 'cancelled when a different pad appears');
-  await page.evaluate(() => { window.__pad.pad.id = 'Simulated Xbox Controller (STANDARD GAMEPAD)'; });
+  await page.evaluate(() => { window.__pad.pad.id = 'Simulated DualSense Controller (STANDARD GAMEPAD)'; });
   // finish a measurement, then disconnect, then Apply must refuse
   await page.click('#bDrift'); await page.waitForTimeout(1900); await page.evaluate(() => { window.__pad.present = false; }); await page.waitForTimeout(200);
   const before = await page.evaluate(() => __lab.tuning.get('left.inner')); await page.click('#driftOut button'); await page.waitForTimeout(100);

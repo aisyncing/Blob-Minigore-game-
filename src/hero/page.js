@@ -20,23 +20,24 @@ export const PAGE = `
 <div id="arrows"></div>
 <div id="tutorial" data-step="move" data-dev="pad"><div class="card">
   <svg class="pad" viewBox="0 0 200 120" width="168" height="101">
-    <g class="trig l2"><rect x="32" y="12" width="36" height="15" rx="6"/><text x="50" y="23">L2</text></g>
-    <g class="trig r2"><rect x="132" y="12" width="36" height="15" rx="6"/><text x="150" y="23">R2</text></g>
-    <rect class="hl r2ring" x="128" y="8" width="44" height="23" rx="9"/>
-    <path class="body" d="M60 30H140C165 30 182 50 190 85C194 102 184 112 172 108C162 105 156 92 148 84H52C44 92 38 105 28 108C16 112 6 102 10 85C18 50 35 30 60 30Z"/>
-    <circle class="well" cx="58" cy="56" r="17"/><circle class="hl ring" cx="58" cy="56" r="22"/>
-    <g class="orbit"><circle class="knob" cx="65" cy="56" r="11"/></g>
-    <circle class="well" cx="122" cy="84" r="13"/><circle class="knob dim" cx="122" cy="84" r="9"/>
-    <path class="dpad" d="M84 76h8v6h6v8h-6v6h-8v-6h-6v-8h6z"/>
-    <g class="face"><circle cx="148" cy="42" r="5"/><circle cx="148" cy="62" r="5"/><circle cx="138" cy="52" r="5"/><circle cx="158" cy="52" r="5"/></g>
+    <g class="trig l2"><rect x="34" y="6" width="34" height="17" rx="7"/><text x="51" y="18">L2</text></g>
+    <g class="trig r2"><rect x="132" y="6" width="34" height="17" rx="7"/><text x="149" y="18">R2</text></g>
+    <rect class="hl r2ring" x="128" y="2" width="42" height="25" rx="10"/>
+    <path class="body" d="M54 26H146C170 26 186 46 193 84C196 104 186 114 174 111C163 108 157 96 148 90H52C43 96 37 108 26 111C14 114 4 104 7 84C14 46 30 26 54 26Z"/>
+    <rect class="touch" x="80" y="31" width="40" height="22" rx="7"/><circle class="ps" cx="100" cy="72" r="4.5"/>
+    <circle class="well" cx="70" cy="86" r="15"/><circle class="hl ring" cx="70" cy="86" r="21"/>
+    <g class="orbit"><circle class="knob" cx="77" cy="86" r="11"/></g>
+    <circle class="well" cx="130" cy="86" r="15"/><circle class="hl rring" cx="130" cy="86" r="21"/><circle class="knob dim rknob" cx="130" cy="86" r="10"/>
+    <path class="dpad" d="M44 42h7v6h6v7h-6v6h-7v-6h-6v-7h6z"/>
+    <g class="face"><path class="gt" d="M153 37l4.4 7.4h-8.8z"/><circle class="gc" cx="163" cy="52" r="3.4"/><path class="gx" d="M150.4 59.6l5.2 5.2m0-5.2l-5.2 5.2"/><rect class="gs" x="140" y="49.6" width="5.6" height="5.6"/></g>
   </svg>
   <div class="keys">
     <div class="kmove"><b class="k kw">W</b><div><b class="k ka">A</b><b class="k ks">S</b><b class="k kd">D</b></div></div>
     <svg class="kshoot" viewBox="0 0 40 56" width="46" height="64"><rect class="mbody" x="3" y="3" width="34" height="50" rx="16"/><path class="mbtn" d="M20 3A17 17 0 0 0 3 20V26H20Z"/><path class="mline" d="M3 26H37M20 3V26"/></svg>
   </div>
-  <b class="cap">Move</b>
+  <b class="cap">Move</b><small class="sub"></small>
 </div></div>
-<div id="over"><div class="box"><h2>Game over</h2><p id="overStats"></p><p id="overBest"></p><button id="bRetry" class="primary big">Play again</button><small>Press <b>A</b> on the controller or Enter</small></div></div>
+<div id="over"><div class="box"><h2>Game over</h2><p id="overStats"></p><p id="overBest"></p><button id="bRetry" class="primary big">Play again</button><small>Press <b>✕</b> on the controller or Enter</small></div></div>
 <div id="ammo"><div id="shells"></div><div id="reloadBar"><i></i></div></div>
 <aside id="panel">
   <h2>Game feel</h2>
@@ -73,7 +74,7 @@ export const PAGE = `
     <div class="actions"><button data-tt="first">Trigger: 1st barrel</button><button data-tt="second">Trigger: 2nd barrel</button><button data-tt="locked">Locked</button><button data-tt="kick">Buzz</button><button data-tt="off">Normal</button></div>
   </details>
   <details><summary>Sticks and trigger</summary><div id="inputSliders"></div></details>
-  <div class="go"><button id="bStart" class="primary big">Start game</button><span id="goHint">Press <b>A</b> on the controller, or click. No controller? WASD moves, mouse aims and fires.</span></div>
+  <div class="go"><button id="bStart" class="primary big">Start game</button><span id="goHint">Press <b>✕</b> on the controller, or click. No controller? WASD moves, mouse aims and fires.</span></div>
 </div></div>`;
 
 export { $, fmt } from '../engine/dom.js';

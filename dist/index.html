@@ -149,7 +149,7 @@ function createDriftSession(pad2, now, ms = 1500) {
 
 // src/input/pad.js
 var STANDARD = { lx: 0, ly: 1, rx: 2, ry: 3, lt: 6, rt: 7 };
-var BUTTON_NAMES = ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Back", "Start", "L3", "R3", "Up", "Down", "Left", "Right", "Home"];
+var BUTTON_NAMES = ["Cross", "Circle", "Square", "Triangle", "L1", "R1", "L2", "R2", "Create", "Options", "L3", "R3", "Up", "Down", "Left", "Right", "PS"];
 function createPadReader(getPads = () => typeof navigator !== "undefined" && navigator.getGamepads ? navigator.getGamepads() : []) {
   let activeIndex = -1;
   let lastStamp = -1, stampCount = 0, stampWindowStart = 0, updateHz = 0;
@@ -484,8 +484,8 @@ $("#app").innerHTML = `
         <span><i style="background:#8fa5a6"></i>raw</span><span><i style="background:#ff6fb1"></i>after shaping</span>
         <span><i style="background:#ff6b6b55"></i>inner deadzone</span><span><i style="background:#ffd23f"></i>outer</span>
       </div>
-      <div class="trig" id="tLT"><span>LT</span><div class="bar"><b></b></div><span class="num"></span></div>
-      <div class="trig" id="tRT"><span>RT</span><div class="bar"><b></b><u></u><s></s></div><span class="num"></span></div>
+      <div class="trig" id="tLT"><span>L2</span><div class="bar"><b></b></div><span class="num"></span></div>
+      <div class="trig" id="tRT"><span>R2</span><div class="bar"><b></b><u></u><s></s></div><span class="num"></span></div>
       <div class="hint" id="trigEff"></div>
       <div class="btns" id="btns"></div>
     </section>
@@ -508,7 +508,7 @@ $("#app").innerHTML = `
         2. Push a stick very gently: you should get slow, fine movement, not a sudden jump.<br>
         3. Push fully and circle the rim: speed should be the same all the way round.<br>
         4. Flick the stick back to centre: the blob should stop right away.<br>
-        5. Squeeze RT slowly: it should fire once at the gold marker and stop at the grey one.<br>
+        5. Squeeze R2 slowly: it should fire once at the gold marker and stop at the grey one.<br>
         6. Press <b>Rumble test</b>: you should feel it (Chrome and Edge only).<br><br>
         <b>No controller yet?</b> Use WASD to move, aim with the mouse and hold left click to fire. Checks 1 to 6 and the deadzone and curve sliders only apply to a controller. Keyboard and mouse input is digital (no gentle pushes) by nature, and mouse aim ignores deadzones.
       </div>
@@ -980,7 +980,7 @@ function updateHud(p) {
     host.appendChild(d);
   });
   [...host.children].forEach((el, i) => el.classList.toggle("on", !!I.buttons[i]?.pressed));
-  $("#arenaHint").innerHTML = p.connected ? "Left stick moves the blob directly (no acceleration yet, so you are judging the stick alone). Right stick aims. RT fires." : "No controller needed yet: WASD moves, the mouse aims, hold left click (or Space) to fire. Arrow keys aim when the mouse is outside this box. Press a controller button any time to switch.";
+  $("#arenaHint").innerHTML = p.connected ? "Left stick moves the blob directly (no acceleration yet, so you are judging the stick alone). Right stick aims. R2 fires." : "No controller needed yet: WASD moves, the mouse aims, hold left click (or Space) to fire. Arrow keys aim when the mouse is outside this box. Press a controller button any time to switch.";
 }
 var last = performance.now();
 var acc = 0;

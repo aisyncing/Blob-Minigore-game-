@@ -29,7 +29,7 @@ Nothing from a later iteration gets built early, even if it's tempting.
 ### 0. Controller lab  (built, signed off pending real controller)
 Goal: the controller works and the sticks feel right before anything else
 exists.
-- Read any standard controller in the browser (Xbox, PlayStation, Switch Pro)
+- Read any standard controller in the browser (PlayStation DualSense first; others work too)
   and show which one is connected.
 - Radial deadzone, outer deadzone and response curve for each stick, with a
   live visualizer of raw and processed input.

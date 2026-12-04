@@ -4,11 +4,12 @@ import * as THREE from 'three';
 import { $ } from './page.js';
 
 const CAP = { move: 'Move', shoot: 'Shoot' };
+const SUB = { pad: { move: 'Left stick moves', shoot: 'Right stick aims at it, then pull R2' }, kb: { move: 'W A S D move', shoot: 'Mouse aims at it, click to fire' } };
 const FEET_GAP = 46;                                   // px between the hero's feet and the card
 const BOTTOM_KEEP = 130;                               // px kept clear at the bottom for the ammo display
 
 export function createTutorialView(camera) {
-  const el = $('#tutorial'), cap = el.querySelector('.cap'), card = el.querySelector('.card');
+  const el = $('#tutorial'), cap = el.querySelector('.cap'), sub = el.querySelector('.sub'), card = el.querySelector('.card');
   const last = {}, put = (k, v, write) => { if (last[k] !== v) { last[k] = v; write(v); } };
   const _v = new THREE.Vector3();
   let device = null;                                   // the device the player last used: 'pad' | 'kb'
@@ -19,8 +20,9 @@ export function createTutorialView(camera) {
       put('show', show, v => el.classList.toggle('show', v));
       if (!show) return;                               // during the pause between the two steps the card fades out on its last picture
       if (snap.source === 'keyboard') device = 'kb'; else if (snap.source === 'controller') device = 'pad';
-      put('dev', device || (snap.pad?.connected ? 'pad' : 'kb'), v => { el.dataset.dev = v; });
-      put('step', stage, v => { el.dataset.step = v; cap.textContent = CAP[v]; });
+      const dev = device || (snap.pad?.connected ? 'pad' : 'kb');
+      put('dev', dev, v => { el.dataset.dev = v; });
+      put('step', stage + dev, () => { el.dataset.step = stage; cap.textContent = CAP[stage]; sub.textContent = SUB[dev][stage]; });
       _v.set(player.x, 0, player.y).project(camera);
       const sx = (_v.x * 0.5 + 0.5) * innerWidth, sy = (-_v.y * 0.5 + 0.5) * innerHeight;
       const h = card.offsetHeight, half = card.offsetWidth / 2;
