@@ -14,7 +14,7 @@ export const RULES = {
     healEvery: 3,           // every 3rd wave cleared gives a heart back
     retryAfter: 0.8,        // seconds the game-over screen ignores A / Enter, so a held fire button cannot skip it
     retryClickAfter: 0.4,
-    corpseLinger: 0.25,     // a killed critter's body stays this long before it is removed
+    corpseLinger: 0.5,      // a killed critter's body stays this long before it is removed (its death animation: DEATH_T in src/hero/critter.js)
   },
   spawn: {                  // where and how critters arrive (src/game/spawn.js)
     warn: 1.1,              // seconds of visible warning before a critter appears: never less than 1 (fairness rule)

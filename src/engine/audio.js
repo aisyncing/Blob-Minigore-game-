@@ -42,7 +42,13 @@ export const sfx = {
   eject() { tone(2600, 1900, 0.05, 0.06, 'triangle', 0.05); tone(2400, 1700, 0.05, 0.05, 'triangle', 0.13); },
   close() { tone(520, 260, 0.07, 0.2, 'square', 0.05); burst(0.05, 0.16, 2200, 800, 1, 0.05); },
   hit(k = 1) { tone(220 * (0.8 + Math.random() * 0.3), 90, 0.07, 0.18 * k, 'sine'); burst(0.05, 0.1 * k, 2400, 700, 1.2); },
-  pop() { tone(420, 1000, 0.14, 0.22, 'triangle'); burst(0.12, 0.25, 4000, 500); tone(800, 1500, 0.08, 0.12, 'triangle', 0.06); },
+  /** A kill. tier makes it heavier (a squelch for a mid, a thud and a rumble for a big); chain (kills in a row) lifts the pitch a little each time, so a streak sounds like it is building. */
+  pop(tier = 'small', chain = 0) {
+    const k = 1 + Math.min(0.7, chain * 0.04);
+    tone(420 * k, 1000 * k, 0.14, 0.22, 'triangle'); burst(0.12, 0.25, 4000, 500); tone(800 * k, 1500 * k, 0.08, 0.12, 'triangle', 0.06);
+    if (tier !== 'small') { burst(0.2, 0.4, 1800, 160, 0.8, 0.02); tone(150, 60, 0.16, 0.42, 'sine', 0.01); }                          // wet squelch and a low thump
+    if (tier === 'big') { tone(80, 32, 0.4, 0.8, 'sine'); burst(0.35, 0.5, 2600, 90, 0.7, 0.03); tone(220, 70, 0.25, 0.3, 'sawtooth', 0.04); }     // the giant goes down with a boom
+  },
   hurt() { tone(160, 50, 0.25, 0.5, 'sawtooth'); burst(0.2, 0.35, 1800, 200, 0.8); tone(90, 40, 0.3, 0.4); },
   wave() { tone(330, 330, 0.12, 0.16, 'triangle'); tone(440, 440, 0.12, 0.16, 'triangle', 0.13); tone(660, 660, 0.22, 0.2, 'triangle', 0.26); },
   clear() { tone(520, 780, 0.16, 0.18, 'triangle'); tone(780, 1170, 0.22, 0.18, 'triangle', 0.14); },

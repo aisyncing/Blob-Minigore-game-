@@ -168,17 +168,28 @@ function hurtPlayer(c) {
   const vg = $('#vig'); vg.classList.add('hurt'); setTimeout(() => vg.classList.remove('hurt'), 260);
   if (health.dead) endRun();
 }
-function critterDied(c) {
+function critterDied(c, dx = 0, dy = 0) {
   const pal = PALETTE[c.tier]; let gained = score.kill(c.def.score); c.goneAt = clock + RUN.corpseLinger;
   if (beastMode.scoreMult > 1) { const extra = gained * (beastMode.scoreMult - 1); score.state.points += extra; gained += extra; }       // beast mode doubles every kill
   if (run.mode === 'run' && !beastMode.active) clovers.maybeDrop(c.x, c.y, c.tier);
   if (run.mode === 'run' && run.state === 'playing' && crates.onKill(player, arena.world)) audio.sfx.clear();       // every so many kills a crate drops
   for (const k of c.splits()) addCritter(k);
   if (run.mode === 'run') fx.number(c.x, 2.4, c.y, '+' + gained, score.mult > 1 ? '#ffd23f' : '#ffffff');
-  const n = c.tier === 'big' ? 26 : c.tier === 'mid' ? 16 : 9;
-  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, sp = R2(2, 6); fx.emit(c.x, 0.9, c.y, Math.cos(a) * sp, R2(2, 6), Math.sin(a) * sp, R2(0.4, 0.8), R2(0.07, 0.15), i & 1 ? pal.body : pal.tuft, { g: 14, op: 1 }); }
-  fx.ring(c.x, c.y, c.r * 2.4, pal.body, 0.4);
-  if (c.tier === 'big') pauseT = Math.max(pauseT, P.hitPause);
+  deathFx(c, dx, dy, pal);
+}
+/** What a killed critter leaves behind: a flash and shockwave, tufts of fur, chunky pieces flung along the shot, a splat on the ground, and a jolt of camera. Bigger critters, bigger everything. */
+function deathFx(c, dx, dy, pal) {
+  const T = c.tier, big = T === 'big', mid = T === 'mid', sc = big ? 2.4 : mid ? 1.5 : 1, dl = Math.hypot(dx, dy) || 1, ux = dx / dl, uy = dy / dl, hasDir = dl > 1e-6 && (dx || dy);
+  fx.sheet('impact', c.x, 0.9, c.y, c.r * (big ? 3 : 3.4), 0.28);
+  fx.ring(c.x, c.y, c.r * (big ? 3.4 : 2.6), '#fff6e8', 0.3); fx.ring(c.x, c.y, c.r * (big ? 2.6 : 2.0), pal.body, 0.45);
+  const tufts = big ? 22 : mid ? 14 : 8;
+  for (let i = 0; i < tufts; i++) { const a = Math.random() * 6.28, sp = R2(2, 6); fx.emit(c.x, 0.9, c.y, Math.cos(a) * sp + ux * 2, R2(2, 6), Math.sin(a) * sp + uy * 2, R2(0.4, 0.8), R2(0.07, 0.15), i & 1 ? pal.body : pal.tuft, { g: 14, op: 1 }); }
+  const pieces = big ? 14 : mid ? 8 : 5;                                  // chunks fly out mostly the way the shot was going
+  for (let i = 0; i < pieces; i++) { const a = Math.random() * 6.28, sp = R2(2, 5), fl = hasDir ? R2(3, 9) : 0; fx.chunk(c.x, 0.5 + R2(0, 0.6) * sc, c.y, Math.cos(a) * sp + ux * fl, R2(4, 9), Math.sin(a) * sp + uy * fl, R2(0.1, 0.19) * (0.7 + sc * 0.45), i % 3 === 0 ? '#4a2210' : i & 1 ? pal.body : pal.tuft, R2(0.8, 1.3)); }
+  fx.splat(c.x + ux * 0.3, c.y + uy * 0.3, c.r * R2(2.8, 3.6) * (big ? 1.3 : 1), '#6e2a18', big ? 8 : 5.5, 0.8);
+  for (let i = 0; i < (big ? 4 : mid ? 3 : 2); i++) { const d = R2(0.8, 2.4) * sc, a = (hasDir ? Math.atan2(uy, ux) : R2(0, 6.28)) + R2(-0.9, 0.9); fx.splat(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, R2(0.3, 0.7) * c.r * 1.6, '#6e2a18', 4.5, 0.7); }       // drops flung along the shot
+  camera.shake(big ? 0.32 : mid ? 0.09 : 0.03);
+  if (big) pauseT = Math.max(pauseT, P.hitPause * 2); else if (mid) pauseT = Math.max(pauseT, P.hitPause * 0.6);
 }
 function dummyDied(tg) {
   pauseT = Math.max(pauseT, P.hitPause);
@@ -197,7 +208,7 @@ function hurtTarget(t, amount, dx, dy, { knock = 0 } = {}) {
   const v = views.get(t), r = t.damage(amount); if (!v || (!r.dealt && !r.killed)) return r;
   if (knock) t.knock?.(dx, dy, knock);
   if (clock - (t.fxAt ?? -1) > 0.14 || r.killed) { v.hit(dx, dy, Math.min(amount * 2.5, 18)); t.fxAt = clock; }
-  if (r.killed) { stats.kills++; v.kill(); audio.sfx.pop(); haptics.hit(true, smart()); if (t.kind === 'critter') critterDied(t); else dummyDied(t); }
+  if (r.killed) { stats.kills++; v.kill(dx, dy); audio.sfx.pop(t.tier, score.state.chain); haptics.hit(true, smart()); if (t.kind === 'critter') critterDied(t, dx, dy); else dummyDied(t); }
   return r;
 }
 function flameStep(h) {                                       // Marshmallow's beast: the flamethrower. Damage here; the flames themselves are src/engine/flame.js
@@ -301,7 +312,7 @@ function onHit(h) {
     for (let i = 0; i < 2; i++) fx.emit(h.x, 0.9, h.y, h.nx * R2(1, 3) + R2(-1, 1), R2(0.5, 2), h.ny * R2(1, 3) + R2(-1, 1), R2(0.25, 0.4), R2(0.06, 0.11), '#e8c85a', { g: 9, op: 0.95 });
     tg.dmgAcc = (tg.dmgAcc || 0) + r.dealt; tg.dmgT = FEEDBACK.numberDelay; tg.dmgKill = tg.dmgKill || r.killed;
     if (!(tg.sndT > 0)) { audio.sfx.hit(clamp(h.damage / 12, 0.3, 1)); tg.sndT = FEEDBACK.hitSoundGap; }
-    if (r.killed) { stats.kills++; if (st) st.kills++; v.kill(); audio.sfx.pop(); if (tg.kind === 'critter') critterDied(tg); else dummyDied(tg); }
+    if (r.killed) { stats.kills++; if (st) st.kills++; v.kill(h.dx, h.dy); audio.sfx.pop(tg.tier, score.state.chain); if (tg.kind === 'critter') critterDied(tg, h.dx, h.dy); else dummyDied(tg); }
   } else {
     fx.sparks(h.x, h.y, h.nx, h.ny, '#ffe9a8', 4); fx.emit(h.x, 0.5, h.y, h.nx * 0.5, 0.4, h.ny * 0.5, 0.35, 0.1, '#cdbd9a', { grow: 1.6, op: 0.5 });
     if (h.ref.kind === 'board') arena.boardMark(h.x);

@@ -121,6 +121,8 @@ function parts() {
   shared.ready = true; return shared;
 }
 
+export const DEATH_T = 0.5;          // seconds a killed critter's death animation takes (the game keeps the body that long: RULES.run.corpseLinger)
+const ease = k => 1 - (1 - k) * (1 - k);
 export class CritterView {
   constructor(scene, critter) {
     const S = parts(); this.c = critter; this.scene = scene;
@@ -134,7 +136,7 @@ export class CritterView {
     this.shadow = new THREE.Mesh(S.discGeo, S.shadowMat); this.shadow.position.y = 0.03; this.group.add(this.shadow);
     this.markMat = new THREE.MeshBasicMaterial({ color: '#ff6b6b', transparent: true, opacity: 0.8, depthWrite: false });
     this.mark = new THREE.Mesh(S.markGeo, this.markMat); this.mark.position.y = 0.05; this.group.add(this.mark);
-    this.tilt = { x: 0, z: 0, vx: 0, vz: 0 }; this.sq = 0; this.sqv = 0; this.flash = 0; this.burnOn = false; this.burnK = 0; this.phase = Math.random() * 6; this.age = 0;      // phase: where in its stride it starts
+    this.tilt = { x: 0, z: 0, vx: 0, vz: 0 }; this.sq = 0; this.sqv = 0; this.flash = 0; this.burnOn = false; this.burnK = 0; this.dying = -1; this.dd = { x: 0, y: 0 }; this.phase = Math.random() * 6; this.age = 0;      // phase: where in its stride it starts
     this.rest = this.bones.map(b => b.position.clone());                              // the bones' rest positions; the walk offsets from these
     this.walkD = 0; this.speedSm = 0; this.pose = {}; this.arms = { l: 0, lv: 0, r: 0, rv: 0 }; this.stepN = undefined; this.lx = undefined; this.ly = 0; this.apose = {}; this.prevState = undefined;
     this.rig.visible = false; this.shadow.visible = false;
@@ -142,8 +144,21 @@ export class CritterView {
   /** dx,dy: the direction the pellets were travelling. */
   hit(dx, dy, dmg) { const k = Math.min(1, dmg / 12) * 0.9 + 0.1; this.tilt.vx += dy * 6 * k; this.tilt.vz += -dx * 6 * k; this.sqv -= 3 * k; this.flash = 1; }
   respawn() {}
-  kill() { this.group.visible = false; }
+  /** The critter was killed by something travelling along (dx, dy): it pops up, spins, is flung back along that line, flattens and shrinks away (see DEATH_T). */
+  kill(dx = 0, dy = 0) { this.dying = 0; const d = Math.hypot(dx, dy); this.dd.x = d > 1e-6 ? dx / d : 0; this.dd.y = d > 1e-6 ? dy / d : 0; this.flash = 1; }
   dispose() { this.scene.remove(this.group); this.mat.dispose(); this.markMat.dispose(); this.skeleton.dispose(); }
+  /** The death animation, applied on top of the normal pose: a quick pop and white flash, a hop and pirouette while it is flung back, then it squashes flat and shrinks away. */
+  #death(dt, r) {
+    this.dying += dt; const k = Math.min(1, this.dying / DEATH_T);
+    const pop = k < 0.16 ? Math.sin(k / 0.16 * Math.PI / 2) : 1, u = Math.max(0, (k - 0.16) / 0.84), flat = ease(Math.min(1, u * 1.6)), gone = Math.max(0, (u - 0.55) / 0.45);
+    const sy = (1 + 0.45 * pop - (1.35 * flat)) * (1 - gone), sxz = (1 + 0.3 * pop + 0.5 * flat) * (1 - gone * gone);
+    this.rig.scale.set(r * Math.max(0.01, sxz), r * Math.max(0.01, sy), r * Math.max(0.01, sxz));
+    const slide = ease(k) * (1.1 + r * 0.5);
+    this.rig.position.set(this.dd.x * slide, Math.sin(Math.min(1, k * 2.2) * Math.PI) * 0.55 * r, this.dd.y * slide);
+    this.rig.rotation.y += k * 9 * (1 - k); this.rig.rotation.x = -this.dd.y * k * 0.6; this.rig.rotation.z = this.dd.x * k * 0.6;
+    this.flash = Math.max(this.flash, 1 - k * 2.2); this.shadow.scale.setScalar(r * 1.15 * (1 + flat * 0.4) * (1 - gone));
+    if (k >= 1) this.group.visible = false;
+  }
   /** heroDist: distance to the hero (selects the mesh detail); omit it to always use full detail. */
   update(dt, t, heroDist = 0) {
     const c = this.c, r = c.r; this.age += dt;
@@ -157,7 +172,7 @@ export class CritterView {
       const pulse = 1 + 0.1 * Math.sin(this.age * 14);
       this.mark.visible = true; this.mark.scale.setScalar(r * 1.5 * pulse); this.markMat.opacity = 0.45 + 0.4 * Math.abs(Math.sin(this.age * 10)); this.rig.visible = false; this.shadow.visible = false; return;
     }
-    this.mark.visible = c.state === 'rise'; this.rig.visible = this.shadow.visible = c.state !== 'dead';
+    this.mark.visible = c.state === 'rise'; this.rig.visible = this.shadow.visible = c.state !== 'dead' || this.dying >= 0;
     if (c.state === 'rise' && c.entrance === 'drop') {                                       // falls from above, faster and faster, and lands with a thump
       const k = Math.min(1, 1 - c.t / Math.max(0.01, c.riseT)); this.mark.scale.setScalar(r * (1.6 + k * 0.4)); this.markMat.opacity = 0.8 * (1 - k * k); this.rig.scale.setScalar(r); this.rig.position.y = (1 - k * k) * 9;
       this.shadow.scale.setScalar(r * 1.15 * (0.4 + 0.6 * k)); this.dropping = true; return;
@@ -199,6 +214,7 @@ export class CritterView {
     this.rig.rotation.set(this.tilt.x, c.heading, this.tilt.z);
     this.rig.scale.set(r * (1 - sq * 0.5), r * (1 + sq), r * (1 - sq * 0.5));
     this.shadow.scale.setScalar(r * 1.15 * (1 - bounce * 0.12));
+    if (c.state === 'dead' && this.dying >= 0) this.#death(dt, r);
     this.flash = Math.max(0, this.flash - dt * 8);
     this.burnK += ((this.burnOn ? 1 : 0) - this.burnK) * Math.min(1, dt * (this.burnOn ? 6 : 1.2));       // a burning critter chars (darkens, glows ember-orange) and slowly recovers
     const bk = this.burnK; this.mat.color.setScalar(1 - 0.62 * bk); this.mat.emissive.setRGB(1, 1 - 0.65 * bk, 1 - 0.92 * bk);

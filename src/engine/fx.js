@@ -54,6 +54,29 @@ export function createFx(scene) {
   /** brass: a small bullet casing (pistol, SMG) instead of the red shotgun shell */
   function casing(x, y, z, vx, vy, vz, brass = false) { const c = casings.find(q => q.life <= 0) || casings[0]; c.k = brass ? 0.5 : 1; c.body.material.color.set(brass ? '#e0b24a' : '#d9463e'); c.g.position.set(x, y, z); c.v.set(vx, vy, vz); c.spin.set(R2(-12, 12), R2(-12, 12), R2(-12, 12)); c.life = 5; c.g.visible = true; c.g.scale.setScalar(c.k); }
 
+  /* ---- death: chunky pieces that tumble and bounce, and a splat left on the ground ---- */
+  const chunkGeo = new THREE.BoxGeometry(1, 1, 1), chunks = Array.from({ length: 72 }, () => {
+    const m = new THREE.Mesh(chunkGeo, new THREE.MeshBasicMaterial({ color: '#8a4524' })); m.visible = false; scene.add(m);
+    return { m, life: 0, max: 1, v: new THREE.Vector3(), spin: new THREE.Vector3(), size: 0.1 };
+  });
+  /** One piece: flies out, falls, bounces a couple of times, then shrinks away. */
+  function chunk(x, y, z, vx, vy, vz, size, color, life = 1.0) {
+    const c = chunks.find(q => q.life <= 0); if (!c) return;
+    c.m.position.set(x, y, z); c.v.set(vx, vy, vz); c.spin.set(R2(-14, 14), R2(-14, 14), R2(-14, 14)); c.life = c.max = life; c.size = size; c.m.material.color.set(color); c.m.scale.set(size * R2(0.8, 1.4), size * R2(0.7, 1.1), size * R2(0.8, 1.4)); c.m.rotation.set(R2(0, 6), R2(0, 6), R2(0, 6)); c.m.visible = true;
+  }
+  const splatTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#fff';
+    g.beginPath(); for (let i = 0; i <= 24; i++) { const a = i / 24 * 6.2832, r = 30 + Math.random() * 14 + (i % 3 === 0 ? 10 : 0); g.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } g.closePath(); g.fill();      // the blob
+    for (let i = 0; i < 9; i++) { const a = Math.random() * 6.28, d = 42 + Math.random() * 14, r = 3 + Math.random() * 6; g.beginPath(); g.arc(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, r, 0, 6.28); g.fill(); }     // droplets round it
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const splatGeo = new THREE.PlaneGeometry(1, 1), splats = Array.from({ length: 30 }, () => {
+    const m = new THREE.Mesh(splatGeo, new THREE.MeshBasicMaterial({ map: splatTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 1; scene.add(m);
+    return { m, life: 0, max: 5, size: 1 };
+  });
+  let splatI = 0;
+  function splat(x, z, size, color, life = 5, opacity = 0.75) {
+    const s = splats[splatI++ % splats.length]; s.m.position.set(x, 0.025 + (splatI % 5) * 0.002, z); s.m.rotation.z = R2(0, 6.28); s.size = size; s.life = s.max = life; s.op = opacity; s.m.material.color.set(color); s.m.scale.setScalar(size * 0.3); s.m.visible = true;
+  }
+
   /* ---- floating damage numbers ---- */
   const numbers = Array.from({ length: 24 }, () => {
     const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64; const tex = new THREE.CanvasTexture(cv);
@@ -105,11 +128,22 @@ export function createFx(scene) {
       c.v.y -= 22 * dt; c.g.position.addScaledVector(c.v, dt); c.g.rotation.x += c.spin.x * dt; c.g.rotation.z += c.spin.z * dt;
       if (c.g.position.y < 0.06) { c.g.position.y = 0.06; if (Math.abs(c.v.y) > 1) { c.v.y *= -0.4; c.v.x *= 0.6; c.v.z *= 0.6; c.spin.multiplyScalar(0.5); } else { c.v.set(0, 0, 0); c.spin.set(0, 0, 0); } }
       if (c.life < 0.6) c.g.scale.setScalar(c.k * c.life / 0.6); }
+    for (const c of chunks) {
+      if (c.life <= 0) continue; c.life -= dt; if (c.life <= 0) { c.m.visible = false; continue; }
+      c.v.y -= 24 * dt; c.m.position.addScaledVector(c.v, dt); const rest = c.m.position.y <= c.size * 0.5;
+      if (rest) { c.m.position.y = c.size * 0.5; if (Math.abs(c.v.y) > 1.2) { c.v.y *= -0.42; c.v.x *= 0.65; c.v.z *= 0.65; c.spin.multiplyScalar(0.55); } else { c.v.set(0, 0, 0); c.spin.multiplyScalar(0.8); } }
+      c.m.rotation.x += c.spin.x * dt; c.m.rotation.y += c.spin.y * dt; c.m.rotation.z += c.spin.z * dt;
+      const k = Math.min(1, c.life / 0.3); c.m.scale.setScalar(c.size * (0.2 + 0.8 * k) * 1.0);
+    }
+    for (const s of splats) {
+      if (s.life <= 0) continue; s.life -= dt; if (s.life <= 0) { s.m.visible = false; continue; }
+      const t = 1 - s.life / s.max, grow = Math.min(1, t * 14); s.m.scale.setScalar(s.size * (0.3 + 0.7 * (1 - (1 - grow) * (1 - grow)))); s.m.material.opacity = s.op * Math.min(1, s.life / 1.4);
+    }
     for (const n of numbers) { if (n.life <= 0) continue; n.life -= dt; if (n.life <= 0) { n.sp.visible = false; continue; } const t = 1 - n.life / n.max; n.sp.position.y += dt * (2.4 - t * 1.6); n.sp.material.opacity = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3; const sc = t < 0.15 ? 0.6 + t / 0.15 * 0.5 : 1.1; n.sp.scale.set(1.6 * sc, 0.8 * sc, 1); }
     for (const r of rings) {
       if (r.life <= 0) continue; r.life -= dt; if (r.life <= 0) { r.m.visible = false; continue; }
       const t = 1 - r.life / r.max; r.m.scale.setScalar(r.size * (0.35 + t * 1.2)); r.m.material.opacity = 0.9 * (1 - t) * (1 - t);
     }
   }
-  return { emit, ring, dust, flash, smoke, sparks, casing, wad, number, sheet, update };
+  return { emit, ring, dust, flash, smoke, sparks, casing, wad, number, sheet, chunk, splat, update };
 }
