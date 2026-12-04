@@ -3,8 +3,11 @@
 import * as THREE from 'three';
 import { $ } from './page.js';
 
-const CAP = { move: 'Move', shoot: 'Shoot' };
-const SUB = { pad: { move: 'Left stick moves', shoot: 'Right stick aims at it, then pull R2' }, kb: { move: 'W A S D move', shoot: 'Mouse aims at it, click to fire' } };
+const CAP = { move: 'Move', aim: 'Aim', shoot: 'Shoot', lob: 'Grenades' };
+const SUB = {
+  pad: { move: 'Left stick moves', aim: 'Right stick points at the enemy', shoot: 'Pull R2 to fire', lob: 'R1 throws farther, L1 nearer' },
+  kb: { move: 'W A S D move', aim: 'Mouse points at the enemy', shoot: 'Click to fire', lob: 'E throws farther, Q nearer' },
+};
 const FEET_GAP = 46;                                   // px between the hero's feet and the card
 const BOTTOM_KEEP = 130;                               // px kept clear at the bottom for the ammo display
 
@@ -14,11 +17,11 @@ export function createTutorialView(camera) {
   const _v = new THREE.Vector3();
   let device = null;                                   // the device the player last used: 'pad' | 'kb'
   return {
-    /** stage: the tutorial's stage; snap: the input snapshot; player: {x, y} on the ground */
+    /** stage: which prompt is up ('move' | 'aim' | 'shoot' | 'lob', or null: tutorial.prompt); snap: the input snapshot; player: {x, y} on the ground */
     update(stage, player, snap) {
-      const show = stage === 'move' || stage === 'shoot';
+      const show = !!CAP[stage];
       put('show', show, v => el.classList.toggle('show', v));
-      if (!show) return;                               // during the pause between the two steps the card fades out on its last picture
+      if (!show) return;                               // between prompts the card fades out on its last picture
       if (snap.source === 'keyboard') device = 'kb'; else if (snap.source === 'controller') device = 'pad';
       const dev = device || (snap.pad?.connected ? 'pad' : 'kb');
       put('dev', dev, v => { el.dataset.dev = v; });

@@ -67,13 +67,21 @@ export const RULES = {
     hotEvery: 4, hotSpeed: 1.65,                // a fast "hot" critter (Minigore's Firefurry, which outruns you) joins this often while you camp
     spawn: { min: 7, max: 9.5, arc: 1.05 },      // new critters arrive this far away, within +-arc radians of straight behind where you face (the usual warning halo still shows 1 s before)
   },
-  tutorial: {               // the two-step first-run lesson (src/game/tutorial.js)
-    slowShoot: 0.35,        // the shooting step is slower still, so a new player can see the enemy coming and when to fire
+  tutorial: {               // the first-run lesson: move, then aim, then shoot (src/game/tutorial.js), and a short grenade lesson later
+    slowShoot: 0.35,        // the aiming and shooting steps are slower still, so a new player can see the enemy and line the gun up
     slow: 0.5,              // game speed while a lesson waits (1 = normal). 0.5 = exactly one 120 Hz step per frame on a 60 Hz screen, so it moves evenly; 0.4 hitches every 5th frame
     ease: 0.15,             // seconds to go between slow and normal speed
     moveMag: 0.5,           // the left stick must read at least this (after the deadzone) ...
     moveHold: 0.2,          // ... for this many real seconds in a row to count as "moved"
-    gap: 1.0,               // real seconds of normal play between the two lessons
+    gap: 1.0,               // real seconds of normal play between the move step and the lesson enemy
+    engage: 8,              // the aim prompt waits until the lesson enemy is this close (world units; never more than the gun's full-damage distance)
+    waitMax: 12,            // ... or this many real seconds, whichever is first (nothing to wait for if no enemy could be placed)
+    aimTol: 0.22,           // the gun counts as lined up on the enemy within this angle (radians, about 13 degrees) ...
+    aimHold: 0.25,          // ... for this many real seconds in a row
+    lobSlow: 0.5,           // the grenade lesson slows the game this much while it is up
+    lobRange: 14,           // it only starts when a live enemy is this close (world units)
+    lobMove: 1.5,           // it ends once the landing ring has been moved this far (world units) ...
+    lobMax: 8,              // ... or after this many real seconds, so it can never hold the player up
   },
   feedback: { numberDelay: 0.09, bigNumber: 60, hitSoundGap: 0.05 },
 };

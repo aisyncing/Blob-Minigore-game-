@@ -143,25 +143,39 @@ const health = createHealth(), score = createScore(), director = createDirector(
 const hud = createHud(stage.camera), tutorialView = createTutorialView(stage.camera);
 const bestKey = 'blobshooter.best';
 const loadBest = () => { try { return +localStorage.getItem(bestKey) || 0; } catch { return 0; } };
-const tutorial = createTutorial(), tutorialOff = /[?&]tutorial=off/.test(location.search);   // the first-run lesson (move, then shoot); ?tutorial=off skips it (automated tests)
+const tutorial = createTutorial(), tutorialOff = /[?&]tutorial=off/.test(location.search);   // the first-run lesson (move, aim, shoot, then a short grenade lesson); ?tutorial=off skips it (automated tests)
 const run = { mode: /[?&]practice/.test(location.search) ? 'practice' : 'run', state: 'idle', overT: 0, best: loadBest(), time: 0 };   // mode: 'run' (survival) or 'practice' (just the dummies)
 const syncTargets = () => { targets.length = dummies.length; for (const c of critters) if (c.alive) targets.push(c); };
 function addCritter(c) { critters.push(c); views.set(c, new CritterView(arena.group, c)); return c; }
-/* the first-run lesson's enemy: in the shooting step one small critter walks toward the hero in slow motion, stops a few steps away and waits to be shot (the lesson ends when it dies) */
+/* the first-run lesson's enemy: once the movement step is done one small critter walks toward the hero, stops a few steps away and waits to be shot (the lesson ends when it dies).
+   It comes in off to one side of where the gun points, so the player has to aim at it with the right stick before shooting */
 let tutEnemy = null, tutSpeed = 0, tutRing = 0;
 function spawnTutorialEnemy() {
-  const ax = player.hasAim ? player.aimX : 0, ay = player.hasAim ? player.aimY : -1, base = Math.atan2(ay, ax);
-  for (const da of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4]) for (const d of [10, 11, 12]) {
+  const ax = player.hasAim ? player.aimX : 0, ay = player.hasAim ? player.aimY : -1, base = Math.atan2(ay, ax), side = Math.random() < 0.5 ? 1 : -1;
+  for (const da of [1.1, -1.1, 0.8, -0.8, 1.6, -1.6, 2.2, -2.2, 0.5, -0.5].map((a, i) => a * (i % 2 ? -side : side))) for (const d of [10, 11, 12]) {
     const x = player.x + Math.cos(base + da) * d, y = player.y + Math.sin(base + da) * d;
     if (spawner.valid('small', x, y, player)) { tutEnemy = addCritter(new Critter({ tier: 'small', x, y, warn: 1.0, rise: 0.45, speedK: 0.9 })); tutSpeed = tutEnemy.speed; tutorial.expectKill(); return; }
   }
 }
 function tutorialEnemyStep(h) {
-  if (tutorial.state.stage !== 'shoot') return;
+  const stage = tutorial.state.stage; if (stage !== 'wait' && stage !== 'aim' && stage !== 'shoot') return;
   if (!tutEnemy) { spawnTutorialEnemy(); return; }
   const c = tutEnemy; if (!c.alive && c.state !== 'warn' && c.state !== 'rise') return;
   c.speed = Math.hypot(c.x - player.x, c.y - player.y) < 5.5 ? 0 : tutSpeed;        // it never reaches the hero: it waits to be shot
   if (c.state === 'chase' && (tutRing -= h) <= 0) { tutRing = 0.5; fx.ring(c.x, c.y, c.r * 2.4, '#ffd23f', 0.6); }       // a gold ring pulses round it
+}
+/** What the lesson needs to know each frame: how far the lesson enemy is, whether the player (not the aim help) has the gun pointed at it, and the grenade lesson's conditions */
+function tutorialSight() {
+  const T = RULES.tutorial, e = tutEnemy && tutEnemy.state === 'chase' && tutEnemy.alive ? tutEnemy : null, out = { enemyDist: null, aimErr: null, engage: Math.max(5.6, Math.min(T.engage, P.falloffStart)) };      // inside the gun's full-damage distance, but never closer than the spot where the enemy stops
+  if (e) {
+    const dx = e.x - player.x, dy = e.y - player.y; out.enemyDist = Math.hypot(dx, dy);
+    if (snap.mouseAim || snap.aim.mag > 0.02) { const d = Math.atan2(player.aimX, player.aimY) - Math.atan2(dx, dy); out.aimErr = Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); }
+  }
+  if (tutorial.done) {
+    out.launcher = loadout.active && loadout.kinds.includes('launcher') && !(beastMode.active && heroes[selected].key === 'marshmallow'); out.lobDist = lobDist;
+    out.enemyNear = out.launcher && critters.some(c => c.alive && c.state !== 'warn' && c.state !== 'rise' && Math.hypot(c.x - player.x, c.y - player.y) <= T.lobRange);
+  }
+  return out;
 }
 function clearCritters() { tutEnemy = null; for (const c of critters) { views.get(c)?.dispose(); views.delete(c); } critters.length = 0; syncTargets(); }
 function setDummies(on) { for (const t of dummies) { t.alive = on; t.hp = t.maxHp; t.respawnT = on ? 2.5 : 1e9; t.deadFor = 0; views.get(t).group.visible = on; if (on) views.get(t).respawn(); } }
@@ -574,7 +588,7 @@ function frame(now) {
   input.sample(now); menuStep();
   { const y = !!snap.buttons[3]?.pressed; if (cheats && y && !prevY && mode !== 'compare') toggleBeast(); prevY = y; }
   updateBeast();
-  if (mode === 'play' && run.mode === 'run' && run.state === 'playing') tutorial.update(realDt, { moveMag: snap.move.mag, gunReady: !gun.reloading && gun.state.ammo > 0 });
+  if (mode === 'play' && run.mode === 'run' && run.state === 'playing') tutorial.update(realDt, { moveMag: snap.move.mag, gunReady: !gun.reloading && gun.state.ammo > 0, ...tutorialSight() });
   steps = 0; while (acc >= STEP) { simStep(STEP); acc -= STEP; steps++; }
   haptics.update({ mode, reloading: gun.reloading, ammo: gun.state.ammo, capacity: P.capacity });      // adaptive trigger feel follows the gun
   camera.decay(realDt);
@@ -591,7 +605,7 @@ function frame(now) {
   if (mode === 'play') {
     const inRun = run.mode === 'run';
     hud.update({ inRun, playing: run.state === 'playing', health, score, director, critters, player, crateList: crates.list, hero: heroes[selected].key, special: { id: loadout.active ? loadout.kinds.join('+') : null, frac: loadout.fraction, lob: Math.round(lobDist), hint: snap.source === 'controller' ? 'L1 / R1' : 'Q / E or mouse' }, beast: beastMode.state, dt: dtv });
-    tutorialView.update(tutorial.state.stage, player, snap);
+    tutorialView.update(tutorial.prompt, player, snap);
     halos.update(player); cloverView.update(dtv, clock, player, clovers.list, beastMode.state); crateView.update(clock, crates.list); grenadeView.update(grenades.list, clock); { const lh = loadout.state.hands.findIndex(x => x && x.kind === 'launcher'), flamingNow = beastMode.active && heroes[selected].key === 'marshmallow'; if (lh >= 0 && mode === 'play' && run.state === 'playing' && !flamingNow) { const T = lobTarget(lh); grenadeView.marker(T.x, T.y, weaponStats('launcher', loadout.state.level.launcher).radius, clock); } else grenadeView.marker(0, 0, 0, clock); }
     $('#vig').classList.toggle('low', run.mode === 'run' && run.state === 'playing' && health.state.hp === 1);        // the only health cue left: the screen edge stays faintly red on the last heart
     heroes[selected].root.visible = !inRun || !(health.invulnerable && run.state === 'playing' && Math.floor(clock * 14) % 2 === 0);      // the hero flickers while it cannot be hurt

@@ -109,8 +109,12 @@ body:not(.in-run) #tutorial{display:none}
 #tutorial[data-dev=kb] .pad,#tutorial[data-dev=pad] .keys{display:none}
 #tutorial .pad{width:192px;height:115px}
 #tutorial .keys{display:flex;align-items:center;justify-content:center;height:115px}
-#tutorial[data-step=move] .kshoot,#tutorial[data-step=shoot] .kmove{display:none}
-#tutorial .kmove{display:flex;flex-direction:column;align-items:center;gap:4px} #tutorial .kmove div{display:flex;gap:4px}
+#tutorial .kmove,#tutorial .kshoot,#tutorial .klob{display:none}
+#tutorial[data-step=move] .kmove{display:flex}
+#tutorial[data-step=aim] .kshoot,#tutorial[data-step=shoot] .kshoot{display:block}
+#tutorial[data-step=lob] .klob{display:flex}
+#tutorial[data-step=move] .kmove{flex-direction:column;align-items:center;gap:4px} #tutorial .kmove div{display:flex;gap:4px}
+#tutorial .klob{gap:18px} #tutorial .klob span{display:flex;flex-direction:column;align-items:center;gap:6px} #tutorial .klob small{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)} #tutorial .kq{animation-delay:0s} #tutorial .ke{animation-delay:1s}
 #tutorial .k{display:grid;place-items:center;width:34px;height:34px;border-radius:8px;background:#2a3a42;border:2px solid #4a6068;color:var(--ink);font-size:16px;animation:keylit 2s steps(1) infinite}
 #tutorial .kw{animation-delay:0s} #tutorial .kd{animation-delay:.5s} #tutorial .ks{animation-delay:1s} #tutorial .ka{animation-delay:1.5s}
 @keyframes keylit{0%,24%{background:var(--gold);border-color:#fff3b0;color:#2a1b00}25%,100%{background:#2a3a42;border-color:#4a6068;color:var(--ink)}}
@@ -123,12 +127,16 @@ body:not(.in-run) #tutorial{display:none}
 #tutorial .pad .trig rect{fill:#43565e;stroke:#5d7480;stroke-width:2} #tutorial .pad .trig text{fill:#9bb0b0;font:700 9px var(--font);text-anchor:middle}
 #tutorial .pad .hl{fill:none;stroke:var(--gold);stroke-width:3;opacity:0}
 #tutorial .pad .orbit{transform-origin:70px 86px;transform-box:view-box}
-#tutorial[data-step=move] .pad .orbit{animation:orbit 1.4s linear infinite}
-#tutorial[data-step=move] .pad .ring,#tutorial[data-step=shoot] .pad .r2ring,#tutorial[data-step=shoot] .pad .rring{opacity:1;animation:glow 1.1s ease-in-out infinite}
-#tutorial[data-step=shoot] .pad .r2{animation:pull 1.1s ease-in-out infinite} #tutorial[data-step=shoot] .pad .r2 rect{animation:pullfill 1.1s ease-in-out infinite}
+#tutorial[data-step=move] .pad .orbit:not(.r){animation:orbit 1.4s linear infinite}
+#tutorial .pad .orbit.r{transform-origin:130px 86px} #tutorial[data-step=aim] .pad .orbit.r{animation:orbit 1.4s linear infinite} #tutorial[data-step=aim] .pad .rknob{transform:translateX(7px)}
+#tutorial[data-step=move] .pad .ring,#tutorial[data-step=aim] .pad .rring,#tutorial[data-step=shoot] .pad .r2ring,#tutorial[data-step=lob] .pad .l1ring,#tutorial[data-step=lob] .pad .r1ring{opacity:1;animation:glow 1.1s ease-in-out infinite}
+#tutorial[data-step=shoot] .pad .r2,#tutorial[data-step=lob] .pad .r1,#tutorial[data-step=lob] .pad .l1{animation:pull 1.2s ease-in-out infinite} #tutorial[data-step=shoot] .pad .r2 rect,#tutorial[data-step=lob] .pad .r1 rect,#tutorial[data-step=lob] .pad .l1 rect{animation:pullfill 1.2s ease-in-out infinite}
+#tutorial[data-step=lob] .pad .l1,#tutorial[data-step=lob] .pad .l1 rect{animation-delay:.6s}
+#tutorial[data-step=aim] .kshoot{animation:msway 1.6s ease-in-out infinite} #tutorial[data-step=aim] .kshoot .mbtn{animation:none;opacity:.3}
+@keyframes msway{0%,100%{transform:translateX(-12px) rotate(-8deg)}50%{transform:translateX(12px) rotate(8deg)}}
 @keyframes orbit{to{transform:rotate(360deg)}}
 @keyframes glow{0%,100%{opacity:.4}50%{opacity:1}}
-@keyframes pull{0%,35%{transform:translateY(0)}45%,70%{transform:translateY(5px)}85%,100%{transform:translateY(0)}}
+@keyframes pull{0%,35%{transform:translateY(0)}45%,70%{transform:translateY(3px)}85%,100%{transform:translateY(0)}}
 @keyframes pullfill{0%,35%{fill:#43565e}45%,70%{fill:var(--gold)}85%,100%{fill:#43565e}}
 @media (max-width:640px){ #tutorial .sub{font-size:9px} #tutorial .card{width:176px;height:140px;margin-left:-88px;gap:2px} #tutorial .pad{width:132px;height:79px} #tutorial .keys{height:79px} #tutorial .cap{font-size:15px} #tutorial .k{width:28px;height:28px;font-size:14px} }
 /* In-game UI while playing: the health bar, the score, the edge pointers for critters and crates, the SMG ammo bar and the first-run lesson.

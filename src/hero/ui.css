@@ -95,6 +95,9 @@ button:focus-visible{outline:3px solid var(--yellow);outline-offset:5px}
 #tutorial .pad .face *{stroke-width:2.4} #tutorial .pad .gt{stroke:#12a86a} #tutorial .pad .gc{stroke:#e0244a} #tutorial .pad .gx{stroke:#1a74d8} #tutorial .pad .gs{stroke:#d63aa0}
 #tutorial .pad .trig rect{fill:#fff;stroke:var(--navy);stroke-width:2.5} #tutorial .pad .trig text{fill:var(--navy);font:700 9px var(--deco);text-anchor:middle}
 #tutorial .pad .hl{stroke:var(--fgpink);stroke-width:4}
+#tutorial .pad .bump text{font-size:7px} #tutorial .pad .bump rect{stroke-width:2}
+#tutorial[data-step=aim] .pad .lknob,#tutorial[data-step=shoot] .pad .lknob,#tutorial[data-step=lob] .pad .lknob{fill:#5a5f8a} #tutorial[data-step=aim] .pad .rknob{fill:var(--navy)}
+#tutorial .klob small{font-family:var(--font-stack-note);font-weight:700;color:var(--navy);font-size:11px}
 @keyframes pullfill{0%,35%{fill:#fff}45%,70%{fill:var(--yellow)}85%,100%{fill:#fff}}
 
 #tutorial .card{width:268px;margin-left:-134px}
