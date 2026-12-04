@@ -1,0 +1,90 @@
+/* ============ the play HUD: tickets and stamps ============
+   Three equal zones across the top (left: hero, weapon, idols · centre: wave · right: score), all sized from one unit --u so they scale with the screen.
+   Look: cream tickets with a navy rule and a hard navy shadow (the navy and the thick rule tie them to the menus), red small caps for captions,
+   SF Fedora for names and numbers, Josefin Sans for captions. Nothing here is decoration only; each piece answers one question at a glance. */
+#hudTop{--u:max(9px,min(1.9vh,1.1vw));--ink:var(--navy);--tc:#f4ead2;--tc2:#e2d2a6;--red:#b3261e;--gold:#e8a81c;
+  position:fixed;left:0;right:0;top:0;display:none;grid-template-columns:repeat(3,1fr);align-items:start;z-index:3;pointer-events:none;font-family:var(--deco);
+  padding:calc(var(--u)*2) max(calc(var(--u)*1.6),env(safe-area-inset-right,0px)) 0 max(calc(var(--u)*1.6),env(safe-area-inset-left,0px))}
+#hudL{display:flex;flex-direction:column;gap:calc(var(--u)*1);justify-self:start;min-width:0}
+#hud{justify-self:center;text-align:center;display:block!important}
+#hudR{justify-self:end;text-align:right}
+body:not(.in-run) #hud{display:none!important}
+
+/* a ticket: cream paper, navy rule, hard shadow, a dashed stitch just inside the edge */
+#waveV,#scoreBox,#hpbar .bar,#smgBar .gauge,#idols .slots i,#smgBar .stub{position:relative;background:var(--tc);border:calc(var(--u)*.26) solid var(--ink);border-radius:calc(var(--u)*.45);box-shadow:0 calc(var(--u)*.32) 0 var(--ink)}
+
+/* ---- left: the hero and its health ---- */
+#hpbar{display:none;align-items:flex-start;--ring:#ff6fb1;--c:#3be37d;--n:5}
+#hpbar[data-hero=gumdrop]{--ring:#ff6fb1} #hpbar[data-hero=sprout]{--ring:#59c97a} #hpbar[data-hero=marshmallow]{--ring:#7fb8ff}
+body.in-run:not(.practice) #hpbar{display:flex}
+#hpbar .portrait{position:relative;z-index:2;flex:none;width:calc(var(--u)*7.2);height:calc(var(--u)*7.2);border-radius:50%;border:calc(var(--u)*.5) solid var(--tc);
+  background:radial-gradient(circle at 35% 28%,color-mix(in srgb,var(--ring) 45%,#fff),var(--ring) 80%);box-shadow:0 0 0 calc(var(--u)*.3) var(--ink),0 calc(var(--u)*.45) 0 calc(var(--u)*.3) var(--ink),inset 0 calc(var(--u)*-.5) calc(var(--u)*.8) rgba(0,0,0,.25)}
+#hpbar .pic{position:absolute;left:-14%;top:-32%;width:128%;height:128%;clip-path:inset(0 7% 0 7% round 0 0 50% 50%)}     /* the hero's hat may rise out of the ring; the bottom follows the ring */
+#hpbar .pic img{width:100%;height:100%;display:block}
+#hpbar[data-hero=marshmallow] .pic img{transform:translateY(-6%) scale(.94)}
+#hpbar .hpmain{margin-left:calc(var(--u)*-1.2);padding-top:calc(var(--u)*.7)}
+#hpbar .name{font:400 calc(var(--u)*2.5)/1 'SF Fedora',Georgia,serif;letter-spacing:.05em;color:var(--tc);-webkit-text-stroke:calc(var(--u)*.55) var(--ink);paint-order:stroke fill;text-shadow:0 calc(var(--u)*.3) 0 var(--ink);padding-left:calc(var(--u)*2.2);margin-bottom:calc(var(--u)*.45);text-transform:uppercase}
+#hpbar .bar{width:calc(var(--u)*18);height:calc(var(--u)*2.3);padding:calc(var(--u)*.22);margin-left:calc(var(--u)*.6)}
+#hpbar .trough{position:absolute;inset:calc(var(--u)*.2);border-radius:calc(var(--u)*.25);background:#2b2542;overflow:hidden}
+#hpbar .trail,#hpbar .fill{position:absolute;inset:0;transform-origin:left}
+#hpbar .trail{background:#fff;transform:scaleX(1);transition:transform .55s ease-out .5s}
+#hpbar .fill{background:linear-gradient(rgba(255,255,255,.35),transparent 45%),var(--c);transition:transform .3s cubic-bezier(.3,1.5,.5,1),background .3s}
+#hpbar .notches{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(100%/var(--n) - calc(var(--u)*.22)),var(--ink) calc(100%/var(--n) - calc(var(--u)*.22)) calc(100%/var(--n)))}     /* one segment per hit you can take */
+#hpbar.hit{animation:hpHit .34s} #hpbar.hit .portrait{box-shadow:0 0 0 calc(var(--u)*.3) #ff3b5c,0 0 calc(var(--u)*1.6) #ff3b5c,0 calc(var(--u)*.45) 0 calc(var(--u)*.3) var(--ink)}
+#hpbar.low .portrait,#hpbar.low .bar{animation:hpLow .7s ease-in-out infinite} #hpbar.low .bar{border-color:var(--red)}
+#hpbar.beast .bar{border-color:var(--gold);animation:hpGlow 1s ease-in-out infinite alternate} #hpbar.beast .portrait{border-color:#ffe08a}
+#hpbar.dead .pic img{filter:grayscale(.9) brightness(.7)}
+@keyframes hpHit{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}45%{transform:translateX(6px)}70%{transform:translateX(-3px)}}
+@keyframes hpLow{50%{transform:scale(1.04)}} @keyframes hpGlow{from{box-shadow:0 calc(var(--u)*.32) 0 var(--ink),0 0 calc(var(--u)*.6) rgba(255,200,60,.5)}to{box-shadow:0 calc(var(--u)*.32) 0 var(--ink),0 0 calc(var(--u)*1.6) rgba(255,200,60,1)}}
+
+/* ---- left: the limited-time weapon ---- */
+#smgBar{display:none;align-items:center;gap:calc(var(--u)*.8);margin-left:calc(var(--u)*3.6)}
+body:not(.in-run) #smgBar{display:none!important}
+#smgBar .stub{width:calc(var(--u)*3);height:calc(var(--u)*3);border-radius:50%;display:grid;place-items:center;flex:none}
+#smgBar .stub svg{width:70%;height:70%;fill:var(--ink)}
+#smgBar .g{display:flex;flex-direction:column;gap:calc(var(--u)*.35)}
+#smgBar .lab{display:flex;align-items:baseline;gap:calc(var(--u)*1);font-weight:700}
+#smgBar .lab span{font-size:calc(var(--u)*1.15);letter-spacing:.2em;text-transform:uppercase;color:var(--tc);-webkit-text-stroke:calc(var(--u)*.38) var(--ink);paint-order:stroke fill;text-shadow:0 calc(var(--u)*.2) 0 var(--ink)}
+#smgBar .lab em{font-style:normal;font-size:calc(var(--u)*.95);letter-spacing:.12em;text-transform:uppercase;color:var(--tc);-webkit-text-stroke:calc(var(--u)*.34) var(--ink);paint-order:stroke fill}
+#smgBar .gauge{width:calc(var(--u)*14);height:calc(var(--u)*1.5);padding:calc(var(--u)*.2);overflow:hidden}
+#smgBar .gauge i{display:block;height:100%;width:100%;background:linear-gradient(rgba(255,255,255,.3),transparent 50%),#e0541c;transition:width .1s linear}
+#smgBar .gauge::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),rgba(26,22,54,.45) calc(10% - 2px) 10%)}      /* ten ticks: each is a tenth of the time left */
+#smgBar.low .gauge i{animation:smgBlink .5s steps(2) infinite} @keyframes smgBlink{50%{opacity:.35}}
+
+/* ---- left: the idols you carry (four make a beast) ---- */
+#idols{display:flex;align-items:center;gap:calc(var(--u)*.7);margin-left:calc(var(--u)*3.6)}
+#idols b{font-size:calc(var(--u)*1.1);letter-spacing:.2em;text-transform:uppercase;color:var(--tc);-webkit-text-stroke:calc(var(--u)*.38) var(--ink);paint-order:stroke fill;text-shadow:0 calc(var(--u)*.2) 0 var(--ink)}
+#idols .slots{display:flex;gap:calc(var(--u)*.55);border:0;background:none;box-shadow:none;border-radius:0}
+#idols .slots i{display:grid;place-items:center;width:calc(var(--u)*3);height:calc(var(--u)*3);padding:calc(var(--u)*.4)}
+#idols .slots svg{width:100%;height:100%;fill:rgba(26,22,54,.22)} #idols .slots svg .cut{fill:var(--tc)}
+#idols .slots i.on{background:#fff1c2} #idols .slots i.on svg{fill:var(--gold);filter:drop-shadow(0 0 calc(var(--u)*.3) rgba(232,168,28,.9))} #idols .slots i.on svg .cut{fill:var(--ink)}
+#idols .slots i.pop{animation:idolPop .45s cubic-bezier(.3,1.6,.5,1)} @keyframes idolPop{0%{transform:scale(.4)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
+#idols.beast b{color:#ffe08a} #idols.beast .slots i{animation:hpGlow 1s ease-in-out infinite alternate}
+
+/* ---- centre: the wave ---- */
+#waveV{white-space:nowrap;display:inline-block;padding:calc(var(--u)*.55) calc(var(--u)*3.2) calc(var(--u)*.3);border-style:double;border-width:calc(var(--u)*.5);font:400 calc(var(--u)*3.6)/1 'SF Fedora',Georgia,serif;letter-spacing:.06em;text-transform:uppercase;color:var(--ink);-webkit-text-stroke:0;text-shadow:none;transform:none;animation:none}
+#waveV::before{display:none}
+
+/* ---- right: the score (small, quiet: it is for the end of the run) ---- */
+#scoreBox{display:inline-flex;flex-direction:column;align-items:flex-end;padding:calc(var(--u)*.4) calc(var(--u)*1.6) calc(var(--u)*.3);gap:0;-webkit-text-stroke:0;text-shadow:none;margin:0;opacity:.92}
+#scoreBox::before{display:none}
+#scoreBox small{font:700 calc(var(--u)*.95)/1.2 'Josefin Sans',sans-serif;letter-spacing:.28em;text-transform:uppercase;color:var(--red);opacity:1}
+#scoreV{font:400 calc(var(--u)*3)/1.05 'SF Fedora',Georgia,serif;color:var(--ink);-webkit-text-stroke:0;text-shadow:none;display:inline-block;transition:transform .12s;font-variant-numeric:tabular-nums}
+#scoreBox.pop #scoreV{transform:scale(1.12)}
+#comboV{display:inline-block;font:700 calc(var(--u)*1.1)/1.2 'Josefin Sans',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--red);-webkit-text-stroke:0;text-shadow:none;border:calc(var(--u)*.2) solid var(--red);border-radius:calc(var(--u)*.3);padding:0 calc(var(--u)*.6);transform:rotate(-3deg);margin-top:calc(var(--u)*.3)} #comboV:empty{display:none}
+
+/* ---- the beast ring: seconds left, around the hero ---- */
+#beastRing{position:fixed;left:0;top:0;--r:60px;width:calc(var(--r)*2);height:calc(var(--r)*2);margin:calc(var(--r)*-1) 0 0 calc(var(--r)*-1);display:none;z-index:3;pointer-events:none}
+#beastRing svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+#beastRing circle{fill:none;stroke-width:8;stroke-linecap:round} #beastRing .t{stroke:rgba(26,22,54,.55)} #beastRing .a{stroke:#ffc21a;stroke-dasharray:301.6;stroke-dashoffset:0;filter:drop-shadow(0 0 6px rgba(255,194,26,.9));transition:stroke-dashoffset .12s linear}
+#beastRing b{position:absolute;left:0;right:0;bottom:calc(100% - 6px);text-align:center;font:400 max(22px,calc(var(--r)*.5))/1 'SF Fedora',Georgia,serif;color:#ffe08a;-webkit-text-stroke:calc(var(--r)*.14) var(--navy);paint-order:stroke fill;text-shadow:0 3px 0 var(--navy)}
+#beastRing.warn .a{stroke:#ff3b5c;animation:ringWarn .35s steps(2) infinite} #beastRing.warn b{color:#ff8a9a} @keyframes ringWarn{50%{opacity:.4}}
+
+/* ---- the next-wave announcement, as a ticket ---- */
+#banner{padding:calc(var(--u,13px)*.5) 34px 6px}
+#banner::before{background:#f4ead2;border:6px double var(--navy);border-radius:6px;transform:none;box-shadow:0 5px 0 var(--navy)}
+#banner b{color:var(--navy);-webkit-text-stroke:0;text-shadow:none;font-size:clamp(34px,4.6vw,54px)}
+#banner b::before{content:"Now entering";display:block;font:700 12px/1.2 'Josefin Sans',sans-serif;letter-spacing:.34em;text-transform:uppercase;color:#b3261e;margin-bottom:2px}
+#banner small{color:#b3261e;-webkit-text-stroke:0;font-family:'Josefin Sans',sans-serif;font-weight:700;font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin-top:4px}
+
+@media (max-width:640px){ #hudTop{--u:7px;grid-template-columns:1.7fr .9fr 1.1fr} #hpbar .bar{width:calc(var(--u)*13)} #smgBar .gauge{width:calc(var(--u)*10)} #idols b{display:none} #smgBar,#idols{margin-left:calc(var(--u)*3)} #waveV{padding:calc(var(--u)*.5) calc(var(--u)*1.6) calc(var(--u)*.3);font-size:calc(var(--u)*3)} }

@@ -1,7 +1,7 @@
 :root{
   --bg:#0c1512; --panel:rgba(20,30,32,.86); --panel2:#1d2a2e; --line:#2c3d42; --ink:#e9f1ee; --dim:#9bb0b0;
   --pink:#ff6fb1; --gold:#ffd23f; --green:#7be08a; --blue:#6cc4ff;
-  --font:'Nunito Sans','Trebuchet MS',system-ui,sans-serif; --display:'SF Fedora','Josefin Sans',Georgia,serif; --deco:'Josefin Sans','Trebuchet MS',sans-serif; --type:'Special Elite','Courier New',monospace; --hand:'Caveat','Segoe Script',cursive; --mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  --font:'Josefin Sans','Trebuchet MS',system-ui,sans-serif; --display:'SF Fedora','Josefin Sans',Georgia,serif; --deco:'Josefin Sans','Trebuchet MS',sans-serif; --type:'Josefin Sans',sans-serif; --hand:'Josefin Sans',sans-serif; --mono:'Josefin Sans',sans-serif;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
@@ -75,8 +75,7 @@ summary em{font-style:normal;font-weight:500;font-size:11px;opacity:.6}
 #panel select{font:inherit;font-size:12px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:4px 6px}
 
 /* ---- the run: hearts, score, wave banner, edge arrows, game over ---- */
-#hud{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top,0px));transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:4px;pointer-events:none;z-index:4}
-body:not(.in-run) #hud,body:not(.in-run) #arrows,body:not(.in-run) #pins,body:not(.in-run) #banner,body:not(.in-run) #over{display:none!important}
+body:not(.in-run) #hudTop,body:not(.in-run) #arrows,body:not(.in-run) #pins,body:not(.in-run) #banner,body:not(.in-run) #over{display:none!important}
 #hearts{display:flex;gap:4px} .heart svg{display:block;fill:#ff5d7a;stroke:#2a0f1d;stroke-width:1.5;filter:drop-shadow(0 2px 0 rgba(0,0,0,.35))} .heart.off svg{fill:#2a3a3e;stroke:#142024}
 #arrows{position:fixed;inset:0;pointer-events:none;display:none;z-index:3}
 #arrows i{position:absolute;left:0;top:0;width:0;height:0;display:none;margin:-9px 0 0 -9px;width:18px;height:18px;clip-path:polygon(0 0,100% 50%,0 100%,22% 50%);filter:drop-shadow(0 0 3px rgba(0,0,0,.6))}
@@ -84,15 +83,7 @@ body:not(.in-run) #hud,body:not(.in-run) #arrows,body:not(.in-run) #pins,body:no
 #vig{transition:box-shadow .25s}
 #over{position:fixed;inset:0;display:none;place-items:center;background:rgba(8,12,18,.6);z-index:6}
 #over.show{display:grid}
-body.practice #hud{display:none}
-/* the wave and the score, top centre, always on screen while you play: white, the game's own font, a dark outline so they read on any ground */
-#hud{top:max(20px,calc(env(safe-area-inset-top,0px) + 12px));gap:0}
-#waveV,#scoreBox{color:#fff;font-weight:700;-webkit-text-stroke:5px var(--ink2,#17323a);paint-order:stroke fill;text-shadow:0 4px 0 rgba(23,50,58,.9);line-height:1.05}
-#waveV{font-size:34px;letter-spacing:.06em;text-transform:uppercase;transition:transform .2s} #waveV.horde{color:#ff8d7e;animation:hordePulse .8s ease-in-out infinite alternate}
-#scoreBox{display:flex;gap:10px;align-items:baseline;font-variant-numeric:tabular-nums;margin-top:2px}
-#scoreBox small{font-size:14px;letter-spacing:.2em;color:#fff;opacity:.9} #scoreV{font-size:30px;display:inline-block;transition:transform .12s} #scoreBox.pop #scoreV{transform:scale(1.2)}
-#comboV{font-size:15px;color:var(--gold);font-weight:700;-webkit-text-stroke:4px var(--ink2,#17323a);paint-order:stroke fill}
-@keyframes hordePulse{to{text-shadow:0 0 14px rgba(255,90,70,.95),0 4px 0 rgba(23,50,58,.9)}}
+body.practice #hudTop{display:none}
 /* the wave-cleared call-out: big, centre of the screen, 1.8 seconds, then gone */
 #banner{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;opacity:0;z-index:4;width:100%}
 #banner b{display:block;font-size:clamp(40px,8vw,88px);color:#fff;letter-spacing:.03em;-webkit-text-stroke:9px var(--ink2,#17323a);paint-order:stroke fill;text-shadow:0 6px 0 rgba(23,50,58,.9);line-height:1}
@@ -103,7 +94,6 @@ body.practice #hud{display:none}
 #vig.dead{box-shadow:inset 0 0 170px 60px rgba(255,40,70,.6)}
 #over{background:rgba(40,6,14,.38);z-index:6}
 @keyframes overIn{from{opacity:0;transform:scale(.9)}}
-@media (max-width:640px){ #scoreV{font-size:24px} #waveV{font-size:26px} }
 body.in-run #chipSrc{display:none}
 body.in-run #hint{display:none}
 body.in-run #bPlayNow,body.in-run #turntableNames{display:none!important}
@@ -143,64 +133,11 @@ body:not(.in-run) #tutorial{display:none}
 @media (max-width:640px){ #tutorial .sub{font-size:9px} #tutorial .card{width:176px;height:140px;margin-left:-88px;gap:2px} #tutorial .pad{width:132px;height:79px} #tutorial .keys{height:79px} #tutorial .cap{font-size:15px} #tutorial .k{width:28px;height:28px;font-size:14px} }
 /* In-game UI while playing: the health bar, the score, the edge pointers for critters and crates, the SMG ammo bar and the first-run lesson.
    Everything else (buttons, hints, wave banner, shells, tuning panel, game-over card) stays hidden: the home screen keeps those. */
-body.in-run #top, body.in-run #hint, body.in-run #ammo, body.in-run #panel, body.in-run #panelBtn, body.in-run #hearts { display: none !important; }
+body.in-run #top, body.in-run #hint, body.in-run #ammo, body.in-run #panel, body.in-run #panelBtn { display: none !important; }
 #vig.low { box-shadow: inset 0 0 150px 30px rgba(255, 40, 70, .26); }
 #vig.low.hurt { box-shadow: inset 0 0 160px 50px rgba(255, 40, 70, .55); }
 #runLine { position: fixed; left: 50%; top: max(62px, 9%); transform: translateX(-50%); display: none; z-index: 4; pointer-events: none; }
 body.mode-compare #runLine.has { display: block; }
-/* health bar: the hero's portrait in a rounded diamond, the name, and a jelly bar that drains smoothly, leaves a pale trail, shakes on a hit, pulses when low, turns gold (and the icon catches fire) in beast mode */
-/* ---------- the bar ---------- */
-#hpbar{--cream:#fff6e8; --ink:#17323a; --gold:#ffd23f; --s:1.15; --c:#5fe28a; --f:1; --ring:#ff6fb1; display:none; position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:max(54px,calc(env(safe-area-inset-top,0px) + 44px));z-index:3;
-  width:min(calc(360px*var(--s)),calc(100vw - 32px));height:calc(104px*var(--s));font-size:calc(1px*var(--s)*16);pointer-events:none}
-#hpbar[data-hero=gumdrop]{--ring:#ff6fb1;--glow:#ff9fcf} #hpbar[data-hero=sprout]{--ring:#59c97a;--glow:#9af0b0} #hpbar[data-hero=marshmallow]{--ring:#7fb8ff;--glow:#bfe0ff}
-
-/* the bar slides out from behind the portrait */
-.bar{position:absolute;left:calc(52px*var(--s));right:0;top:calc(40px*var(--s));height:calc(30px*var(--s));border-radius:999px;
-  background:linear-gradient(#2c5058,#10282d);border:calc(3px*var(--s)) solid var(--cream);box-shadow:0 calc(4px*var(--s)) 0 rgba(0,0,0,.38),0 0 0 calc(2px*var(--s)) rgba(23,50,58,.9);overflow:hidden}
-.bar .trough{position:absolute;inset:calc(2px*var(--s));left:calc(40px*var(--s));border-radius:999px;background:#0a1b1f;box-shadow:inset 0 calc(3px*var(--s)) calc(5px*var(--s)) rgba(0,0,0,.7);overflow:hidden}
-.bar .trail,.bar .fill{position:absolute;inset:0;transform-origin:left;border-radius:999px}
-.bar .trail{background:rgba(255,255,255,.9);transform:scaleX(var(--f));transition:transform .55s ease-out .5s}
-.bar .fill{transform:scaleX(var(--f));transition:transform .3s cubic-bezier(.3,1.5,.5,1),background .3s;
-  background:
-    radial-gradient(circle at 18% 35%,rgba(255,255,255,.22) 0 2.2px,transparent 3.2px) 0 0/22px 13px,
-    radial-gradient(circle at 70% 65%,rgba(255,255,255,.14) 0 1.8px,transparent 2.8px) 0 0/17px 11px,
-    linear-gradient(var(--fc,var(--c)),color-mix(in srgb,var(--fc,var(--c)) 62%,#000))}
-.bar .fill::after{content:"";position:absolute;left:calc(8px*var(--s));right:calc(8px*var(--s));top:calc(3px*var(--s));height:calc(6px*var(--s));border-radius:999px;background:linear-gradient(rgba(255,255,255,.65),rgba(255,255,255,.15))}  /* the jelly shine */
-.bar .notches{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(20% - 2px),rgba(8,24,28,.55) calc(20% - 2px) 20%)}   /* one notch per hit you can take */
-.beastTag{position:absolute;inset:0;display:none;place-items:center;font-weight:700;font-size:.7em;letter-spacing:.34em;color:#fff6e8;-webkit-text-stroke:calc(3px*var(--s)) #5a3a00;paint-order:stroke fill;padding-left:calc(40px*var(--s))}
-
-/* the name sits on top of the bar, like a nameplate */
-.name{position:absolute;left:calc(94px*var(--s));top:calc(7px*var(--s));font-weight:700;font-size:1.55em;line-height:1;letter-spacing:.02em;color:var(--gold);
-  -webkit-text-stroke:calc(4px*var(--s)) var(--ink);paint-order:stroke fill;text-shadow:0 calc(3px*var(--s)) 0 var(--ink)}
-
-/* the portrait: a rounded diamond, the hero pops out of the top of it */
-.portrait{position:absolute;left:0;top:calc(2px*var(--s));width:calc(100px*var(--s));height:calc(100px*var(--s))}
-.diamond{position:absolute;left:calc(11px*var(--s));top:calc(11px*var(--s));width:calc(78px*var(--s));height:calc(78px*var(--s));transform:rotate(45deg);border-radius:calc(20px*var(--s));
-  background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--ring) 55%,#2a5560),#0f2a31 75%);border:calc(5px*var(--s)) solid var(--cream);
-  box-shadow:0 0 0 calc(3px*var(--s)) var(--ring),0 calc(6px*var(--s)) 0 calc(3px*var(--s)) rgba(0,0,0,.4),inset 0 0 calc(12px*var(--s)) rgba(0,0,0,.45)}
-.pic{position:absolute;left:calc(-14px*var(--s));top:calc(-24px*var(--s));width:calc(128px*var(--s));height:calc(128px*var(--s));
-  clip-path:polygon(-30% -60%,130% -60%,130% 56%,87% 56%,50% 92%,13% 56%,-30% 56%)}   /* hat, sprout and antenna may stick out of the top; the bottom follows the diamond */
-#hpbar[data-hero=marshmallow] .pic img{transform:translateY(-9%) scale(.93)}
-.pic img{width:100%;height:100%;display:block;filter:drop-shadow(0 calc(3px*var(--s)) calc(3px*var(--s)) rgba(0,0,0,.35))}
-.shine{position:absolute;left:calc(14px*var(--s));top:calc(8px*var(--s));width:calc(26px*var(--s));height:calc(8px*var(--s));border-radius:999px;background:rgba(255,255,255,.55);transform:rotate(-38deg);pointer-events:none}
-
-/* states: hit shakes it, low pulses it, beast turns it gold */
-#hpbar.hit{animation:hpHit .34s} #hpbar.hit .diamond{box-shadow:0 0 0 calc(3px*var(--s)) #ff5d5d,0 0 calc(18px*var(--s)) #ff5d5d,0 calc(6px*var(--s)) 0 calc(3px*var(--s)) rgba(0,0,0,.4)}
-#hpbar.low .portrait,#hpbar.low .bar{animation:hpLow .7s ease-in-out infinite} #hpbar.low .bar{border-color:#ffd0d0}
-#hpbar.beast{--fc:#ffc83d} #hpbar.beast .bar{border-color:#ffe9a0;animation:hpGlow 1s ease-in-out infinite alternate} #hpbar.beast .diamond{box-shadow:0 0 0 calc(3px*var(--s)) #ffc83d,0 0 calc(22px*var(--s)) #ffc83d,0 calc(6px*var(--s)) 0 calc(3px*var(--s)) rgba(0,0,0,.4)}
-#hpbar.beast .beastTag{display:grid}
-#hpbar.dead .pic img{filter:grayscale(.9) brightness(.7)}
-@keyframes hpHit{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}45%{transform:translateX(6px)}70%{transform:translateX(-3px)}}
-@keyframes hpLow{50%{transform:scale(1.05)}} @keyframes hpGlow{from{box-shadow:0 0 6px rgba(255,200,60,.5),0 4px 0 rgba(0,0,0,.38)}to{box-shadow:0 0 20px rgba(255,200,60,.95),0 4px 0 rgba(0,0,0,.38)}}
-#hpbar.beast .portrait{animation:hpBob 1s ease-in-out infinite alternate} @keyframes hpBob{to{transform:translateY(-3px)}}
-
-
-body.in-run:not(.practice) #hpbar { display: block; }
-@media (max-width: 640px) { #hpbar { --s: .8; } }
-
-#smgBar { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); top: calc(max(54px, calc(env(safe-area-inset-top, 0px) + 44px)) + 140px); width: min(300px, 70vw); height: 14px; border-radius: 8px; background: rgba(12,20,24,.72); border: 2px solid rgba(255,255,255,.2); display: none; z-index: 4; pointer-events: none; }
-#smgBar i { display: block; height: 100%; width: 100%; border-radius: 6px; background: linear-gradient(#ffb347, #e8832a); transition: width .1s linear; }
-#smgBar span { position: absolute; left: 6px; top: 16px; white-space: nowrap; font-size: 10px; font-weight: 800; letter-spacing: .2em; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.9); line-height: 12px; }
 /* edge pointers for the airdrops: a gold crate badge pinned where the crate lies in the direction of the screen edge */
 #pins { position: fixed; inset: 0; pointer-events: none; z-index: 3; }
 #pins .pin { position: absolute; left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; display: none; border-radius: 50%; background: rgba(40,28,8,.78); border: 3px solid #ffd23f; box-shadow: 0 0 12px rgba(255,210,63,.7); }
@@ -211,19 +148,19 @@ body.in-run:not(.practice) #hpbar { display: block; }
 
 /* ---------- typography: 1930s adventure serial ----------
    display (titles, wave, score, call-outs, names): SF Fedora   | headers, buttons, labels: Josefin Sans (art deco geometric, Kabel-like)
-   notes and clues: Special Elite (typewriter) and Caveat (pen) | everything else: Nunito Sans (humanist, easy to read in play) */
+   notes, small print, body text: Josefin Sans (the same family as the headers) | titles and big numbers: SF Fedora. Two typefaces only. */
 html{font-synthesis:none}
 button,.pill,summary,.setup h3,#panel h2,.go b,.conn b{font-family:var(--deco);font-weight:700;letter-spacing:.07em;text-transform:uppercase}
 button{font-size:12px} button.big{font-size:16px;letter-spacing:.1em} #top button,#top .pill{font-size:11px}
 .setup h1{font-family:var(--display);font-weight:400;font-size:44px;letter-spacing:.03em;line-height:1;background:linear-gradient(#ffd23f 20%,#e8412f 85%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 rgba(0,0,0,.5))}
-.tname,.name,#waveV,#scoreV,#banner b{font-family:var(--display);font-weight:400;letter-spacing:.04em}
-.name{font-size:1.7em} .tname{font-size:28px;text-transform:none}
-#waveV{font-size:38px;letter-spacing:.07em} #scoreV{font-size:34px} #banner b{letter-spacing:.05em}
-#scoreBox small,#tutorial .cap,#smgBar span,#pins .pin small,.beastTag,#comboV{font-family:var(--deco);font-weight:700}
+.tname,#banner b{font-family:var(--display);font-weight:400;letter-spacing:.04em}
+.tname{font-size:28px;text-transform:none}
+#banner b{letter-spacing:.05em}
+#tutorial .cap,#pins .pin small{font-family:var(--deco);font-weight:700}
 #tutorial .sub,#hint,.hint,.conn small,.stat,.diag,.go span,#goHint,details>div.hint{font-family:var(--type);font-weight:400;letter-spacing:.02em}
 #banner small{font-family:var(--hand);font-weight:700;letter-spacing:.01em}
 #banner small{font-size:clamp(24px,3.6vw,38px)}
 #tutorial .sub{font-size:12px;line-height:1.25}
-@media (max-width:640px){ .setup h1{font-size:34px} #waveV{font-size:28px} #scoreV{font-size:26px} }
+@media (max-width:640px){ .setup h1{font-size:34px} }
 
 

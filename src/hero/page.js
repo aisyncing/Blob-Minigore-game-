@@ -9,12 +9,19 @@ export const PAGE = `
   <span class="pill" id="chipSrc">Keyboard + mouse</span>
 </div>
 <div id="turntableNames"></div>
-<div id="runLine" class="panel"><header class="band"><h4>Last expedition</h4></header><div class="body" id="runBody"></div></div>
+<div id="runLine" class="fscard"><div id="runBody"></div></div>
 <button id="bPlayNow" class="primary big">Play Now</button>
 <div id="hint"></div>
-<div id="hpbar" data-hero="gumdrop"><div class="bar"><div class="trough"><div class="trail"></div><div class="fill"></div><div class="notches"></div></div><span class="beastTag">BEAST</span></div><div class="name"></div><div class="portrait"><div class="diamond"></div><div class="pic"><img alt=""></div></div></div>
-<div id="smgBar"><i></i><span></span></div>
-<div id="hud"><div id="hearts"></div><div id="waveV"></div><div id="scoreBox"><small>SCORE</small><b id="scoreV">0</b><span id="comboV"></span></div></div>
+<div id="hudTop">
+  <div id="hudL">
+    <div id="hpbar" data-hero="gumdrop"><div class="portrait"><div class="pic"><img alt=""></div></div><div class="hpmain"><div class="name"></div><div class="bar"><div class="trough"><div class="trail"></div><div class="fill"></div><div class="notches"></div></div></div></div></div>
+    <div id="smgBar"><div class="stub"><svg viewBox="0 0 24 24"><path d="M2 9h13l2-2h5v4h-3l-1 2h-5l-1 4H8l1-4H2z"/></svg></div><div class="g"><div class="lab"><span></span><em></em></div><div class="gauge"><i></i></div></div></div>
+    <div id="idols"><b>Idols</b><div class="slots"></div></div>
+  </div>
+  <div id="hud"><div id="waveV"></div></div>
+  <div id="hudR"><div id="scoreBox"><small>Score</small><b id="scoreV">0</b><span id="comboV"></span></div></div>
+</div>
+<div id="beastRing"><svg viewBox="-60 -60 120 120"><circle class="t" r="48"/><circle class="a" r="48"/></svg><b></b></div>
 <div id="pins"></div>
 <div id="banner"><b></b><small></small></div>
 <div id="arrows"></div>
@@ -37,7 +44,7 @@ export const PAGE = `
   </div>
   <b class="cap">Move</b><small class="sub"></small>
 </div></div>
-<div id="over"><div class="box panel pink"><header class="band"><h2>Game over</h2></header><div class="body"><div id="overStats"></div><div class="opts"><button id="bRetry" class="primary big opt sel">Play again</button><button id="bMenu" class="big opt">Main menu</button></div><i class="flourish"></i><small>◀ ▶ choose · <b>✕</b> or Enter to select · <b>○</b> main menu</small></div></div></div>
+<div id="over"><div class="box fscard"><div id="overStats"></div><div class="opts"><button id="bRetry" class="primary big opt sel">Play again</button><button id="bMenu" class="big opt">Main menu</button></div><small>◀ ▶ choose · <b>✕</b> or Enter to select · <b>○</b> main menu</small></div></div>
 <div id="ammo"><div id="shells"></div><div id="reloadBar"><i></i></div></div>
 <aside id="panel">
   <h2>Game feel</h2>

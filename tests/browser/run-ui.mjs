@@ -7,8 +7,8 @@ await page.waitForTimeout(500); await page.evaluate(() => document.querySelector
 const ok = m => console.log('ok', m), shot = n => OUT && page.screenshot({ path: `${OUT}/${n}.png` });
 const css = (sel, p) => page.evaluate(([s, q]) => getComputedStyle(document.querySelector(s))[q], [sel, p]);
 await page.evaluate(() => { const H = __hero; H.setMode('play'); H.crates.drop({ x: 0, y: 0 }, H.arena?.world); }); await page.waitForTimeout(900);
-const hud = await page.evaluate(() => { const r = document.querySelector('#hud').getBoundingClientRect(), w = document.querySelector('#waveV'), s = document.querySelector('#scoreV'); return { cx: Math.round(r.left + r.width / 2), W: innerWidth, wave: w.textContent, wy: w.getBoundingClientRect().top, sy: s.getBoundingClientRect().top, color: getComputedStyle(w).color }; });
-assert.ok(Math.abs(hud.cx - hud.W / 2) < 4, 'wave and score are centred'); assert.ok(hud.wy < hud.sy, 'the wave is above the score'); assert.equal(hud.color, 'rgb(255, 255, 255)'); ok('wave above score, centred, white: ' + hud.wave);
+const hud = await page.evaluate(() => { const rc = q => document.querySelector(q).getBoundingClientRect(), W = innerWidth, w = rc('#waveV'), sc = rc('#scoreBox'), hp = rc('#hpbar'); return { W, wc: Math.round(w.left + w.width / 2), hpL: hp.left, hpR: hp.right, scR: sc.right, scL: sc.left, wL: w.left, wR: w.right, wave: document.querySelector('#waveV').textContent }; });
+assert.ok(Math.abs(hud.wc - hud.W / 2) < 4, 'the wave is centred'); assert.ok(hud.scR > hud.W - 40 && hud.scL > hud.wR, 'the score is pushed to the far right'); assert.ok(hud.hpL < 40 && hud.hpR < hud.wL, 'health sits on the left, clear of the wave'); ok('three zones: health left, wave centre, score right: ' + hud.wave);
 await page.evaluate(() => { const H = __hero; H.director.state.wave = 3; }); await page.waitForTimeout(300);
 assert.match(await page.evaluate(() => document.querySelector('#waveV').textContent), /^WAVE 3$/); ok('wave text shows only the number, no enemy count');
 await page.evaluate(() => __hero.banner?.('Wave 3', '+300 bonus')); 

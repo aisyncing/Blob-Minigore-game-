@@ -1,12 +1,12 @@
 /* ============ UI kit: bright and chunky ============
    Inspired by the Fall Guys menus (not a copy): saturated flat colour, thick white outlines with a hard navy drop shadow, slanted buttons and
    plates, cards with a dark header band, a full-width call-out banner. The letters stay the game's own (see the typography block in hero.css):
-   SF Fedora for titles and big numbers, Josefin Sans for headers, buttons and labels, Special Elite and Caveat for notes, Nunito Sans for body text.
+   SF Fedora for titles and big numbers, Josefin Sans for everything else.
    Build every new screen from the pieces below (button, .panel/.band/.body, .plate, .sticker text) so the whole game stays one family. */
 :root{
   --navy:#1a1636; --navy2:#2b2658; --cyan:#2ec9ee; --cyan-d:#12a2cc; --fgpink:#f0308e; --yellow:#ffc21a; --white:#fff; --paper-ink:#12204d;
-  --font-stack-note:'Special Elite','Courier New',monospace;
-  --mono:'Special Elite','Courier New',monospace;
+  --font-stack-note:'Josefin Sans',sans-serif;
+  --mono:'Josefin Sans',sans-serif;
   --wave:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='12'><path d='M0 9 L7 3 L14 9 L21 3 L28 9' fill='none' stroke='white' stroke-opacity='.1' stroke-width='3' stroke-linejoin='round'/></svg>");
 }
 /* sticker text: white letters, thick navy outline, hard shadow (used for every big number and title that sits on the game or on a card) */
@@ -43,25 +43,28 @@ button:focus-visible{outline:3px solid var(--yellow);outline-offset:5px}
 .flourish{display:block;height:0;margin:14px auto 8px;width:min(300px,80%);border-top:3px dotted rgba(255,255,255,.7)}
 .panel:not(.pink) .flourish{border-top-color:rgba(18,32,77,.45)}
 
-/* ---------- the result of a run (home screen: last expedition; game over) ---------- */
-#runLine{padding:0;top:max(54px,5.5%);text-align:center}
-#runLine>.body{padding:10px 24px 10px}
-.rs{display:flex;justify-content:center;align-items:flex-end}
-.rs-cell{padding:0 20px;text-align:center;border-left:3px solid rgba(255,255,255,.5)} .rs-cell:first-child{border-left:0}
-.rs-cell small{display:block;font-family:var(--deco);font-weight:700;font-size:11px;line-height:1;letter-spacing:.3em;text-transform:uppercase;color:var(--sepia);margin:0 0 8px}
-.rs-cell .v{display:block;font-family:var(--display);font-weight:400;font-size:42px;line-height:1;letter-spacing:.03em;font-variant-numeric:tabular-nums;color:#fff;-webkit-text-stroke:7px var(--navy);paint-order:stroke fill;text-shadow:0 4px 0 var(--navy)}
-.rs-cell.big .v{font-size:58px;color:var(--yellow)}
-.rs-best{margin-top:8px;font-family:var(--hand);font-weight:700;font-size:30px;line-height:1;color:var(--ink)}
-#runLine .rs-cell .v{font-size:34px;-webkit-text-stroke:6px var(--navy)} #runLine .rs-cell.big .v{font-size:46px} #runLine .rs-best{font-size:26px;margin-top:6px}
+/* ---------- the final score card (game over and the home screen's last run): the score first and biggest, then three labelled tiles ---------- */
+.fscard{background:radial-gradient(ellipse at 50% 0%,rgba(255,255,255,.4),transparent 70%),var(--cyan);border:5px solid #fff;border-radius:18px;box-shadow:0 0 0 3px var(--navy),0 9px 0 3px var(--navy),0 22px 34px rgba(0,0,0,.45);padding:16px 30px 16px;text-align:center;color:var(--navy)}
+.fs-title{font-family:var(--display);font-size:clamp(30px,5vw,44px);line-height:1;letter-spacing:.06em;text-transform:uppercase;color:#fff;-webkit-text-stroke:9px var(--navy);paint-order:stroke fill;text-shadow:0 4px 0 var(--navy);margin:0 0 12px}
+.fs-top{font-family:var(--deco);font-weight:700;font-size:14px;letter-spacing:.34em;text-transform:uppercase;color:var(--navy)}
+.fs-big{font-family:var(--display);font-size:clamp(56px,10vw,92px);line-height:1.15;letter-spacing:.02em;color:var(--yellow);-webkit-text-stroke:14px var(--navy);paint-order:stroke fill;text-shadow:0 6px 0 var(--navy);margin:16px 0 6px;font-variant-numeric:tabular-nums}
+.fs-new{display:inline-block;font-family:var(--deco);font-weight:700;font-size:14px;letter-spacing:.2em;text-transform:uppercase;color:#fff;background:var(--fgpink);border:3px solid #fff;border-radius:6px;box-shadow:0 0 0 3px var(--navy);padding:3px 14px;transform:rotate(-3deg);margin:2px 0 6px}
+.fs-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:10px}
+.fs-tile{background:rgba(255,255,255,.4);border:3px solid #fff;border-radius:12px;padding:8px 10px 6px}
+.fs-tile small{display:block;font-family:var(--deco);font-weight:700;font-size:12px;letter-spacing:.28em;text-transform:uppercase;color:var(--navy);margin-bottom:9px}
+.fs-tile .v{display:block;font-family:var(--display);font-size:34px;line-height:1.05;color:#fff;-webkit-text-stroke:7px var(--navy);paint-order:stroke fill;text-shadow:0 3px 0 var(--navy);font-variant-numeric:tabular-nums}
+.fs-tile.gold .v{color:var(--yellow)}
+#runLine{padding:12px 24px 12px;top:max(54px,5.5%);text-align:center;min-width:min(520px,90vw)}
+#runLine .fs-title{font-size:26px;-webkit-text-stroke:7px var(--navy);margin-bottom:10px} #runLine .fs-big{font-size:clamp(44px,6vw,60px);-webkit-text-stroke:11px var(--navy)} #runLine .fs-tile .v{font-size:26px}
 
 /* ---------- game over ---------- */
 #over{background:rgba(40,6,40,.42)}
-#over .box{min-width:min(480px,90vw);max-width:92vw;animation:overIn .35s cubic-bezier(.3,1.5,.5,1)}
-#over .opts{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin-top:20px}
-#over .opt{min-width:160px}
+#over .box{min-width:min(520px,92vw);max-width:92vw;animation:overIn .35s cubic-bezier(.3,1.5,.5,1)}
+#over .opts{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin-top:22px}
+#over .opt{min-width:170px}
 #over .opt.sel{transform:translateY(-3px) scale(1.1)} #over .opt.sel::before{box-shadow:0 0 0 3px var(--navy),0 6px 0 3px var(--navy),0 0 0 8px var(--yellow),0 0 22px 8px rgba(255,194,26,.7)}
-#over small{display:block;font-family:var(--deco);font-weight:700;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink)}
-#over small b{display:inline-block;min-width:18px;padding:1px 5px;margin:0 2px;border:2px solid currentColor;border-radius:999px;background:none;color:var(--ink);font-size:11px;letter-spacing:0}
+#over small{display:block;margin-top:16px;font-family:var(--deco);font-weight:700;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--navy)}
+#over small b{display:inline-block;min-width:18px;padding:1px 5px;margin:0 2px;border:2px solid currentColor;border-radius:999px;background:none;color:var(--navy);font-size:11px;letter-spacing:0}
 
 /* ---------- the controller setup screen ---------- */
 .setup{width:min(780px,100%);margin:auto}
@@ -95,28 +98,6 @@ button:focus-visible{outline:3px solid var(--yellow);outline-offset:5px}
 @keyframes pullfill{0%,35%{fill:#fff}45%,70%{fill:var(--yellow)}85%,100%{fill:#fff}}
 
 #tutorial .card{width:268px;margin-left:-134px}
-/* ---------- the play HUD ---------- */
-#hud{top:max(16px,calc(env(safe-area-inset-top,0px) + 8px));gap:8px}
-#waveV,#scoreBox{position:relative;isolation:isolate;-webkit-text-stroke:6px var(--navy);paint-order:stroke fill;text-shadow:0 3px 0 var(--navy)}
-#waveV{padding:6px 30px 4px;font-size:34px}
-#waveV::before{content:"";position:absolute;inset:0;z-index:-1;transform:skewX(-8deg);border-radius:8px;background:linear-gradient(var(--fgpink),#c91f73);border:3px solid #fff;box-shadow:0 0 0 3px var(--navy),0 5px 0 3px var(--navy)}
-#scoreBox{padding:3px 22px 2px;margin-top:4px;gap:10px;align-items:baseline}
-#scoreBox::before{content:"";position:absolute;inset:0;z-index:-1;transform:skewX(-8deg);border-radius:8px;background:linear-gradient(var(--navy2),var(--navy));border:3px solid #fff;box-shadow:0 0 0 3px var(--navy),0 4px 0 3px var(--navy)}
-#scoreBox small{font-size:12px;color:var(--cyan);-webkit-text-stroke:0;text-shadow:none;opacity:1;letter-spacing:.24em}
-#scoreV{font-size:30px;-webkit-text-stroke:0;text-shadow:0 2px 0 rgba(0,0,0,.5)} #comboV{color:var(--yellow);-webkit-text-stroke:0;text-shadow:0 2px 0 rgba(0,0,0,.5)}
-
-#hpbar{--cream:#fff;--ink:var(--navy);--gold:#fff}
-.name{color:#fff;-webkit-text-stroke:calc(7px*var(--s)) var(--navy);text-shadow:0 calc(3px*var(--s)) 0 var(--navy)}
-.bar{border-color:#fff;background:linear-gradient(var(--navy2),var(--navy));box-shadow:0 0 0 calc(3px*var(--s)) var(--navy),0 calc(6px*var(--s)) 0 calc(3px*var(--s)) var(--navy)}
-.bar .trough{background:#0f0c26}
-.diamond{border-color:#fff;box-shadow:0 0 0 calc(3px*var(--s)) var(--navy),0 calc(6px*var(--s)) 0 calc(3px*var(--s)) var(--navy)}
-.beastTag{color:#fff;-webkit-text-stroke:calc(4px*var(--s)) var(--navy)}
-#hpbar.beast .bar{border-color:#fff}
-body:not(.in-run) #smgBar{display:none!important}
-#smgBar{height:18px;border-radius:9px;background:var(--navy);border:3px solid #fff;box-shadow:0 0 0 3px var(--navy),0 5px 0 3px var(--navy);transform:skewX(-8deg)}
-#smgBar i{background:linear-gradient(#ffd24a,#ff8a1f);border-radius:5px}
-#smgBar span{left:8px;top:23px;transform:skewX(8deg);font-family:var(--deco);color:#fff;-webkit-text-stroke:4px var(--navy);paint-order:stroke fill;text-shadow:0 2px 0 var(--navy)}
-
 /* the next-wave announcement: a compact slanted plate under the score, high on the screen and see-through, so it never covers the fight */
 #banner{position:fixed;left:50%;top:max(118px,16%);width:auto;transform:translateX(-50%);padding:6px 34px 4px;text-align:center;pointer-events:none;opacity:0;z-index:4;isolation:isolate}
 #banner::before{content:"";position:absolute;inset:0;z-index:-1;transform:skewX(-8deg);border-radius:10px;background:linear-gradient(rgba(46,201,238,.82),rgba(18,162,204,.82));border:4px solid rgba(255,255,255,.9);box-shadow:0 0 0 3px rgba(26,22,54,.8),0 6px 0 3px rgba(26,22,54,.8)}
@@ -134,4 +115,4 @@ body:not(.in-run) #smgBar{display:none!important}
 /* home screen: turntable names are stickers too */
 .tname{color:#fff;-webkit-text-stroke:7px var(--navy);paint-order:stroke fill;text-shadow:0 4px 0 var(--navy)}
 
-@media (max-width:640px){ #hud{left:auto;right:max(12px,env(safe-area-inset-right,0px));transform:none;align-items:flex-end} #tutorial .card{width:200px;margin-left:-100px} .rs-cell{padding:0 10px} .rs-cell .v{font-size:28px} .rs-cell.big .v{font-size:38px} #runLine .rs-cell .v{font-size:24px} #runLine .rs-cell.big .v{font-size:32px} .panel>.body{padding:14px 14px 12px} #waveV{font-size:24px;padding:5px 20px 3px} #scoreV{font-size:24px} #tutorial .cap{font-size:22px} }
+@media (max-width:640px){ #tutorial .card{width:200px;margin-left:-100px} .rs-cell{padding:0 10px} .rs-cell .v{font-size:28px} .rs-cell.big .v{font-size:38px} #runLine .rs-cell .v{font-size:24px} #runLine .rs-cell.big .v{font-size:32px} .panel>.body{padding:14px 14px 12px} #tutorial .cap{font-size:22px} }

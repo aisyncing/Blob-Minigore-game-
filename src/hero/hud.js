@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { $ } from './page.js';
 import { PALETTE } from './critter.js';
+import { CLOVER } from '../game/clovers.js';
 import gumdropPic from '../assets/portraits/gumdrop.png';
 import sproutPic from '../assets/portraits/sprout.png';
 import marshmallowPic from '../assets/portraits/marshmallow.png';
@@ -13,17 +14,21 @@ const HEART = '<svg viewBox="0 0 24 22" width="26" height="24"><path d="M12 21C5
 const ARROWS = 14, PINS = 3;
 const CRATE_ICON = '<svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4zM5 8.3v7.4l6 2.7v-7.4zm14 0l-6 2.7v7.4l6-2.7z"/></svg>';
 
-/** The result of a run as a small poster: wave, kills and points in big display type, then the best score in pen script. */
-export function resultHtml({ wave, kills, points, best, isBest }) {
-  const cell = (label, v, cls = '') => `<div class="rs-cell ${cls}"><small>${label}</small><span class="v">${v}</span></div>`;
-  return `<div class="rs">${cell('Wave', wave)}${cell('Kills', kills.toLocaleString())}${cell('Points', points.toLocaleString(), 'big')}</div><div class="rs-best">${isBest ? 'A new best score!' : 'Best score ' + best.toLocaleString()}</div>`;
+const IDOL = '<svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="4.2"/><path d="M5 22l2-11h10l2 11z"/><rect class="cut" x="9" y="12" width="6" height="3"/></svg>';
+
+/** The final score card: what you came for (the score) first and biggest, then three labelled tiles, readable in one second. */
+export function resultHtml({ title = '', wave, kills, points, best, isBest }) {
+  const tile = (label, v, cls = '') => `<div class="fs-tile ${cls}"><small>${label}</small><span class="v">${v}</span></div>`;
+  return `${title ? `<div class="fs-title">${title}</div>` : ''}<div class="fs"><div class="fs-top">Final score</div><div class="fs-big">${points.toLocaleString()}</div>${isBest ? '<div class="fs-new">New best!</div>' : ''}<div class="fs-row">${tile('Wave', wave)}${tile('Kills', kills.toLocaleString())}${tile('Best', best.toLocaleString(), isBest ? 'gold' : '')}</div></div>`;
 }
 
 export function createHud(camera) {
-  const el = { ammo: $('#ammo'), shells: $('#shells'), reload: $('#reloadBar i'), hud: $('#hud'), arrows: $('#arrows'), hearts: $('#hearts'), score: $('#scoreV'), combo: $('#comboV'), wave: $('#waveV'),
+  const el = { ammo: $('#ammo'), shells: $('#shells'), reload: $('#reloadBar i'), hud: $('#hudTop'), ring: $('#beastRing'), ringArc: $('#beastRing .a'), ringNum: $('#beastRing b'), idols: $('#idols'), slots: $('#idols .slots'), smgName: $('#smgBar .lab span'), smgHint: $('#smgBar .lab em'), arrows: $('#arrows'), hearts: $('#hearts'), score: $('#scoreV'), combo: $('#comboV'), wave: $('#waveV'),
     banner: $('#banner'), over: $('#over'), overStats: $('#overStats'),
-    opts: [$('#bRetry'), $('#bMenu')], vig: $('#vig'), hpbar: $('#hpbar'), hpName: $('#hpbar .name'), hpPic: $('#hpbar .pic img'), hpFill: $('#hpbar .fill'), hpTrail: $('#hpbar .trail'), smg: $('#smgBar'), smgFill: $('#smgBar i'), pins: $('#pins'), scoreBox: $('#scoreBox') };
+    opts: [$('#bRetry'), $('#bMenu')], vig: $('#vig'), hpbar: $('#hpbar'), hpName: $('#hpbar .name'), hpPic: $('#hpbar .pic img'), hpFill: $('#hpbar .fill'), hpTrail: $('#hpbar .trail'), smg: $('#smgBar'), smgFill: $('#smgBar .gauge i'), pins: $('#pins'), scoreBox: $('#scoreBox') };
   const pinEls = Array.from({ length: PINS }, () => { const p = document.createElement('div'); p.className = 'pin'; p.innerHTML = CRATE_ICON + '<small></small>'; el.pins.appendChild(p); return { p, label: p.querySelector('small') }; });
+  const slotEls = Array.from({ length: CLOVER.needed }, () => { const d = document.createElement('i'); d.innerHTML = IDOL; el.slots.appendChild(d); return d; });
+  const _ring = new THREE.Vector3(), RING_C = 2 * Math.PI * 48; let ringShown = false;
   let shown = 0, hpPrev = null;                          // the score on screen (it rolls up to the real one), the last health seen
   const arrowEls = Array.from({ length: ARROWS }, () => { const a = document.createElement('i'); el.arrows.appendChild(a); return { a, shown: false, color: '' }; });
   const last = {};                                        // what is on screen now, so unchanged values are not written again
@@ -71,9 +76,10 @@ export function createHud(camera) {
     },
     /** inRun: survival (the practice range has no hearts or score). playing: not on the game-over screen. */
     update({ inRun, playing, health, score, director, critters, player, crateList = [], special = null, beast = null, hero = 'gumdrop', dt = 0.016 }) {
-      put('hudShown', inRun, v => { el.hud.style.display = v ? 'flex' : 'none'; });
+      put('hudShown', inRun, v => { el.hud.style.display = v ? 'grid' : 'none'; });
       put('arrowsShown', inRun && playing, v => { el.arrows.style.display = v ? 'block' : 'none'; el.pins.style.display = v ? 'block' : 'none'; });      // edge pointers (critters and loot crates) only exist while a run is being played
       if (!inRun) return;
+      put('hpmax', health.state.max, m => el.hpbar.style.setProperty('--n', m));
       const hp = health.state.hp, f = Math.max(0, hp / health.state.max);
       put('hp', hp, () => {                                                   // the bar: fills to the new value, the pale trail catches up later, it shakes on a hit
         el.hpFill.style.transform = `scaleX(${f})`; el.hpTrail.style.transform = `scaleX(${hpPrev === null || hp > hpPrev ? f : Math.max(f, 0)})`;
@@ -83,9 +89,24 @@ export function createHud(camera) {
       });
       put('hero', hero, k => { const h = HEROES[k] || HEROES.gumdrop; el.hpbar.dataset.hero = k; el.hpName.textContent = h.name; el.hpPic.src = h.pic; });
       put('dead', !playing, on => { el.hpbar.classList.toggle('dead', on); });
-      put('beast', !!beast?.active && playing, on => { el.hpbar.classList.toggle('beast', on); });      // the icon burns for as long as the beast lasts, and only while a run is being played
-      put('smgShown', !!special?.id, on => { el.smg.style.display = on ? 'block' : 'none'; });
-      if (special?.id) { put('smgName', special.id + (special.id.includes('launcher') ? ' ' + special.lob + ' ' + special.hint : ''), n => { el.smg.querySelector('span').textContent = n.replace('shotgun', 'SHOTGUN').replace('launcher', 'LAUNCHER').replace('+', ' + ').replace(/ (\d+) (.*)$/, (m, d, hint) => ' · distance ' + d + ' (' + hint + ')'); }); put('smgAmmo', Math.round(special.frac * 100), v => { el.smgFill.style.width = v + '%'; }); }
+      put('beast', !!beast?.active && playing, on => { el.hpbar.classList.toggle('beast', on); el.idols.classList.toggle('beast', on); });      // the bar and the idol row glow gold for as long as the beast lasts, and only while a run is being played
+      const held = beast?.active ? CLOVER.needed : (beast?.meter ?? 0);                              // idols: one slot per idol carried; all of them while the beast lasts
+      put('idols', held + ':' + (beast?.active ? 1 : 0), () => { slotEls.forEach((d, i) => { const on = i < held; if (on && !d.classList.contains('on')) { d.classList.remove('pop'); void d.offsetWidth; d.classList.add('pop'); } d.classList.toggle('on', on); }); });
+      const ringOn = !!beast?.active && !beast.forever && playing;                                    // the beast ring around the hero: how many seconds are left
+      if (ringOn) {
+        _ring.set(player.x, 0.5, player.y).project(camera); const cx = (_ring.x * 0.5 + 0.5) * innerWidth, cy = (-_ring.y * 0.5 + 0.5) * innerHeight;
+        _ring.set(player.x + 1.5, 0.5, player.y).project(camera); const r = Math.max(24, Math.abs((_ring.x * 0.5 + 0.5) * innerWidth - cx));
+        el.ring.style.left = cx + 'px'; el.ring.style.top = cy + 'px'; el.ring.style.setProperty('--r', r + 'px');
+        el.ringArc.style.strokeDashoffset = String(RING_C * (1 - Math.max(0, Math.min(1, beast.left / CLOVER.seconds)))); el.ringNum.textContent = Math.ceil(Math.max(0, beast.left)) + 's';
+        el.ring.classList.toggle('warn', beast.left <= CLOVER.warn);
+      }
+      if (ringOn !== ringShown) { ringShown = ringOn; el.ring.style.display = ringOn ? 'block' : 'none'; }
+      put('smgShown', !!special?.id, on => { el.smg.style.display = on ? 'flex' : 'none'; });
+      if (special?.id) {
+        put('smgName', special.id, n => { el.smgName.textContent = n.replace(/\+/g, ' + '); });
+        put('smgHint', special.id.includes('launcher') ? `distance ${special.lob} · ${special.hint}` : '', t => { el.smgHint.textContent = t; });
+        put('smgAmmo', Math.round(special.frac * 100), v => { el.smgFill.style.width = v + '%'; el.smg.classList.toggle('low', v <= 25); });
+      }
       const target = score.state.points; shown += (target - shown) * Math.min(1, dt * 12); if (Math.abs(target - shown) < 1) shown = target;      // the number rolls up to the real score
       put('points', Math.round(shown), p => { el.score.textContent = p.toLocaleString(); if (p > 0) { el.scoreBox.classList.add('pop'); setTimeout(() => el.scoreBox.classList.remove('pop'), 120); } });
       put('combo', score.state.chain >= 2 ? `x${score.mult} · ${score.state.chain} chain` : '', c => { el.combo.textContent = c; });

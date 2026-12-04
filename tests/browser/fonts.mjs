@@ -1,7 +1,7 @@
-// Every piece of visible text in the game uses one of the five chosen typefaces (SF Fedora, Josefin Sans, Special Elite, Caveat, Nunito Sans), on every screen.
+// Every piece of visible text in the game uses one of the two chosen typefaces (SF Fedora, Josefin Sans), on every screen.
 import assert from 'node:assert/strict';
 import { openGame } from './harness.mjs';
-const ALLOWED = new Set(['SF Fedora', 'Josefin Sans', 'Special Elite', 'Caveat', 'Nunito Sans']);
+const ALLOWED = new Set(['SF Fedora', 'Josefin Sans']);
 const g = await openGame({ practice: false, query: '' }); const { page } = g; const bad = [], seen = new Set();
 const audit = label => page.evaluate(label => {
   const out = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -21,6 +21,6 @@ await page.evaluate(() => { __hero.tutorial.cancel?.(); __hero.loadout.give(['sh
 await page.evaluate(() => { __hero.endRun(); }); await page.waitForTimeout(900); await run('game over');
 await page.evaluate(() => __hero.setMode('compare')); await page.waitForTimeout(600); await run('last expedition');
 assert.deepEqual(bad, [], 'text outside the chosen typefaces:\n' + bad.join('\n'));
-assert.ok(await page.evaluate(() => ['SF Fedora', 'Josefin Sans', 'Special Elite', 'Caveat', 'Nunito Sans'].every(f => document.fonts.check(`16px "${f}"`))), 'all five fonts are loaded');
+assert.ok(await page.evaluate(() => ['SF Fedora', 'Josefin Sans'].every(f => document.fonts.check(`16px "${f}"`))), 'all five fonts are loaded');
 for (const f of ALLOWED) assert.ok(seen.has(f), f + ' is actually used somewhere');
-assert.deepEqual(g.errors, []); await g.close(); console.log('fonts: all text on every screen uses the five chosen typefaces');
+assert.deepEqual(g.errors, []); await g.close(); console.log('fonts: all text on every screen uses the two chosen typefaces');

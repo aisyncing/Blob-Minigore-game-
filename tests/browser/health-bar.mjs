@@ -7,7 +7,7 @@ const info = () => page.evaluate(() => { const b = document.querySelector('#hpba
 const ok = m => console.log('ok', m);
 for (const [i, n] of ['Gumdrop', 'Sprout', 'Marshmallow'].entries()) {
   await page.evaluate(i => { const H = __hero; H.setMode('play'); H.choose(i); H.beastMode.reset(); }, i); await page.waitForTimeout(600);
-  const a = await info(); assert.equal(a.show, 'block'); assert.equal(a.name, n); assert.equal(a.hero, n.toLowerCase()); assert.ok(a.pic.startsWith('data:image/png'), 'a portrait picture'); assert.equal(a.flames, 0, 'no flame elements at all'); assert.equal(a.beast, false);
+  const a = await info(); assert.equal(a.show, 'flex'); assert.equal(a.name, n); assert.equal(a.hero, n.toLowerCase()); assert.ok(a.pic.startsWith('data:image/png'), 'a portrait picture'); assert.equal(a.flames, 0, 'no flame elements at all'); assert.equal(a.beast, false);
 }
 ok('name, picture and hero colour follow the chosen hero; no fire when calm');
 await page.evaluate(() => { __hero.beastMode.start({ forever: true }); }); await page.waitForTimeout(500);
