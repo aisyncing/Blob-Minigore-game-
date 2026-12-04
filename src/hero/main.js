@@ -167,6 +167,7 @@ function clearCritters() { tutEnemy = null; for (const c of critters) { views.ge
 function setDummies(on) { for (const t of dummies) { t.alive = on; t.hp = t.maxHp; t.respawnT = on ? 2.5 : 1e9; t.deadFor = 0; views.get(t).group.visible = on; if (on) views.get(t).respawn(); } }
 function resetPlayer() { player.x = SPAWN.x; player.y = SPAWN.y; player.v.x = player.v.y = 0; player.kb.x = player.kb.y = 0; player.speed = 0; gun.reset(); pellets.clear(); }
 function startRun() {
+  pendingNote = '';
   beastMode.reset(); clovers.reset(); cloverView.clear(); loadout.reset(); camp.reset(); flame.clear(); grenades.clear(); grenadeView.clear(); crates.reset(); crateView.clear(); director.setSurge(false); wasBeast = false;
   clearCritters(); spawner.halos.length = 0; director.reset(); health.reset(); score.reset(); run.state = run.mode === 'run' ? 'playing' : 'idle'; run.overT = 0; run.time = 0; hud.reset();
   resetPlayer(); pauseT = 0;
@@ -320,14 +321,15 @@ function onCrate(ev) {
   if (ev.type === 'land') { camera.shake(0.3); fx.ring(c.x, c.y, 3.2, '#ffd23f', 0.5); for (let i = 0; i < 14; i++) fx.dust(c.x, c.y, Math.cos(i), Math.sin(i), 0.8); audio.sfx.hit(1); }
   else if (ev.type === 'open') { loadout.give(c.contents); fx.sheet('aura', c.x, 1.0, c.y, 3.2, 0.6); fx.sheet('impact', c.x, 1.0, c.y, 2.2, 0.35); camera.shake(0.2); audio.sfx.clear(); audio.sfx.wave(); }
 }
+let pendingNote = '';
 function onWaveEvent(e) {
-  if (e.type === 'wave') { spawner.begin(e.n, e.total, player); audio.sfx.wave();      // the wave number sits at the top of the screen; no count of critters is ever announced
+  if (e.type === 'wave') { spawner.begin(e.n, e.total, player); hud.banner('Wave ' + e.n, pendingNote); pendingNote = ''; audio.sfx.wave();      // the wave number sits at the top of the screen; no count of critters is ever announced
     if (crates.dueIn(e.n) && crates.drop(player, arena.world)) audio.sfx.clear(); }
   else if (e.type === 'spawn') for (const c of spawner.spawn(e.tier, player, { camp: camp.active ? RULES.camp.spawn : null })) addCritter(c);
   else if (e.type === 'clear') {
     const bonus = RUN.waveBonus * e.n; score.state.points += bonus; let sub = '+' + bonus + ' bonus';
     if (e.n % RUN.healEvery === 0 && health.state.hp < health.state.max) { health.heal(1); sub += ' · +1 heart'; }
-    hud.banner('Wave ' + e.n + ' cleared', sub + ' · get ready'); audio.sfx.clear();
+    pendingNote = sub; audio.sfx.clear();      // no "cleared" call-out: the next wave announces itself (with the bonus as its note)
   }
 }
 

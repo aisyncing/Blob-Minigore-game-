@@ -11,7 +11,7 @@ const hud = await page.evaluate(() => { const r = document.querySelector('#hud')
 assert.ok(Math.abs(hud.cx - hud.W / 2) < 4, 'wave and score are centred'); assert.ok(hud.wy < hud.sy, 'the wave is above the score'); assert.equal(hud.color, 'rgb(255, 255, 255)'); ok('wave above score, centred, white: ' + hud.wave);
 await page.evaluate(() => { const H = __hero; H.director.state.wave = 3; }); await page.waitForTimeout(300);
 assert.match(await page.evaluate(() => document.querySelector('#waveV').textContent), /^WAVE 3$/); ok('wave text shows only the number, no enemy count');
-await page.evaluate(() => __hero.banner?.('Wave 3 cleared', '+300 bonus · get ready')); 
+await page.evaluate(() => __hero.banner?.('Wave 3', '+300 bonus')); 
 await page.evaluate(() => { const b = document.querySelector('#banner'); b.querySelector('b').textContent = 'Wave 3 cleared'; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }); await page.waitForTimeout(450); await shot('banner');
 assert.notEqual(await css('#banner', 'display'), 'none'); ok('banner is visible during play');
 // the crate pins follow play only

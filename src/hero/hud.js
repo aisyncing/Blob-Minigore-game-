@@ -3,7 +3,6 @@
 import * as THREE from 'three';
 import { $ } from './page.js';
 import { PALETTE } from './critter.js';
-import { isHorde } from '../game/waves.js';
 import gumdropPic from '../assets/portraits/gumdrop.png';
 import sproutPic from '../assets/portraits/sprout.png';
 import marshmallowPic from '../assets/portraits/marshmallow.png';
@@ -91,7 +90,7 @@ export function createHud(camera) {
       put('points', Math.round(shown), p => { el.score.textContent = p.toLocaleString(); if (p > 0) { el.scoreBox.classList.add('pop'); setTimeout(() => el.scoreBox.classList.remove('pop'), 120); } });
       put('combo', score.state.chain >= 2 ? `x${score.mult} · ${score.state.chain} chain` : '', c => { el.combo.textContent = c; });
       const w = director.state.wave;      // the wave number only: how many critters are left is never shown
-      put('wave', w ? `WAVE ${w}${isHorde(w) ? ' · HORDE' : ''}` : 'GET READY', t => { el.wave.textContent = t; el.wave.classList.toggle('horde', /HORDE/.test(t)); });
+      put('wave', w ? `WAVE ${w}` : 'GET READY', t => { el.wave.textContent = t;  });
       arrows(critters, player); crates(crateList, player);
     },
     banner(title, sub = '') { const b = el.banner; b.querySelector('b').textContent = title; b.querySelector('small').textContent = sub; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); },
