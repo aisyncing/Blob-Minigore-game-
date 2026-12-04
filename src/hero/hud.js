@@ -99,6 +99,6 @@ export function createHud(camera) {
     showOver(result) { el.overStats.innerHTML = resultHtml(result); el.over.classList.add('show'); el.vig.classList.add('dead'); el.banner.classList.remove('show'); this.overSelect(0); },
     hideOver() { el.over.classList.remove('show'); el.vig.classList.remove('dead'); },
     /** Highlight one of the two game-over choices (0 = Play again, 1 = Main menu). */
-    overSelect(i) { el.opts.forEach((b, k) => { b.classList.toggle('sel', k === i); b.classList.toggle('primary', k === i); }); },
+    overSelect(i) { el.opts.forEach((b, k) => { b.classList.toggle('sel', k === i); }); },
   };
 }

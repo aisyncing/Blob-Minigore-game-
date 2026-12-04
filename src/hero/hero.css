@@ -103,7 +103,6 @@ body.practice #hud{display:none}
 #vig.dead{box-shadow:inset 0 0 170px 60px rgba(255,40,70,.6)}
 #over{background:rgba(40,6,14,.38);z-index:6}
 @keyframes overIn{from{opacity:0;transform:scale(.9)}}
-#over .opts{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:14px} #over .opt{min-width:150px;opacity:.78;transition:transform .12s,opacity .12s} #over .opt.sel{opacity:1;transform:scale(1.08);outline:3px solid var(--gold);outline-offset:3px}
 @media (max-width:640px){ #scoreV{font-size:24px} #waveV{font-size:26px} }
 body.in-run #chipSrc{display:none}
 body.in-run #hint{display:none}
@@ -147,7 +146,7 @@ body:not(.in-run) #tutorial{display:none}
 body.in-run #top, body.in-run #hint, body.in-run #ammo, body.in-run #panel, body.in-run #panelBtn, body.in-run #hearts { display: none !important; }
 #vig.low { box-shadow: inset 0 0 150px 30px rgba(255, 40, 70, .26); }
 #vig.low.hurt { box-shadow: inset 0 0 160px 50px rgba(255, 40, 70, .55); }
-#runLine { position: fixed; left: 50%; top: max(62px, 9%); transform: translateX(-50%); display: none; z-index: 4; pointer-events: none; color: #fff; font-weight: 700; font-size: 15px; letter-spacing: .02em; text-shadow: 0 2px 8px rgba(0,0,0,.7); padding: 6px 14px; border-radius: 999px; background: rgba(15,25,28,.55); }
+#runLine { position: fixed; left: 50%; top: max(62px, 9%); transform: translateX(-50%); display: none; z-index: 4; pointer-events: none; }
 body.mode-compare #runLine.has { display: block; }
 /* health bar: the hero's portrait in a rounded diamond, the name, and a jelly bar that drains smoothly, leaves a pale trail, shakes on a hit, pulses when low, turns gold (and the icon catches fire) in beast mode */
 /* ---------- the bar ---------- */
@@ -217,32 +216,14 @@ html{font-synthesis:none}
 button,.pill,summary,.setup h3,#panel h2,.go b,.conn b{font-family:var(--deco);font-weight:700;letter-spacing:.07em;text-transform:uppercase}
 button{font-size:12px} button.big{font-size:16px;letter-spacing:.1em} #top button,#top .pill{font-size:11px}
 .setup h1{font-family:var(--display);font-weight:400;font-size:44px;letter-spacing:.03em;line-height:1;background:linear-gradient(#ffd23f 20%,#e8412f 85%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 rgba(0,0,0,.5))}
-.tname,.name,#waveV,#scoreV,#banner b,#over h2{font-family:var(--display);font-weight:400;letter-spacing:.04em}
+.tname,.name,#waveV,#scoreV,#banner b{font-family:var(--display);font-weight:400;letter-spacing:.04em}
 .name{font-size:1.7em} .tname{font-size:28px;text-transform:none}
 #waveV{font-size:38px;letter-spacing:.07em} #scoreV{font-size:34px} #banner b{letter-spacing:.05em}
 #scoreBox small,#tutorial .cap,#smgBar span,#pins .pin small,.beastTag,#comboV{font-family:var(--deco);font-weight:700}
 #tutorial .sub,#hint,.hint,.conn small,.stat,.diag,.go span,#goHint,details>div.hint{font-family:var(--type);font-weight:400;letter-spacing:.02em}
-#banner small,.rs-best{font-family:var(--hand);font-weight:700;letter-spacing:.01em}
+#banner small{font-family:var(--hand);font-weight:700;letter-spacing:.01em}
 #banner small{font-size:clamp(24px,3.6vw,38px)}
 #tutorial .sub{font-size:12px;line-height:1.25}
 @media (max-width:640px){ .setup h1{font-size:34px} #waveV{font-size:28px} #scoreV{font-size:26px} }
 
-/* the result of a run: a small expedition poster. Used on the home screen (last run) and on the game-over card */
-#runLine{top:max(58px,8%);padding:12px 26px 10px;text-align:center;font-weight:400;text-shadow:none}
-#runLine h4{margin:0 0 6px;font-family:var(--deco);font-weight:700;font-size:12px;letter-spacing:.34em;text-transform:uppercase;color:var(--gold);display:flex;align-items:center;gap:12px}
-#runLine h4::before,#runLine h4::after{content:"";flex:1;height:2px;background:linear-gradient(90deg,transparent,var(--gold));opacity:.8} #runLine h4::after{transform:scaleX(-1)}
-.rs{display:flex;justify-content:center;align-items:flex-end}
-.rs-cell{padding:0 20px;text-align:center;border-left:2px solid rgba(233,211,155,.35)} .rs-cell:first-child{border-left:0}
-.rs-cell small{display:block;font-family:var(--deco);font-weight:700;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:#e9d39b;margin-bottom:2px}
-.rs-cell .v{display:block;font-family:var(--display);font-weight:400;font-size:38px;line-height:1;color:#fff;letter-spacing:.03em;-webkit-text-stroke:5px #2a1a0c;paint-order:stroke fill;text-shadow:0 4px 0 #2a1a0c;font-variant-numeric:tabular-nums}
-.rs-cell.big .v{font-size:54px;color:#ffd23f;-webkit-text-stroke:6px #2a1a0c;paint-order:stroke fill;text-shadow:0 5px 0 #2a1a0c}
-.rs-best{margin-top:8px;font-size:28px;color:var(--gold);line-height:1;text-shadow:0 2px 0 #2a1a0c}
-@media (max-width:640px){ .rs-cell{padding:0 10px} .rs-cell .v{font-size:28px} .rs-cell.big .v{font-size:38px} #runLine{padding:10px 14px 8px} }
-#runLine .rs-cell small,#over .rs-cell small{font-family:var(--deco);font-size:11px;line-height:1;letter-spacing:.3em;color:#e9d39b;margin:0 0 8px;font-weight:700}
 
-/* the plate: one frame for every card that holds important information (last expedition, game over): warm dark leather, a cream rule and a thin outer rule */
-.plate,#runLine,#over .box{background:linear-gradient(rgba(34,24,14,.92),rgba(20,14,9,.94));border:2px solid #e9d39b;border-radius:6px;box-shadow:0 0 0 4px rgba(20,14,9,.92),0 0 0 6px rgba(233,211,155,.55),0 12px 30px rgba(0,0,0,.55)}
-#over .box{padding:22px 40px 16px;min-width:min(460px,88vw);max-width:92vw;text-align:center;animation:overIn .35s ease-out}
-#over h2{margin:0 0 12px;font-family:var(--display);font-weight:400;font-size:clamp(34px,6vw,54px);line-height:1;letter-spacing:.05em;text-transform:uppercase;color:#fff;-webkit-text-stroke:6px #5a0f1c;paint-order:stroke fill;text-shadow:0 4px 0 #5a0f1c}
-#over small{display:block;margin-top:12px;font-family:var(--deco);font-weight:700;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#bda877}
-#over small b{display:inline-block;min-width:18px;padding:1px 5px;margin:0 2px;border:1.5px solid #e9d39b;border-radius:999px;background:none;color:#e9d39b;font-size:11px;letter-spacing:0}
