@@ -28,3 +28,8 @@ Not suitable: WebGPU volumetric fire (three.js `webgpu_volume_fire`, Fire Pro) n
 - three.js webgpu volumetric fire: https://threejs.org/examples/webgpu_volume_fire.html
 - Shane Brumback, three.js campfire (flipbook particles, light flicker): https://www.shanebrumback.com/tutorials/threejs-campfire-grok-bot.html
 - threejsdemos.com, volumetric fire shader (blackbody ramp, domain warping): https://threejsdemos.com/demos/shaders/fire
+
+## Status: option D is built, in the PREVIEW build only
+- `src/engine/flame.js`: procedural flame puffs (noise shader + black-body ramp), smoke, embers, flickering light, ground scorch marks, small flames on burning critters. Hooked into `src/hero/main.js` behind `__FIRE__`; critters char (`CritterView.burnOn`).
+- `node tools/build.mjs` makes two pages: `dist/hero.html` (no flames; `flame.stub.js` replaces the module) and `dist/hero-fire-preview.html` (the flamethrower on; Marshmallow starts in beast mode; B / Y also toggles beast mode). Not enabled in the normal game until you approve.
+- Performance, measured here (software rendering, so only indicative): JS 0.05-0.08 ms per frame; 3 extra draw calls (flames, smoke, embers) plus up to 56 flat scorch quads; at full fire about 100 flame quads and 50 smoke quads cover 0.86 + 0.61 megapixels at 1280x720 (about 1.6 screens of overdraw, before the shader discards the corners). Rough GPU estimate: about 20 GFLOP/s at 60 fps at 720p, around 45 at 1080p. A real GPU and a real controller session have NOT been tried.

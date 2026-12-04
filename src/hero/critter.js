@@ -134,7 +134,7 @@ export class CritterView {
     this.shadow = new THREE.Mesh(S.discGeo, S.shadowMat); this.shadow.position.y = 0.03; this.group.add(this.shadow);
     this.markMat = new THREE.MeshBasicMaterial({ color: '#ff6b6b', transparent: true, opacity: 0.8, depthWrite: false });
     this.mark = new THREE.Mesh(S.markGeo, this.markMat); this.mark.position.y = 0.05; this.group.add(this.mark);
-    this.tilt = { x: 0, z: 0, vx: 0, vz: 0 }; this.sq = 0; this.sqv = 0; this.flash = 0; this.phase = Math.random() * 6; this.age = 0;      // phase: where in its stride it starts
+    this.tilt = { x: 0, z: 0, vx: 0, vz: 0 }; this.sq = 0; this.sqv = 0; this.flash = 0; this.burnOn = false; this.burnK = 0; this.phase = Math.random() * 6; this.age = 0;      // phase: where in its stride it starts
     this.rest = this.bones.map(b => b.position.clone());                              // the bones' rest positions; the walk offsets from these
     this.walkD = 0; this.speedSm = 0; this.pose = {}; this.arms = { l: 0, lv: 0, r: 0, rv: 0 }; this.stepN = undefined; this.lx = undefined; this.ly = 0; this.apose = {}; this.prevState = undefined;
     this.rig.visible = false; this.shadow.visible = false;
@@ -199,6 +199,9 @@ export class CritterView {
     this.rig.rotation.set(this.tilt.x, c.heading, this.tilt.z);
     this.rig.scale.set(r * (1 - sq * 0.5), r * (1 + sq), r * (1 - sq * 0.5));
     this.shadow.scale.setScalar(r * 1.15 * (1 - bounce * 0.12));
-    this.flash = Math.max(0, this.flash - dt * 8); this.mat.emissiveIntensity = this.flash * 0.85;
+    this.flash = Math.max(0, this.flash - dt * 8);
+    this.burnK += ((this.burnOn ? 1 : 0) - this.burnK) * Math.min(1, dt * (this.burnOn ? 6 : 1.2));       // a burning critter chars (darkens, glows ember-orange) and slowly recovers
+    const bk = this.burnK; this.mat.color.setScalar(1 - 0.62 * bk); this.mat.emissive.setRGB(1, 1 - 0.65 * bk, 1 - 0.92 * bk);
+    this.mat.emissiveIntensity = Math.max(this.flash * 0.85, bk * (0.2 + 0.12 * Math.sin(this.age * 14 + this.phase)));
   }
 }
