@@ -293,7 +293,7 @@ button:focus-visible{outline:3px solid var(--yellow);outline-offset:5px}
    Three equal zones across the top (left: hero, weapon, idols · centre: wave · right: score), all sized from one unit --u so they scale with the screen.
    Look: cream tickets with a navy rule and a hard navy shadow (the navy and the thick rule tie them to the menus), red small caps for captions,
    SF Fedora for names and numbers, Josefin Sans for captions. Nothing here is decoration only; each piece answers one question at a glance. */
-#hudTop{--u:max(9px,min(1.9vh,1.1vw));--ink:var(--navy);--tc:#f4ead2;--tc2:#e2d2a6;--red:#b3261e;--gold:#e8a81c;
+#hudTop{--u:max(7px,min(1.35vh,.78vw));--ink:var(--navy);--tc:#f4ead2;--tc2:#e2d2a6;--red:#b3261e;--gold:#e8a81c;
   position:fixed;left:0;right:0;top:0;display:none;grid-template-columns:repeat(3,1fr);align-items:start;z-index:3;pointer-events:none;font-family:var(--deco);
   padding:calc(var(--u)*2) max(calc(var(--u)*1.6),env(safe-area-inset-right,0px)) 0 max(calc(var(--u)*1.6),env(safe-area-inset-left,0px))}
 #hudL{display:flex;flex-direction:column;gap:calc(var(--u)*1);justify-self:start;min-width:0}
@@ -374,7 +374,7 @@ body:not(.in-run) #smgBar{display:none!important}
 /* ---- the next-wave announcement, as a ticket ---- */
 #banner{padding:calc(var(--u,13px)*.5) 34px 6px}
 #banner::before{background:#f4ead2;border:6px double var(--navy);border-radius:6px;transform:none;box-shadow:0 5px 0 var(--navy)}
-#banner b{color:var(--navy);-webkit-text-stroke:0;text-shadow:none;font-size:clamp(34px,4.6vw,54px)}
+#banner b{color:var(--navy);-webkit-text-stroke:0;text-shadow:none;font-size:clamp(28px,3.2vw,40px)}
 #banner b::before{content:"Now entering";display:block;font:700 12px/1.2 'Josefin Sans',sans-serif;letter-spacing:.34em;text-transform:uppercase;color:#b3261e;margin-bottom:2px}
 #banner small{color:#b3261e;-webkit-text-stroke:0;font-family:'Josefin Sans',sans-serif;font-weight:700;font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin-top:4px}
 
