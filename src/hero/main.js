@@ -529,7 +529,8 @@ function menuStep() {
   const acts = nav.update(snap.pad);
   if (mode === 'play' && run.state === 'over') {
     if (acts.includes('prev')) overPick(0); if (acts.includes('next')) overPick(1);
-    if (run.overT > RUN.retryAfter && acts.includes('confirm')) overGo(overSel);
+    if (run.overT > RUN.retryAfter && acts.includes('confirm')) overGo(overSel); else if (acts.includes('back')) overGo(1);
+    return;      // the game-over card owns the buttons: the same press must not also reach the home screen's menu (it would start a new run at once)
   }
   const cmds = menuCommands(acts, { overlayUp: setupUp(), mode, selected, count: heroes.length });
   for (const c of cmds) {
