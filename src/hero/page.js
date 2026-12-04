@@ -37,7 +37,7 @@ export const PAGE = `
   </div>
   <b class="cap">Move</b><small class="sub"></small>
 </div></div>
-<div id="over"><div class="box panel"><header class="band"><h2>Game over</h2></header><div class="body"><div id="overStats"></div><div class="opts"><button id="bRetry" class="primary big opt sel">Play again</button><button id="bMenu" class="big opt">Main menu</button></div><i class="flourish"></i><small>◀ ▶ choose · <b>✕</b> or Enter to select · <b>○</b> main menu</small></div></div></div>
+<div id="over"><div class="box panel pink"><header class="band"><h2>Game over</h2></header><div class="body"><div id="overStats"></div><div class="opts"><button id="bRetry" class="primary big opt sel">Play again</button><button id="bMenu" class="big opt">Main menu</button></div><i class="flourish"></i><small>◀ ▶ choose · <b>✕</b> or Enter to select · <b>○</b> main menu</small></div></div></div>
 <div id="ammo"><div id="shells"></div><div id="reloadBar"><i></i></div></div>
 <aside id="panel">
   <h2>Game feel</h2>

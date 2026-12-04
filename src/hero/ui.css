@@ -1,77 +1,139 @@
-/* ============ UI kit: brass, black leather and parchment ============
-   Taken from the look of Dead in Vinland's menus and HUD (not copied): black inset buttons in a thin brass frame with a faint engraved weave,
-   parchment panels in a dark frame under a dark header band with a red rule, round brass medallions, brass-framed tooltips, small flourishes.
-   Type is the game's own (see the typography block in hero.css): SF Fedora titles, Josefin Sans headers and buttons, Special Elite and Caveat notes.
-   Everything that shows information should be built from the pieces below so the screens stay one family. */
+/* ============ UI kit: bright and chunky ============
+   Inspired by the Fall Guys menus (not a copy): saturated flat colour, thick white outlines with a hard navy drop shadow, slanted buttons and
+   plates, cards with a dark header band, a full-width call-out banner. The letters stay the game's own (see the typography block in hero.css):
+   SF Fedora for titles and big numbers, Josefin Sans for headers, buttons and labels, Special Elite and Caveat for notes, Nunito Sans for body text.
+   Build every new screen from the pieces below (button, .panel/.band/.body, .plate, .sticker text) so the whole game stays one family. */
 :root{
-  --leather:#14100c; --leather2:#241d17; --brass:#a28c5c; --brass-hi:#d6c292; --rule:#0b0806;
-  --paper:#d8c498; --sepia:#6e5535; --red:#9b1c1c; --redline:#b5381f; --teal:#276a8c; --teal2:#123a50; --cream:#f1e4bf;
-  --noise:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35 0 0 0 0 .24 0 0 0 0 .1 0 0 0 .26 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --navy:#1a1636; --navy2:#2b2658; --cyan:#2ec9ee; --cyan-d:#12a2cc; --fgpink:#f0308e; --yellow:#ffc21a; --white:#fff; --paper-ink:#12204d;
+  --font-stack-note:'Special Elite','Courier New',monospace;
+  --mono:'Special Elite','Courier New',monospace;
+  --wave:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='12'><path d='M0 9 L7 3 L14 9 L21 3 L28 9' fill='none' stroke='white' stroke-opacity='.1' stroke-width='3' stroke-linejoin='round'/></svg>");
 }
+/* sticker text: white letters, thick navy outline, hard shadow (used for every big number and title that sits on the game or on a card) */
+.sticker{color:#fff;-webkit-text-stroke:7px var(--navy);paint-order:stroke fill;text-shadow:0 4px 0 var(--navy)}
 
-/* ---------- button: black inset, brass frame, engraved weave ---------- */
-button{position:relative;isolation:isolate;background:linear-gradient(#211b15,#0e0b08);color:var(--cream);border:2px solid var(--rule);border-radius:3px;
-  box-shadow:0 0 0 1px var(--brass),0 3px 0 1px rgba(0,0,0,.5);padding:8px 14px;transition:filter .12s,box-shadow .12s,transform .12s}
-button::before{content:"";position:absolute;inset:3px;z-index:-1;border:1px solid rgba(214,194,146,.38);border-radius:1px;pointer-events:none;
-  background:repeating-linear-gradient(45deg,rgba(255,255,255,.04) 0 2px,transparent 2px 7px),repeating-linear-gradient(-45deg,rgba(255,255,255,.04) 0 2px,transparent 2px 7px)}
-button:hover{border-color:var(--rule);filter:brightness(1.25);color:#ffe9a8;box-shadow:0 0 0 1px var(--brass-hi),0 0 12px rgba(255,210,100,.35),0 3px 0 1px rgba(0,0,0,.5)}
-button:active{transform:translateY(1px)}
-button.primary{background:linear-gradient(var(--teal),var(--teal2));color:var(--cream);border-color:var(--rule)}
-button.primary:hover{border-color:var(--rule)}
-button.danger{background:linear-gradient(#7d2323,#3f0f0f)}
-button:disabled{opacity:.5;filter:grayscale(.6)}
-.pill{background:linear-gradient(#211b15,#0e0b08);color:var(--cream);border:2px solid var(--rule);border-radius:3px;box-shadow:0 0 0 1px var(--brass);font-family:var(--deco);font-weight:700;letter-spacing:.07em;text-transform:uppercase}
-#top button,#top .pill{opacity:1;padding:6px 10px}
-#bPlayNow{border-radius:3px;padding:16px 56px;box-shadow:0 0 0 1px var(--brass-hi),0 0 22px rgba(255,210,100,.28),0 4px 0 1px rgba(0,0,0,.55)}
-button.big{border-radius:3px}
-input[type=range]{accent-color:var(--red)} input[type=checkbox]{accent-color:var(--red)}
+/* ---------- buttons: slanted, white-rimmed, navy drop shadow ---------- */
+button{position:relative;isolation:isolate;background:none;border:0;border-radius:0;padding:10px 20px;color:#fff;text-shadow:0 2px 0 rgba(26,22,54,.6);transition:transform .12s;--b:var(--cyan)}
+button::before,.pill::before{content:"";position:absolute;inset:0;z-index:-1;transform:skewX(-8deg);border-radius:8px;background:linear-gradient(var(--b),color-mix(in srgb,var(--b) 84%,#000));border:3px solid #fff;
+  box-shadow:0 0 0 3px var(--navy),0 6px 0 3px var(--navy),inset 0 -4px 0 rgba(0,0,0,.14);transition:transform .12s,filter .12s}
+button:hover{transform:translateY(-2px) scale(1.04);color:#fff} button:hover::before{filter:brightness(1.1)}
+button:active{transform:translateY(2px) scale(.98)} button:active::before{box-shadow:0 0 0 3px var(--navy),0 2px 0 3px var(--navy)}
+button.primary{--b:var(--fgpink);color:#fff;border:0} button.primary:hover{border:0}
+button.danger{--b:var(--yellow);color:var(--navy);text-shadow:none}
+button:disabled{opacity:.55;filter:grayscale(.5);transform:none}
+.pill{position:relative;isolation:isolate;background:none;border:0;color:#fff;padding:8px 14px;text-shadow:0 2px 0 rgba(26,22,54,.6);border-radius:0;--b:var(--navy2)}
+#top button,#top .pill{opacity:1;padding:7px 14px}
+#top .pill{--b:var(--navy2)}
+#bPlayNow{--b:var(--fgpink);padding:18px 66px;font-size:24px;letter-spacing:.12em}
+button.big{border-radius:0}
+input[type=range],input[type=checkbox]{accent-color:var(--fgpink)}
+button:focus-visible{outline:3px solid var(--yellow);outline-offset:5px}
 
-/* ---------- panel: a dark frame round parchment, under a dark header band with a red rule ---------- */
-.panel{position:relative;background:var(--leather);border-radius:4px;padding:3px;box-shadow:0 0 0 2px var(--rule),0 0 0 3px var(--brass),0 16px 36px rgba(0,0,0,.6);overflow:visible}
-.panel::before{content:"";position:absolute;inset:3px;border:1px solid rgba(214,194,146,.45);border-radius:2px;pointer-events:none;z-index:2}
-.panel>.band{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;padding:9px 18px 8px;background:linear-gradient(#2d251f,#15110d);border-bottom:3px solid var(--redline);color:var(--cream)}
-.panel>.band::before{content:"";width:0;height:0;border-left:9px solid var(--cream);border-top:6px solid transparent;border-bottom:6px solid transparent;opacity:.9}
-.panel>.band h1,.panel>.band h2,.panel>.band h4{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(26px,4.6vw,38px);line-height:1;letter-spacing:.06em;text-transform:uppercase;color:var(--cream);-webkit-text-stroke:0;text-shadow:0 3px 0 #000;background:none;filter:none}
+/* ---------- panel: a white-rimmed card with a navy drop shadow, a dark header band, a saturated body ---------- */
+.panel{position:relative;--p:var(--cyan);background:var(--p);border:4px solid #fff;border-radius:12px;padding:0;overflow:hidden;box-shadow:0 0 0 3px var(--navy),0 10px 0 3px var(--navy),0 22px 34px rgba(0,0,0,.45)}
+.panel.pink{--p:var(--fgpink)}
+.panel>.band{display:flex;align-items:center;justify-content:center;gap:10px;padding:9px 20px 8px;background:var(--wave) 0 0/28px 12px,linear-gradient(var(--navy2),var(--navy));border-bottom:4px solid #fff;color:#fff}
+.panel>.band h1,.panel>.band h2,.panel>.band h4{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(28px,4.8vw,40px);line-height:1;letter-spacing:.06em;text-transform:uppercase;color:#fff;-webkit-text-stroke:0;text-shadow:0 3px 0 rgba(0,0,0,.5);background:none;filter:none}
 .panel>.band h4{font-family:var(--deco);font-weight:700;font-size:13px;letter-spacing:.32em;text-shadow:none}
-.panel>.body{position:relative;padding:16px 26px 14px;color:var(--ink);text-align:center;
-  background:radial-gradient(ellipse at 50% 35%,rgba(255,246,218,.55),transparent 70%),radial-gradient(ellipse at 50% 130%,rgba(95,62,22,.4),transparent 60%),var(--noise),
-    repeating-linear-gradient(45deg,rgba(110,80,35,.05) 0 1px,transparent 1px 9px),repeating-linear-gradient(-45deg,rgba(110,80,35,.05) 0 1px,transparent 1px 9px),var(--paper);
-  box-shadow:inset 0 0 38px rgba(105,70,25,.5)}
-/* on parchment the interface colours flip to ink */
-.panel>.body{--ink:#2b1d10;--dim:#6e5535;--line:#a58d5e;--panel:rgba(70,45,15,.09);--panel2:rgba(70,45,15,.12);--green:#2e7a3e}
-.flourish{display:block;position:relative;height:12px;margin:12px auto 6px;width:min(300px,80%);background:linear-gradient(90deg,transparent,var(--sepia) 25%,var(--sepia) 44%,transparent 44%,transparent 56%,var(--sepia) 56%,var(--sepia) 75%,transparent) center/100% 1px no-repeat}
-.flourish::after{content:"";position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3.5px;border:1.5px solid var(--sepia);transform:rotate(45deg);background:var(--paper)}
+.panel>.body{position:relative;padding:16px 26px 16px;color:var(--ink);text-align:center;background:radial-gradient(ellipse at 50% 0%,rgba(255,255,255,.35),transparent 70%),var(--p)}
+/* the colours of text inside a card: navy on cyan, white on pink */
+.panel>.body{--ink:var(--paper-ink);--dim:#1d4a78;--line:rgba(18,32,77,.4);--panel:rgba(255,255,255,.3);--panel2:rgba(255,255,255,.4);--green:#0c7a3a;--sepia:var(--paper-ink)}
+.panel.pink>.body{--ink:#fff;--dim:#ffe0f0;--line:rgba(255,255,255,.5);--sepia:#ffe0f0}
+.panel.pink button{--b:var(--cyan)} .panel.pink button.primary{--b:var(--yellow);color:var(--navy);text-shadow:none}
+.flourish{display:block;height:0;margin:14px auto 8px;width:min(300px,80%);border-top:3px dotted rgba(255,255,255,.7)}
+.panel:not(.pink) .flourish{border-top-color:rgba(18,32,77,.45)}
 
 /* ---------- the result of a run (home screen: last expedition; game over) ---------- */
-#runLine{padding:3px;top:max(54px,5.5%);text-align:center}
-#runLine>.body{padding:10px 22px 8px} #runLine .rs-cell .v{font-size:34px} #runLine .rs-cell.big .v{font-size:46px} #runLine .rs-best{font-size:24px;margin-top:4px}
+#runLine{padding:0;top:max(54px,5.5%);text-align:center}
+#runLine>.body{padding:10px 24px 10px}
 .rs{display:flex;justify-content:center;align-items:flex-end}
-.rs-cell{padding:0 20px;text-align:center;border-left:2px solid rgba(110,85,53,.4)} .rs-cell:first-child{border-left:0}
+.rs-cell{padding:0 20px;text-align:center;border-left:3px solid rgba(255,255,255,.5)} .rs-cell:first-child{border-left:0}
 .rs-cell small{display:block;font-family:var(--deco);font-weight:700;font-size:11px;line-height:1;letter-spacing:.3em;text-transform:uppercase;color:var(--sepia);margin:0 0 8px}
-.rs-cell .v{display:block;font-family:var(--display);font-weight:400;font-size:40px;line-height:1;color:var(--ink);letter-spacing:.03em;font-variant-numeric:tabular-nums;text-shadow:0 2px 0 rgba(255,246,218,.55)}
-.rs-cell.big .v{font-size:56px;color:var(--red)}
-.rs-best{margin-top:8px;font-family:var(--hand);font-weight:700;font-size:28px;line-height:1;color:#6e3d12}
+.rs-cell .v{display:block;font-family:var(--display);font-weight:400;font-size:42px;line-height:1;letter-spacing:.03em;font-variant-numeric:tabular-nums;color:#fff;-webkit-text-stroke:7px var(--navy);paint-order:stroke fill;text-shadow:0 4px 0 var(--navy)}
+.rs-cell.big .v{font-size:58px;color:var(--yellow)}
+.rs-best{margin-top:8px;font-family:var(--hand);font-weight:700;font-size:30px;line-height:1;color:var(--ink)}
+#runLine .rs-cell .v{font-size:34px;-webkit-text-stroke:6px var(--navy)} #runLine .rs-cell.big .v{font-size:46px} #runLine .rs-best{font-size:26px;margin-top:6px}
 
 /* ---------- game over ---------- */
-#over{background:rgba(40,6,14,.4)}
-#over .box{min-width:min(470px,90vw);max-width:92vw;animation:overIn .35s ease-out}
-#over .opts{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:16px}
-#over .opt{min-width:160px;transition:transform .12s,filter .12s}
-#over .opt.sel{transform:scale(1.07);color:#ffe9a8;box-shadow:0 0 0 2px #ffd23f,0 0 16px rgba(255,210,63,.6),0 3px 0 1px rgba(0,0,0,.5)}
-#over small{display:block;font-family:var(--deco);font-weight:700;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--sepia)}
-#over small b{display:inline-block;min-width:18px;padding:1px 5px;margin:0 2px;border:1.5px solid var(--sepia);border-radius:999px;background:none;color:var(--sepia);font-size:11px;letter-spacing:0}
+#over{background:rgba(40,6,40,.42)}
+#over .box{min-width:min(480px,90vw);max-width:92vw;animation:overIn .35s cubic-bezier(.3,1.5,.5,1)}
+#over .opts{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin-top:20px}
+#over .opt{min-width:160px}
+#over .opt.sel{transform:translateY(-3px) scale(1.1)} #over .opt.sel::before{box-shadow:0 0 0 3px var(--navy),0 6px 0 3px var(--navy),0 0 0 8px var(--yellow),0 0 22px 8px rgba(255,194,26,.7)}
+#over small{display:block;font-family:var(--deco);font-weight:700;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink)}
+#over small b{display:inline-block;min-width:18px;padding:1px 5px;margin:0 2px;border:2px solid currentColor;border-radius:999px;background:none;color:var(--ink);font-size:11px;letter-spacing:0}
 
 /* ---------- the controller setup screen ---------- */
-.setup{width:min(780px,100%);padding:3px;margin:auto}
-.setup>.band h1{font-size:clamp(30px,5vw,44px)}
+.setup{width:min(780px,100%);margin:auto}
+.setup>.band{justify-content:flex-start;padding-left:26px}
+.setup>.band h1{font-size:clamp(30px,5vw,46px);background:linear-gradient(#ffd23f 20%,#ff6a2f 85%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 3px 0 rgba(0,0,0,.6))}
 .setup>.body{text-align:left;padding:18px 26px 20px}
-.setup .conn{background:rgba(70,45,15,.1);border:1px solid var(--line)}
-.setup h3{color:var(--sepia);border-bottom:1px solid rgba(110,85,53,.4);padding-bottom:4px}
-.setup summary{color:var(--sepia)}
-.setup .go b{background:none;border:1.5px solid var(--sepia);color:var(--sepia);border-radius:999px;padding:0 6px}
-.setup .go span{color:var(--sepia)}
+.setup .conn{background:rgba(255,255,255,.35);border:2px solid #fff}
+.setup h3{color:var(--paper-ink);border-bottom:3px solid rgba(255,255,255,.6);padding-bottom:4px}
+.setup summary{color:var(--paper-ink)}
+.setup .go b{background:none;border:2px solid var(--paper-ink);color:var(--paper-ink);border-radius:999px;padding:0 6px}
+.setup .go span{color:var(--paper-ink)}
+.setup .row .v{color:var(--paper-ink)}
+.setup select,.setup input[type=text]{font-family:var(--deco)}
 
-/* ---------- tooltips and the first-run lesson: a brass-framed dark card ---------- */
-#tutorial .card{background:linear-gradient(#241d17,#120e0b);border:2px solid var(--rule);border-radius:4px;box-shadow:0 0 0 1px var(--brass),0 10px 26px rgba(0,0,0,.55)}
+/* ---------- the tuning panel (a developer tool, same family) ---------- */
+#panel{background:linear-gradient(var(--navy2),var(--navy));border:4px solid #fff;border-radius:12px;box-shadow:0 0 0 3px var(--navy),0 10px 0 3px var(--navy)}
 
-@media (max-width:640px){ .rs-cell{padding:0 10px} .rs-cell .v{font-size:28px} .rs-cell.big .v{font-size:38px} #runLine .rs-cell .v{font-size:24px} #runLine .rs-cell.big .v{font-size:32px} .panel>.body{padding:14px 14px 12px} }
+/* ---------- the first-run lesson: a cyan card, a white pad, yellow lit controls ---------- */
+#tutorial .card{background:var(--wave) 0 0/28px 12px,var(--cyan);border:4px solid #fff;border-radius:12px;box-shadow:0 0 0 3px var(--navy),0 8px 0 3px var(--navy),0 18px 26px rgba(0,0,0,.4);color:var(--paper-ink)}
+#tutorial .cap{font-family:var(--display);font-weight:400;font-size:28px;letter-spacing:.08em;line-height:1;color:#fff;-webkit-text-stroke:6px var(--navy);paint-order:stroke fill;text-shadow:0 3px 0 var(--navy)}
+#tutorial .sub{font-family:var(--font-stack-note);font-size:12.5px;letter-spacing:0;line-height:1.2;color:var(--paper-ink);margin-top:2px;text-align:center;padding:0 8px}
+#tutorial .k{font-family:var(--deco);font-weight:700;background:#fff;border:3px solid var(--navy);color:var(--navy);border-radius:8px;box-shadow:0 3px 0 var(--navy);animation:keylit 2s steps(1) infinite}
+@keyframes keylit{0%,24%{background:var(--yellow);border-color:var(--navy);color:var(--navy);transform:translateY(2px)}25%,100%{background:#fff;color:var(--navy);transform:none}}
+#tutorial .mbody{fill:#fff;stroke:var(--navy);stroke-width:3} #tutorial .mline{fill:none;stroke:var(--navy);stroke-width:2.5} #tutorial .mbtn{fill:var(--yellow);stroke:var(--navy);stroke-width:2}
+#tutorial .pad .body{fill:#fff;stroke:var(--navy);stroke-width:3} #tutorial .pad .well{fill:#d6dcf2;stroke:var(--navy);stroke-width:2.5}
+#tutorial .pad .knob{fill:var(--navy);stroke:var(--navy);stroke-width:1.5} #tutorial .pad .knob.dim{fill:#5a5f8a;stroke:var(--navy)}
+#tutorial .pad .dpad{fill:var(--navy)} #tutorial .pad .touch{fill:#dfe4f6;stroke:var(--navy);stroke-width:2} #tutorial .pad .ps{fill:var(--navy)}
+#tutorial .pad .face *{stroke-width:2.4} #tutorial .pad .gt{stroke:#12a86a} #tutorial .pad .gc{stroke:#e0244a} #tutorial .pad .gx{stroke:#1a74d8} #tutorial .pad .gs{stroke:#d63aa0}
+#tutorial .pad .trig rect{fill:#fff;stroke:var(--navy);stroke-width:2.5} #tutorial .pad .trig text{fill:var(--navy);font:700 9px var(--deco);text-anchor:middle}
+#tutorial .pad .hl{stroke:var(--fgpink);stroke-width:4}
+@keyframes pullfill{0%,35%{fill:#fff}45%,70%{fill:var(--yellow)}85%,100%{fill:#fff}}
+
+#tutorial .card{width:268px;margin-left:-134px}
+/* ---------- the play HUD ---------- */
+#hud{top:max(16px,calc(env(safe-area-inset-top,0px) + 8px));gap:8px}
+#waveV,#scoreBox{position:relative;isolation:isolate;-webkit-text-stroke:6px var(--navy);paint-order:stroke fill;text-shadow:0 3px 0 var(--navy)}
+#waveV{padding:6px 30px 4px;font-size:34px}
+#waveV::before{content:"";position:absolute;inset:0;z-index:-1;transform:skewX(-8deg);border-radius:8px;background:linear-gradient(var(--fgpink),#c91f73);border:3px solid #fff;box-shadow:0 0 0 3px var(--navy),0 5px 0 3px var(--navy)}
+#waveV.horde::before{background:linear-gradient(#ff6a2f,#d12f10)} #waveV.horde{color:#fff;animation:none}
+#scoreBox{padding:3px 22px 2px;margin-top:4px;gap:10px;align-items:baseline}
+#scoreBox::before{content:"";position:absolute;inset:0;z-index:-1;transform:skewX(-8deg);border-radius:8px;background:linear-gradient(var(--navy2),var(--navy));border:3px solid #fff;box-shadow:0 0 0 3px var(--navy),0 4px 0 3px var(--navy)}
+#scoreBox small{font-size:12px;color:var(--cyan);-webkit-text-stroke:0;text-shadow:none;opacity:1;letter-spacing:.24em}
+#scoreV{font-size:30px;-webkit-text-stroke:0;text-shadow:0 2px 0 rgba(0,0,0,.5)} #comboV{color:var(--yellow);-webkit-text-stroke:0;text-shadow:0 2px 0 rgba(0,0,0,.5)}
+
+#hpbar{--cream:#fff;--ink:var(--navy);--gold:#fff}
+.name{color:#fff;-webkit-text-stroke:calc(7px*var(--s)) var(--navy);text-shadow:0 calc(3px*var(--s)) 0 var(--navy)}
+.bar{border-color:#fff;background:linear-gradient(var(--navy2),var(--navy));box-shadow:0 0 0 calc(3px*var(--s)) var(--navy),0 calc(6px*var(--s)) 0 calc(3px*var(--s)) var(--navy)}
+.bar .trough{background:#0f0c26}
+.diamond{border-color:#fff;box-shadow:0 0 0 calc(3px*var(--s)) var(--navy),0 calc(6px*var(--s)) 0 calc(3px*var(--s)) var(--navy)}
+.beastTag{color:#fff;-webkit-text-stroke:calc(4px*var(--s)) var(--navy)}
+#hpbar.beast .bar{border-color:#fff}
+body:not(.in-run) #smgBar{display:none!important}
+#smgBar{height:18px;border-radius:9px;background:var(--navy);border:3px solid #fff;box-shadow:0 0 0 3px var(--navy),0 5px 0 3px var(--navy);transform:skewX(-8deg)}
+#smgBar i{background:linear-gradient(#ffd24a,#ff8a1f);border-radius:5px}
+#smgBar span{left:8px;top:23px;transform:skewX(8deg);font-family:var(--deco);color:#fff;-webkit-text-stroke:4px var(--navy);paint-order:stroke fill;text-shadow:0 2px 0 var(--navy)}
+
+/* the wave-cleared call-out: a full-width cyan band with slanted end tabs, in the manner of a "Qualified!" banner */
+#banner{position:fixed;left:0;right:0;top:40%;width:auto;transform:translateY(-50%);padding:12px 0 10px;background:var(--wave) 0 0/28px 12px,linear-gradient(var(--cyan),var(--cyan-d));border-top:5px solid #fff;border-bottom:5px solid #fff;box-shadow:0 0 0 3px var(--navy),0 9px 0 3px var(--navy);text-align:center;pointer-events:none;opacity:0;z-index:4}
+#banner::before,#banner::after{content:"";position:absolute;top:-22px;width:min(14vw,150px);height:20px;border-radius:12px;transform:skewX(-20deg);border:3px solid #fff;box-shadow:0 0 0 3px var(--navy)}
+#banner::before{left:-16px;background:var(--fgpink)} #banner::after{right:-16px;background:var(--navy2);top:auto;bottom:-22px}
+#banner b{font-family:var(--display);font-weight:400;font-size:clamp(40px,8vw,84px);line-height:1;letter-spacing:.04em;text-transform:uppercase;color:#fff;-webkit-text-stroke:11px var(--navy);paint-order:stroke fill;text-shadow:0 6px 0 var(--navy)}
+#banner small{font-family:var(--hand);font-weight:700;font-size:clamp(24px,3.6vw,38px);line-height:1;margin-top:6px;color:#fff;-webkit-text-stroke:6px var(--navy);paint-order:stroke fill}
+#banner.show{animation:bannerFG 1.8s ease-out}
+@keyframes bannerFG{0%{opacity:0;transform:translate(-9%,-50%) scaleY(.5)}12%{opacity:1;transform:translate(0,-50%) scaleY(1.06)}20%{transform:translate(0,-50%) scaleY(1)}80%{opacity:1;transform:translate(0,-50%)}100%{opacity:0;transform:translate(9%,-50%)}}
+
+/* loot pins: a yellow medallion with a white rim and a navy shadow */
+#pins .pin{background:var(--yellow);border:3px solid #fff;box-shadow:0 0 0 3px var(--navy),0 5px 0 3px var(--navy)}
+#pins .pin svg{fill:var(--navy)}
+#pins .pin small{font-family:var(--deco);color:#fff;-webkit-text-stroke:4px var(--navy);paint-order:stroke fill;text-shadow:0 2px 0 var(--navy);bottom:-22px}
+#pins .pin::after{border-left-color:var(--yellow);filter:drop-shadow(0 0 0 var(--navy))}
+
+/* home screen: turntable names are stickers too */
+.tname{color:#fff;-webkit-text-stroke:7px var(--navy);paint-order:stroke fill;text-shadow:0 4px 0 var(--navy)}
+
+@media (max-width:640px){ #hud{left:auto;right:max(12px,env(safe-area-inset-right,0px));transform:none;align-items:flex-end} #tutorial .card{width:200px;margin-left:-100px} .rs-cell{padding:0 10px} .rs-cell .v{font-size:28px} .rs-cell.big .v{font-size:38px} #runLine .rs-cell .v{font-size:24px} #runLine .rs-cell.big .v{font-size:32px} .panel>.body{padding:14px 14px 12px} #waveV{font-size:24px;padding:5px 20px 3px} #scoreV{font-size:24px} #tutorial .cap{font-size:22px} }

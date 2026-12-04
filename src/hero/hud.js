@@ -78,7 +78,7 @@ export function createHud(camera) {
       const hp = health.state.hp, f = Math.max(0, hp / health.state.max);
       put('hp', hp, () => {                                                   // the bar: fills to the new value, the pale trail catches up later, it shakes on a hit
         el.hpFill.style.transform = `scaleX(${f})`; el.hpTrail.style.transform = `scaleX(${hpPrev === null || hp > hpPrev ? f : Math.max(f, 0)})`;
-        el.hpbar.style.setProperty('--c', f > 0.6 ? '#5fe28a' : f > 0.35 ? '#ffd23f' : '#ff5d5d'); el.hpbar.classList.toggle('low', hp > 0 && hp <= 1);
+        el.hpbar.style.setProperty('--c', f > 0.6 ? '#3be37d' : f > 0.35 ? '#ffc21a' : '#ff3b5c'); el.hpbar.classList.toggle('low', hp > 0 && hp <= 1);
         if (hpPrev !== null && hp < hpPrev) { el.hpbar.classList.remove('hit'); void el.hpbar.offsetWidth; el.hpbar.classList.add('hit'); }
         hpPrev = hp; if (hp >= health.state.max) el.hpTrail.style.transform = 'scaleX(1)';
       });
