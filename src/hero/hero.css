@@ -84,8 +84,6 @@ body:not(.in-run) #hud,body:not(.in-run) #arrows,body:not(.in-run) #pins,body:no
 #vig{transition:box-shadow .25s}
 #over{position:fixed;inset:0;display:none;place-items:center;background:rgba(8,12,18,.6);z-index:6}
 #over.show{display:grid}
-#over .box{background:var(--panel2);border:1px solid var(--line);border-radius:18px;padding:24px 34px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.5);max-width:92vw}
-#over h2{margin:0 0 8px;font-size:34px;letter-spacing:0;text-transform:none;color:var(--ink)} #over p{margin:4px 0;font-size:15px} #over small{display:block;margin-top:10px;color:var(--dim)} #over b{background:var(--ink);color:#122;border-radius:5px;padding:0 6px;font-size:11px}
 body.practice #hud{display:none}
 /* the wave and the score, top centre, always on screen while you play: white, the game's own font, a dark outline so they read on any ground */
 #hud{top:max(20px,calc(env(safe-area-inset-top,0px) + 12px));gap:0}
@@ -104,8 +102,6 @@ body.practice #hud{display:none}
 /* game over: the screen edge stays red (the same red as a hit) and the card offers two choices */
 #vig.dead{box-shadow:inset 0 0 170px 60px rgba(255,40,70,.6)}
 #over{background:rgba(40,6,14,.38);z-index:6}
-#over h2{font-size:clamp(40px,7vw,72px);color:#fff;-webkit-text-stroke:9px #5a0f1c;paint-order:stroke fill;text-shadow:0 6px 0 #5a0f1c;margin:0 0 10px}
-#over .box{background:rgba(20,10,14,.78);border-color:#ff5d7a;animation:overIn .35s ease-out}
 @keyframes overIn{from{opacity:0;transform:scale(.9)}}
 #over .opts{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:14px} #over .opt{min-width:150px;opacity:.78;transition:transform .12s,opacity .12s} #over .opt.sel{opacity:1;transform:scale(1.08);outline:3px solid var(--gold);outline-offset:3px}
 @media (max-width:640px){ #scoreV{font-size:24px} #waveV{font-size:26px} }
@@ -225,14 +221,14 @@ button{font-size:12px} button.big{font-size:16px;letter-spacing:.1em} #top butto
 .name{font-size:1.7em} .tname{font-size:28px;text-transform:none}
 #waveV{font-size:38px;letter-spacing:.07em} #scoreV{font-size:34px} #banner b{letter-spacing:.05em}
 #scoreBox small,#tutorial .cap,#smgBar span,#pins .pin small,.beastTag,#comboV{font-family:var(--deco);font-weight:700}
-#tutorial .sub,#hint,.hint,.conn small,#over p,#over small,.stat,.diag,.go span,#goHint,details>div.hint{font-family:var(--type);font-weight:400;letter-spacing:.02em}
+#tutorial .sub,#hint,.hint,.conn small,.stat,.diag,.go span,#goHint,details>div.hint{font-family:var(--type);font-weight:400;letter-spacing:.02em}
 #banner small,.rs-best{font-family:var(--hand);font-weight:700;letter-spacing:.01em}
-#banner small{font-size:clamp(24px,3.6vw,38px)} #over p{font-size:14px}
+#banner small{font-size:clamp(24px,3.6vw,38px)}
 #tutorial .sub{font-size:12px;line-height:1.25}
 @media (max-width:640px){ .setup h1{font-size:34px} #waveV{font-size:28px} #scoreV{font-size:26px} }
 
 /* the result of a run: a small expedition poster. Used on the home screen (last run) and on the game-over card */
-#runLine{top:max(58px,8%);padding:12px 26px 10px;border-radius:6px;background:linear-gradient(rgba(34,24,14,.9),rgba(20,14,9,.9));border:2px solid #e9d39b;box-shadow:0 0 0 4px rgba(20,14,9,.9),0 0 0 6px rgba(233,211,155,.55),0 12px 30px rgba(0,0,0,.55);text-align:center;font-weight:400;text-shadow:none}
+#runLine{top:max(58px,8%);padding:12px 26px 10px;text-align:center;font-weight:400;text-shadow:none}
 #runLine h4{margin:0 0 6px;font-family:var(--deco);font-weight:700;font-size:12px;letter-spacing:.34em;text-transform:uppercase;color:var(--gold);display:flex;align-items:center;gap:12px}
 #runLine h4::before,#runLine h4::after{content:"";flex:1;height:2px;background:linear-gradient(90deg,transparent,var(--gold));opacity:.8} #runLine h4::after{transform:scaleX(-1)}
 .rs{display:flex;justify-content:center;align-items:flex-end}
@@ -241,6 +237,12 @@ button{font-size:12px} button.big{font-size:16px;letter-spacing:.1em} #top butto
 .rs-cell .v{display:block;font-family:var(--display);font-weight:400;font-size:38px;line-height:1;color:#fff;letter-spacing:.03em;-webkit-text-stroke:5px #2a1a0c;paint-order:stroke fill;text-shadow:0 4px 0 #2a1a0c;font-variant-numeric:tabular-nums}
 .rs-cell.big .v{font-size:54px;color:#ffd23f;-webkit-text-stroke:6px #2a1a0c;paint-order:stroke fill;text-shadow:0 5px 0 #2a1a0c}
 .rs-best{margin-top:8px;font-size:28px;color:var(--gold);line-height:1;text-shadow:0 2px 0 #2a1a0c}
-#over .box{padding:20px 30px 18px} #over #overStats{margin:2px 0 4px}
 @media (max-width:640px){ .rs-cell{padding:0 10px} .rs-cell .v{font-size:28px} .rs-cell.big .v{font-size:38px} #runLine{padding:10px 14px 8px} }
 #runLine .rs-cell small,#over .rs-cell small{font-family:var(--deco);font-size:11px;line-height:1;letter-spacing:.3em;color:#e9d39b;margin:0 0 8px;font-weight:700}
+
+/* the plate: one frame for every card that holds important information (last expedition, game over): warm dark leather, a cream rule and a thin outer rule */
+.plate,#runLine,#over .box{background:linear-gradient(rgba(34,24,14,.92),rgba(20,14,9,.94));border:2px solid #e9d39b;border-radius:6px;box-shadow:0 0 0 4px rgba(20,14,9,.92),0 0 0 6px rgba(233,211,155,.55),0 12px 30px rgba(0,0,0,.55)}
+#over .box{padding:22px 40px 16px;min-width:min(460px,88vw);max-width:92vw;text-align:center;animation:overIn .35s ease-out}
+#over h2{margin:0 0 12px;font-family:var(--display);font-weight:400;font-size:clamp(34px,6vw,54px);line-height:1;letter-spacing:.05em;text-transform:uppercase;color:#fff;-webkit-text-stroke:6px #5a0f1c;paint-order:stroke fill;text-shadow:0 4px 0 #5a0f1c}
+#over small{display:block;margin-top:12px;font-family:var(--deco);font-weight:700;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#bda877}
+#over small b{display:inline-block;min-width:18px;padding:1px 5px;margin:0 2px;border:1.5px solid #e9d39b;border-radius:999px;background:none;color:#e9d39b;font-size:11px;letter-spacing:0}
