@@ -104,3 +104,6 @@ The brass/parchment style (Dead in Vinland) was tried and rejected; the kit in s
 - Trees, shrubs and grass are now the user's Low Poly Nature Pack (`tools/extract-nature.py` -> `src/assets/nature.json`, 21 vertex-coloured pieces: oak, sakura and spruce trees, azalea/boxwood/juniper shrubs, meadow/dry grass). Their upper parts sway in a vertex-shader wind (`windMat` in arena.js; slow lean plus quick leaf shiver, phase by position, trunks and roots stay still).
 - Wooden crate props break: each pellet hit shakes it, 7 hits (or any grenade blast in range) smash it, its collider goes, nav is rebuilt (`nav.rebuild()`), splinters fly, and 30% of the time it leaves a heart (`src/game/pickups.js`, `src/hero/pickupView.js`) that heals one when walked over while hurt (stays 25 s). A new run restores every crate.
 - Tests: tests/pickups.test.mjs, tests/browser/crates-break.mjs.
+
+## Iteration 33 — Nature-pack rocks
+- The painted stepping stones are gone from the ground texture. Boulders (granite, sandstone, river) and flat river stones now come from the supplied Nature Pack (`kind: rock` / `flat` in nature.json) and replace the old rock props in the meadow; flat stones lie at `MEADOW_ART.stones`.

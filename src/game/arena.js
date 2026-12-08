@@ -343,7 +343,6 @@ export function createArena(stage, stages = STAGES) {
         for (let yy = 0; yy < hs; yy += 56) for (let xx = (yy / 56 % 2) * 30; xx < ws; xx += 92) { const rw = R2(66, 86), rh = R2(40, 50); g.fillStyle = ['rgba(182,200,86,.55)', 'rgba(160,184,74,.55)', 'rgba(198,214,104,.5)'][(xx + yy) % 3 | 0]; g.strokeStyle = 'rgba(70,98,30,.55)'; g.lineWidth = 4; g.beginPath(); g.roundRect(xx, yy, rw, rh, 12); g.fill(); g.stroke(); }
         g.strokeStyle = 'rgba(60,88,28,.6)'; g.lineWidth = 5; for (const [sx, sy] of [[ws * 0.3, hs * 0.4], [ws * 0.65, hs * 0.55]]) { g.beginPath(); let r = 4; g.moveTo(sx, sy); for (let k = 0; k < 14; k++) { const a = k * 0.9; g.lineTo(sx + Math.cos(a) * r, sy + Math.sin(a) * r); r += 2.6; } g.stroke(); }
         g.restore(); }
-      for (const [x, y] of [[20, 16.6], [21.5, 17.4], [23.2, 17.2], [14, 21], [15.5, 21.6], [13, 12]]) { g.fillStyle = 'rgba(120,128,112,.85)'; g.strokeStyle = 'rgba(52,60,48,.8)'; g.lineWidth = 3; g.beginPath(); g.ellipse(x * S, y * S, R2(26, 34), R2(16, 22), R2(-0.4, 0.4), 0, 7); g.fill(); g.stroke(); }
       { const p = art.pond; for (const [k, c] of [[1.35, 'rgba(70,56,36,.55)'], [1.18, 'rgba(120,96,60,.7)']]) { g.fillStyle = c; g.beginPath(); g.ellipse(p.x * S, p.y * S, p.rx * S * k, p.ry * S * k, 0, 0, 7); g.fill(); } }
       g.save(); g.filter = 'blur(10px)'; g.fillStyle = 'rgba(20,34,16,.6)'; for (const b of wk('block')) { if (b.hw > 5) continue; g.fillRect((b.x - b.hw + W / 2 - 0.5) * S, (b.y - b.hh + H / 2) * S, (b.hw * 2 + 1) * S, (b.hh * 2 + 1.2) * S); } g.restore();
       g.lineWidth = 2.5; g.globalAlpha = 0.5; for (let i = 0; i < 1500; i++) { g.strokeStyle = i % 3 ? '#4d7524' : '#b6cf5e'; const x = R2(0, w), y = R2(0, h); g.beginPath(); g.moveTo(x, y); g.lineTo(x + R2(-3, 3), y - R2(5, 11)); g.stroke(); } g.globalAlpha = 1;
@@ -383,7 +382,11 @@ export function createArena(stage, stages = STAGES) {
       spots.forEach(([x, y, k], i) => { m4.compose(p.set(x, 0.45 * k, y), q0, sc.set(1, 0.9 * k, 1)); stems.setMatrixAt(i, m4); m4.compose(p.set(x, 0.95 * k, y + 0.05), q, sc.set(k, 1, k)); pet.setMatrixAt(i, m4); m4.compose(p.set(x, 0.99 * k, y + 0.09), q, sc.set(k, 1, k)); cen.setMatrixAt(i, m4); });
       stems.castShadow = pet.castShadow = true; MG.add(stems, pet, cen);
       }
-    M.layout.rocks.forEach(r => addRock(r.x, r.y, r.s)); M.layout.crates.forEach(c => addCrate(c.x, c.y, c.s));
+    // rocks and flat stepping stones from the nature pack (granite, sandstone and river boulders; river and slate slabs sunk into the ground)
+    { const mRock = toon('#ffffff', { vertexColors: true });
+      scatter(natOf('rock'), mRock, M.layout.rocks.map(r => [r.x, r.y, r.s * 1.1, R2(0, 6.28)]));
+      const flats = natOf('flat'); scatter(flats, mRock, art.stones.map(([a, b]) => [gx(a) + R2(-0.15, 0.15), gy(b) + R2(-0.15, 0.15), R2(1.1, 1.6), R2(0, 6.28)]), false); }
+    M.layout.crates.forEach(c => addCrate(c.x, c.y, c.s));
     // woods all round outside the cliffs (spruce, small to the south so they never loom over the camera)
     { const ring = []; for (const off of [1.2, 3.4]) { for (let t = B.minX - off; t <= B.maxX + off; t += 2.2) { ring.push([t + R2(-0.5, 0.5), B.minY - off - R2(0, 0.6), R2(1.5, 2.1), R2(0, 6.28)], [t + R2(-0.5, 0.5), B.maxY + off + 0.6, R2(0.5, 0.8), R2(0, 6.28)]); }
         for (let t = B.minY; t <= B.maxY; t += 2.2) { ring.push([B.minX - off - R2(0, 0.6), t + R2(-0.5, 0.5), R2(1.3, 1.9), R2(0, 6.28)], [B.maxX + off + R2(0, 0.6), t + R2(-0.5, 0.5), R2(1.3, 1.9), R2(0, 6.28)]); } }

@@ -16,7 +16,9 @@ def mesh(ci):
     return j['meshes'][n['mesh']]['primitives'][0]
 PICK = [('shrub', 'SHRUB', 'Shrub | Azalea', 'shrub_azalea_', [1, 2, 4]), ('shrub', 'SHRUB', 'Shrub | Boxwood', 'shrub_boxwood_', [1, 2, 4]), ('shrub', 'SHRUB', 'Shrub | Juniper', 'shrub_juniper_', [1, 3]),
         ('grass', 'GRASS', 'Grass | Meadow', 'grass_meadow_', [1, 2, 4]), ('grass', 'GRASS', 'Grass | Dry', 'grass_dry_', [1, 2, 3]),
-        ('tree', 'TREE', 'Tree | Oak', 'tree_oak_', [1, 3, 4]), ('tree', 'TREE', 'Tree | Sakura', 'tree_sakura_', [2, 4]), ('spruce', 'TREE', 'Tree | Spruce', 'tree_spruce_', [2, 3])]
+        ('tree', 'TREE', 'Tree | Oak', 'tree_oak_', [1, 3, 4]), ('tree', 'TREE', 'Tree | Sakura', 'tree_sakura_', [2, 4]), ('spruce', 'TREE', 'Tree | Spruce', 'tree_spruce_', [2, 3]),
+        ('rock', 'ROCK', 'Rock | Granite', 'rock_granite_', [5, 9, 12]), ('rock', 'ROCK', 'Rock | Sandstone', 'rock_sandstone_', [8, 10]), ('rock', 'ROCK', 'Rock | River', 'rock_river_', [10]),
+        ('flat', 'ROCK', 'Rock | River', 'rock_river_', [4, 8, 12])]
 out = []
 for kind, grp, sub, pre, nums in PICK:
     vs = find(grp, sub)

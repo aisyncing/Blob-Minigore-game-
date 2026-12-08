@@ -188,6 +188,7 @@ export const MEADOW_ART = {
   tufts: [[9.5, 18, 10, 1.6], [34.5, 16.5, 9, 1.5], [22, 8, 8, 1.4], [27, 20, 7, 1.4], [44, 12, 7, 1.4], [14, 24.5, 8, 1.6]],
   pond: { x: 34, y: 23, rx: 4.6, ry: 3.3 }, pads: [[33.2, 22.5], [35.6, 24], [32.6, 24.6], [36.4, 22.2]],
   slabs: { x: 29, y: 12, w: 9, h: 6 },
+  stones: [[20, 16.6], [21.4, 17.5], [23.2, 17.1], [14, 21], [15.5, 21.7], [13, 12], [26.5, 8.8], [27.8, 9.6], [18.5, 25.5]],
 };
 
 /** Every stage the game can load. `range` is the old test arena with its training range (the practice mode); it has no gates. */
