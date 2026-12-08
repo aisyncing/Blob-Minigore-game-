@@ -11,7 +11,7 @@ import { clamp } from '../engine/math.js';
 for (const f of ['400 44px "SF Fedora"', '700 16px "Josefin Sans"', '400 14px "Josefin Sans"']) document.fonts?.load(f).catch(() => {});      // the embedded fonts, ready before the first frame that needs them (canvas text too)
 import { createFx } from '../engine/fx.js';
 import * as audio from '../engine/audio.js';
-import { createArena, SPAWN } from '../game/arena.js';
+import { createArena } from '../game/arena.js';
 import { LAYOUT } from '../game/layout.js';
 import { resolveWorld, circleVsCircle } from '../game/collide.js';
 import { stepVelocity } from '../game/movement.js';
@@ -70,8 +70,10 @@ const view = { left: 0, top: 0, width: 1, height: 1 };                  // the c
 const measure = () => { const r = canvas.getBoundingClientRect(); view.left = r.left; view.top = r.top; view.width = r.width; view.height = r.height; };
 addEventListener('resize', measure); measure();
 const arena = createArena(stage);
-const routes = createNav(arena.world);                        // critters' route map round the walls (src/game/nav.js)
-const spawner = createSpawner({ world: arena.world, nav: routes });   // where and how critters arrive (src/game/spawn.js)
+const navs = {}, routes = new Proxy({}, { get: (_, k) => { const n = navs[arena.stageName], v = n[k]; return typeof v === 'function' ? v.bind(n) : v; } });   // critters' route map round the walls (src/game/nav.js), one per stage; `routes` is whichever stage is showing
+function showStage(name) { if (arena.stageName === name) return; arena.setStage(name); navs[name] ||= createNav(arena.world); }
+showStage('range');
+const spawner = createSpawner({ world: arena.world, nav: routes, stage: { get gates() { return arena.stage.gates; } } });   // where and how critters arrive (src/game/spawn.js): through the stage's gates
 const halos = createHaloView(stage.scene, spawner);                   // the halo on the ground that announces each spawn area
 const rig = await loadRig();                                  // arms authored in Blender, plus the machine gun, shotgun and launcher models
 const heroes = DESIGNS.map(d => new Hero(d, stage, fx, rig));
@@ -96,7 +98,7 @@ const critters = [];                                       // every critter, inc
 const shotViz = createShotVisuals(stage.scene);
 
 /* ------------------------------ player and gun (the simulation state) ------------------------------ */
-const player = { x: SPAWN.x, y: SPAWN.y, vx: 0, vy: 0, aimX: 0, aimY: -1, hasAim: false, speed: 0, impact: 0, skidT: 0, v: { x: 0, y: 0 }, kb: { x: 0, y: 0 }, assistTarget: null };   // kb: recoil shove, decays on its own so braking cannot cancel it instantly
+const player = { x: arena.spawn.x, y: arena.spawn.y, vx: 0, vy: 0, aimX: 0, aimY: -1, hasAim: false, speed: 0, impact: 0, skidT: 0, v: { x: 0, y: 0 }, kb: { x: 0, y: 0 }, assistTarget: null };   // kb: recoil shove, decays on its own so braking cannot cancel it instantly
 const P = {};                                              // the live tuning values the game reads, refreshed whenever a setting changes
 function readTuning() {
   P.maxSpeed = tuning.get('move.maxSpeed'); P.accel = tuning.get('move.accel'); P.brake = tuning.get('move.brake'); P.turnAccel = tuning.get('move.turnAccel');
@@ -152,6 +154,8 @@ function addCritter(c) { critters.push(c); views.set(c, new CritterView(arena.gr
 let tutEnemy = null, tutSpeed = 0, tutRing = 0;
 function spawnTutorialEnemy() {
   const ax = player.hasAim ? player.aimX : 0, ay = player.hasAim ? player.aimY : -1, base = Math.atan2(ay, ax), side = Math.random() < 0.5 ? 1 : -1;
+  const g = spawner.gateSpot('small', player, { aimX: ax, aimY: ay });            // on a stage with gates the lesson's enemy walks in through one, off to one side of where the gun points
+  if (g) { tutEnemy = addCritter(new Critter({ tier: 'small', x: g.x, y: g.y, warn: 1.0, rise: 0.45, speedK: 0.9 })); tutSpeed = tutEnemy.speed; tutorial.expectKill(); return; }
   for (const da of [1.1, -1.1, 0.8, -0.8, 1.6, -1.6, 2.2, -2.2, 0.5, -0.5].map((a, i) => a * (i % 2 ? -side : side))) for (const d of [10, 11, 12]) {
     const x = player.x + Math.cos(base + da) * d, y = player.y + Math.sin(base + da) * d;
     if (spawner.valid('small', x, y, player)) { tutEnemy = addCritter(new Critter({ tier: 'small', x, y, warn: 1.0, rise: 0.45, speedK: 0.9 })); tutSpeed = tutEnemy.speed; tutorial.expectKill(); return; }
@@ -179,9 +183,9 @@ function tutorialSight() {
 }
 function clearCritters() { tutEnemy = null; for (const c of critters) { views.get(c)?.dispose(); views.delete(c); } critters.length = 0; syncTargets(); }
 function setDummies(on) { for (const t of dummies) { t.alive = on; t.hp = t.maxHp; t.respawnT = on ? 2.5 : 1e9; t.deadFor = 0; views.get(t).group.visible = on; if (on) views.get(t).respawn(); } }
-function resetPlayer() { player.x = SPAWN.x; player.y = SPAWN.y; player.v.x = player.v.y = 0; player.kb.x = player.kb.y = 0; player.speed = 0; gun.reset(); pellets.clear(); }
+function resetPlayer() { player.x = arena.spawn.x; player.y = arena.spawn.y; player.v.x = player.v.y = 0; player.kb.x = player.kb.y = 0; player.speed = 0; gun.reset(); pellets.clear(); }
 function startRun() {
-  pendingNote = '';
+  pendingNote = ''; showStage(run.mode === 'run' ? 'courtyard' : 'range');       // survival is played in the walled courtyard, practice on the open training range
   beastMode.reset(); clovers.reset(); cloverView.clear(); loadout.reset(); camp.reset(); flame.clear(); grenades.clear(); grenadeView.clear(); crates.reset(); crateView.clear(); director.setSurge(false); wasBeast = false;
   clearCritters(); spawner.halos.length = 0; director.reset(); health.reset(); score.reset(); run.state = run.mode === 'run' ? 'playing' : 'idle'; run.overT = 0; run.time = 0; hud.reset();
   resetPlayer(); pauseT = 0;

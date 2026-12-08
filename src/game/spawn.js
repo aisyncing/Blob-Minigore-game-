@@ -7,6 +7,9 @@
 //            different directions. Each area is announced by a halo on the ground for as long as it is taking critters   from wave 1
 //   ring     evenly spaced around the hero, 12.5-16 units out, with a halo ring round the hero                          from wave 3
 //   cluster  bursts of a few critters from one zone                                                                      from wave 5
+//   gates    the walled stages (stages.js): critters queue in the pocket outside a gate, rise there (with the usual halo on the pocket) and walk in
+//            through the gate. Wave 1 opens one gate, later waves up to four; from wave 2 one open gate is always the one BEHIND where you face. Used
+//            for every wave of a stage that has gates; the zones / ring / cluster patterns are for the open practice arena.
 //   (scatter, random spots anywhere, and line, a row along an arena edge, still exist but are switched off in rules.unlock)
 // FAIRNESS RULES, enforced on every position whatever the pattern: at least `minDistance` from the hero (never an ambush at your feet);
 // inside the arena and not within `clearance` of any wall or prop; reachable by that size (when a route map is given); and every critter
@@ -14,13 +17,15 @@
 import { RULES } from './rules.js';
 import { Critter, TIERS, rampAt, lungeChance } from './critters.js';
 
-export const PATTERNS = ['zones', 'scatter', 'ring', 'line', 'cluster'];
+export const PATTERNS = ['zones', 'scatter', 'ring', 'line', 'cluster'];      // (the 'gates' pattern is chosen by the stage, not by wave number)
 /** How many spawn areas are open at once in wave n: one in wave 1, then more every other wave, up to four. */
 export const zoneCount = n => (n <= 1 ? 1 : Math.min(4, 1 + Math.ceil(n / 2)));
 
-export function createSpawner({ world, nav = null, rand = Math.random, rules = RULES.spawn } = {}) {
+/** @param stage an object whose `gates` (src/game/stages.js) may change when the game switches stage; no gates means the open-arena patterns */
+export function createSpawner({ world, nav = null, rand = Math.random, rules = RULES.spawn, stage = null } = {}) {
   const R = rules, bd = world.bounds, TAU = Math.PI * 2, R2 = (a, b) => a + rand() * (b - a);
-  const wave = { n: 0, total: 1, idx: 0, pattern: 'zones', last: null, a0: 0, edge: 0, lineT: 0, centre: null, placed: [], clock: 0, zones: 1, inst: [] };
+  const wave = { n: 0, total: 1, idx: 0, pattern: 'zones', last: null, a0: 0, edge: 0, lineT: 0, centre: null, placed: [], clock: 0, zones: 1, inst: [], gates: [] };
+  const gateList = () => (stage && stage.gates) || [];
   const halos = [];          // spawn areas being announced right now: { kind: 'zone'|'ring', x, y, r, born, end } in spawner time (wave.clock); the view draws them
 
   const clearSpot = (x, y, r) => {
@@ -89,7 +94,44 @@ export function createSpawner({ world, nav = null, rand = Math.random, rules = R
     for (let i = 0; i < R.tries * 2; i++) { const a = rand() * TAU, d = Math.sqrt(rand()) * R.cluster.radius * (1 + i / R.tries * 0.6), x = wave.centre.x + Math.cos(a) * d, y = wave.centre.y + Math.sin(a) * d; if (valid(tier, x, y, p) && apart(tier, x, y)) return { x, y }; }
     return null;
   }
-  const PLACE = { zones, scatter, ring, line, cluster };
+  /* ---- gates: the pocket outside each gate ---- */
+  const GATE_CLEAR = 0.1;                       // the pockets are only 3 wide: a giant (radius 1.2) fits with a hand's width to spare, so the usual 0.6 clearance does not apply there
+  function validGate(tier, x, y, p, minD = R.minDistance) {
+    const r = TIERS[tier].r;
+    if (x < bd.minX + r || x > bd.maxX - r || y < bd.minY + r || y > bd.maxY - r) return false;
+    if (Math.hypot(x - p.x, y - p.y) < minD) return false;
+    if (!clearSpot(x, y, r + GATE_CLEAR)) return false;
+    return !(nav && !Number.isFinite(nav.distance(tier, x, y)));
+  }
+  /** Which gates are open in wave n: 1, then more every other wave. From wave 2 the one most behind the hero's aim is always among them. */
+  function pickGates(n, p) {
+    const all = gateList().slice(), k = Math.min(all.length, zoneCount(n)), out = [];
+    for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
+    if (n >= 2 && (p.aimX || p.aimY)) {
+      const bx = -(p.aimX || 0), by = -(p.aimY || 0), bl = Math.hypot(bx, by) || 1, score = g => ((g.mouth.x - p.x) * bx / bl + (g.mouth.y - p.y) * by / bl) / (Math.hypot(g.mouth.x - p.x, g.mouth.y - p.y) || 1);
+      all.sort((a, b) => score(b) - score(a)); out.push(all.shift());
+    }
+    while (out.length < k && all.length) out.push(all.shift());
+    return out;
+  }
+  /** The halo on a gate's pocket stays up while the gate is taking critters (like a zone's halo). */
+  function announce(g) {
+    if (g.halo && halos.includes(g.halo) && g.halo.end > wave.clock + 0.2) { g.halo.end = Math.max(g.halo.end, wave.clock + R.warn + 0.5); return; }
+    g.halo = { kind: 'zone', x: g.mouth.x - g.dir.x * 1.2, y: g.mouth.y - g.dir.y * 1.2, r: R.gate.radius, gate: g.id, misses: 0, born: wave.clock, until: wave.clock, end: wave.clock + R.zone.batch + R.warn + 0.5 }; halos.push(g.halo);
+  }
+  function gates(tier, p) {
+    const open = wave.gates; if (!open.length) return null;
+    for (const crowded of [false, true]) {          // a busy pocket is better than a spot inside the courtyard: the second pass lets spawns overlap a little (critters push each other apart)
+      for (let i = 0; i < R.tries; i++) {
+        const g = open[Math.floor(rand() * open.length)], cell = g.cells[Math.floor(rand() * g.cells.length)];
+        let x = cell.x + R2(-0.45, 0.45), y = cell.y + R2(-0.45, 0.45);
+        if (TIERS[tier].r > 0.9) { const w = g.rect.x1 - g.rect.x0, h = g.rect.y1 - g.rect.y0; if (w < h) x = (g.rect.x0 + g.rect.x1) / 2 + R2(-0.1, 0.1); else y = (g.rect.y0 + g.rect.y1) / 2 + R2(-0.1, 0.1); }       // a giant only just fits the pocket: down the middle
+        if (validGate(tier, x, y, p) && (crowded || apart(tier, x, y))) { announce(g); return { x, y }; }
+      }
+    }
+    return null;
+  }
+  const PLACE = { zones, scatter, ring, line, cluster, gates };
   /** Camping: a spot close behind where the hero faces (opts.camp = { min, max, arc }, p.aimX / p.aimY). A halo marks it for the usual warning. */
   function behind(tier, p, C) {
     const base = Math.atan2(-(p.aimY || 0), -(p.aimX || 0)) || 0;
@@ -102,12 +144,21 @@ export function createSpawner({ world, nav = null, rand = Math.random, rules = R
 
   return {
     wave, valid, halos,
+    /** A spot in the pocket outside a gate, for the lesson's enemy: off to one side of the hero's aim (at least `off` radians), the nearest such gate first. null on a stage with no gates. */
+    gateSpot(tier, p, { aimX = 0, aimY = -1, off = 0.9 } = {}) {
+      const ba = Math.atan2(aimY, aimX), list = gateList().map(g => ({ g, d: Math.hypot(g.mouth.x - p.x, g.mouth.y - p.y), a: Math.abs(Math.atan2(Math.sin(Math.atan2(g.mouth.y - p.y, g.mouth.x - p.x) - ba), Math.cos(Math.atan2(g.mouth.y - p.y, g.mouth.x - p.x) - ba))) })).sort((u, v) => u.d - v.d);
+      for (const { g, a } of [...list.filter(q => q.a >= off), ...list.filter(q => q.a < off)].map(q => ({ g: q.g, a: q.a }))) {
+        for (let i = 0; i < R.tries; i++) { const cell = g.cells[Math.floor(rand() * g.cells.length)], x = cell.x + R2(-0.4, 0.4), y = cell.y + R2(-0.4, 0.4); if (validGate(tier, x, y, p)) return { x, y, gate: g.id, angle: a }; }
+      }
+      return null;
+    },
     /** Advance the spawner's own clock (the halos and zone timing run on it). Call once per simulation step. */
     tick(dt) { wave.clock += dt; for (let i = halos.length - 1; i >= 0; i--) if (halos[i].end < wave.clock) halos.splice(i, 1); },
     /** A new wave starts: pick its formation (never the same as the last wave's, among those unlocked). */
     begin(n, total = 1, p = { x: 0, y: 0 }) {
       const open = PATTERNS.filter(k => n >= (R.unlock[k] ?? 99)), pool = open.length ? open : ['zones'], pick = pool.filter(k => k !== wave.last), from = pick.length ? pick : pool;
       Object.assign(wave, { n, total, idx: 0, pattern: from[Math.floor(rand() * from.length)], centre: null, placed: [], zones: zoneCount(n), inst: [] }); wave.last = wave.pattern; halos.length = 0;
+      if (gateList().length) { wave.pattern = 'gates'; wave.gates = pickGates(n, p); } else wave.gates = [];
       wave.a0 = wave.zones >= 2 ? Math.atan2(-(p.aimY || 0), -(p.aimX || 0)) - TAU / wave.zones + R2(-0.3, 0.3) : rand() * TAU; wave.edge = Math.floor(rand() * 4); wave.lineT = wave.edge < 2 ? R2(bd.minX + 8, bd.maxX - 8) : R2(bd.minY + 5, bd.maxY - 5);
       return wave.pattern;       // (from wave 2 one spawn area is always BEHIND where you face, so standing and shooting one way is not enough)
     },

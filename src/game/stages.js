@@ -1,0 +1,100 @@
+// Stages: a level is a grid of characters, one per 1 x 1 unit cell, turned into the same plain data the old test arena uses (LAYOUT in layout.js)
+// so collision, pathing, spawning and drawing all come from one source and every stage can be unit tested.
+//
+//   .  floor            #  ring wall (low stone, crenellated)     B  outer block (tall buildings outside the wall)
+//   S  tombstone cover (runs of S become one solid stretch)      M  monument (the big landmark)
+//   o  rock             O  big rock     c  crate     T  tree     L  lamp     @  where the hero starts
+//   *  gate pocket: the floor outside a gate where critters queue and rise. Each connected patch of * is one gate.
+//
+// Row 0 is the north edge (y = -16), column 0 the west edge (x = -24); cell (c, r) is centred on x = c - 24 + 0.5, y = r - 16 + 0.5.
+// Spawn points are not drawn anywhere else: the gates are the only way critters arrive (src/game/spawn.js, the 'gates' pattern).
+import { LAYOUT, BOUNDS, SPAWN as RANGE_SPAWN } from './layout.js';
+
+export const COURTYARD_ROWS = [
+  '****BBBBBBBBBBBBBBBBBBBBBBBBBB******************',
+  '****BBBBBBBBBBBBBBBBBBBBBBBBBB******************',
+  '****BBBBBBBBBBBBBBBBBBBBBBBBBB******************',
+  '****BBBBBBBBBBBBBBBBBBBBBBBBBB******************',
+  '****##################################.....#BBBB',
+  '****.......................................#BBBB',
+  '****.......................................#BBBB',
+  '****...............o....T.........S........#BBBB',
+  '****..............................S........#BBBB',
+  '****.......SSSSS..................S........#BBBB',
+  '****#.............................S........#BBBB',
+  '****#.............................S........#BBBB',
+  '****#.........................c............#BBBB',
+  '****#......................................#BBBB',
+  '****#.................MMMM..........o......#****',
+  '****#.................MMMM.................#****',
+  '****#....O............MMMM.................#****',
+  '****#.................MMMM.................#****',
+  'BBBB#.................................o....#****',
+  'BBBB#........S...c.........................#****',
+  'BBBB#........S.............................#****',
+  'BBBB#........S.............................#****',
+  'BBBB#........S.................SSSSS........****',
+  'BBBB#........S..............................****',
+  'BBBB#...................@...................****',
+  'BBBB#.......................................****',
+  'BBBB#.......................................****',
+  'BBBB#.....##################################****',
+  '******************BBBBBBBBBBBBBBBBBBBBBBBBBB****',
+  '******************BBBBBBBBBBBBBBBBBBBBBBBBBB****',
+  '******************BBBBBBBBBBBBBBBBBBBBBBBBBB****',
+  '******************BBBBBBBBBBBBBBBBBBBBBBBBBB****'
+];
+
+const BOX_KIND = { '#': 'wall', B: 'block', S: 'stone', M: 'monument' };
+
+/** Parse a stage grid. Returns { layout, spawn, gates, pockets, size }. Throws on a ragged grid, a missing or doubled hero start, or an unknown character. */
+export function parseStage(rows, bounds = BOUNDS) {
+  const H = rows.length, W = rows[0].length;
+  if (W !== bounds.maxX - bounds.minX || H !== bounds.maxY - bounds.minY) throw new Error(`stage grid is ${W}x${H}, the arena is ${bounds.maxX - bounds.minX}x${bounds.maxY - bounds.minY}`);
+  const at = (c, r) => (c < 0 || r < 0 || c >= W || r >= H ? ' ' : rows[r][c]), cx = c => bounds.minX + c + 0.5, cy = r => bounds.minY + r + 0.5;
+  const L = { posts: [], pillars: [], rocks: [], walls: [], crates: [], trees: [], lamps: [] }; let spawn = null;
+  for (let r = 0; r < H; r++) {
+    if (rows[r].length !== W) throw new Error(`stage row ${r} is ${rows[r].length} wide, expected ${W}`);
+    for (let c = 0; c < W; c++) {
+      const ch = rows[r][c], x = cx(c), y = cy(r);
+      if (ch === '.' || ch === '*' || BOX_KIND[ch]) continue;
+      if (ch === 'o') L.rocks.push({ x, y, s: 1.0 }); else if (ch === 'O') L.rocks.push({ x, y, s: 1.4 }); else if (ch === 'c') L.crates.push({ x, y, s: 1.2 });
+      else if (ch === 'T') L.trees.push([x, y]); else if (ch === 'L') L.lamps.push([x, y]);
+      else if (ch === '@') { if (spawn) throw new Error('two hero starts'); spawn = { x, y }; }
+      else throw new Error(`unknown stage character "${ch}" at column ${c}, row ${r}`);
+    }
+  }
+  if (!spawn) throw new Error('no hero start (@)');
+  // connected patches of one character (4-neighbour) -> a group name; solid stretches -> as few boxes as possible (merge equal runs on neighbouring rows)
+  const label = new Map(), comp = (ch, c, r, id) => { const st = [[c, r]]; while (st.length) { const [a, b] = st.pop(), k = b * W + a; if (label.has(k) || at(a, b) !== ch) continue; label.set(k, id); st.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]); } };
+  let n = 0; for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if (BOX_KIND[rows[r][c]] && !label.has(r * W + c)) comp(rows[r][c], c, r, ++n);
+  const runs = [];       // { ch, c0, c1, r0, r1, id }
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+    const ch = rows[r][c]; if (!BOX_KIND[ch]) continue; const id = label.get(r * W + c); let c1 = c; while (c1 + 1 < W && rows[r][c1 + 1] === ch && label.get(r * W + c1 + 1) === id) c1++;
+    const up = runs.find(q => q.ch === ch && q.id === id && q.c0 === c && q.c1 === c1 && q.r1 === r - 1);
+    if (up) up.r1 = r; else runs.push({ ch, c0: c, c1, r0: r, r1: r, id }); c = c1;
+  }
+  for (const q of runs) L.walls.push({ x: (cx(q.c0) + cx(q.c1)) / 2, y: (cy(q.r0) + cy(q.r1)) / 2, hw: (q.c1 - q.c0 + 1) / 2, hh: (q.r1 - q.r0 + 1) / 2, group: BOX_KIND[q.ch] + q.id, kind: BOX_KIND[q.ch] });
+  // gates: each connected patch of * is one gate pocket. Its mouth is the middle of the pocket cells that touch the courtyard floor.
+  const gates = []; const seen = new Set();
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+    if (rows[r][c] !== '*' || seen.has(r * W + c)) continue;
+    const cells = [], st = [[c, r]]; while (st.length) { const [a, b] = st.pop(), k = b * W + a; if (seen.has(k) || at(a, b) !== '*') continue; seen.add(k); cells.push([a, b]); st.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]); }
+    const edge = cells.filter(([a, b]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([da, db]) => at(a + da, b + db) === '.'));
+    if (!edge.length) throw new Error(`gate pocket at column ${c}, row ${r} does not open onto the floor`);
+    const mean = (xs, f) => xs.reduce((s, q) => s + f(q), 0) / xs.length, inside = edge.flatMap(([a, b]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([da, db]) => [a + da, b + db]).filter(([a, b]) => at(a, b) === '.'));
+    const mouth = { x: mean(edge, q => cx(q[0])), y: mean(edge, q => cy(q[1])) }, into = { x: mean(inside, q => cx(q[0])), y: mean(inside, q => cy(q[1])) };
+    const d = Math.hypot(into.x - mouth.x, into.y - mouth.y) || 1;
+    const xs = cells.map(q => cx(q[0])), ys = cells.map(q => cy(q[1]));
+    gates.push({ id: gates.length, cells: cells.map(([a, b]) => ({ x: cx(a), y: cy(b) })), mouth, dir: { x: (into.x - mouth.x) / d, y: (into.y - mouth.y) / d }, rect: { x0: Math.min(...xs) - 0.5, x1: Math.max(...xs) + 0.5, y0: Math.min(...ys) - 0.5, y1: Math.max(...ys) + 0.5 } });
+  }
+  return { layout: L, spawn, gates, pockets: gates.map(g => g.rect), size: { W, H } };
+}
+
+export const COURTYARD = parseStage(COURTYARD_ROWS);
+
+/** Every stage the game can load. `range` is the old test arena with its training range (the practice mode); it has no gates. */
+export const STAGES = {
+  courtyard: { name: 'Courtyard', layout: COURTYARD.layout, spawn: COURTYARD.spawn, gates: COURTYARD.gates, pockets: COURTYARD.pockets, theme: 'courtyard' },
+  range: { name: 'Practice range', layout: LAYOUT, spawn: RANGE_SPAWN, gates: [], pockets: [], theme: 'range' },
+};

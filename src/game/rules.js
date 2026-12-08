@@ -26,7 +26,8 @@ export const RULES = {
     line: { spacing: 1.8, inset: 2.5 },            // line pattern: gap between critters, distance from the arena edge
     cluster: { size: 6, radius: 2.4 },             // cluster pattern: critters per burst, how tightly they bunch
     dropFromWave: 3, dropChance: 0.3, dropRise: 0.35,   // drop-from-above entrance: from this wave, this share of spawns, seconds of falling
-    zone: { min: 10.5, max: 13, radius: 3, batch: 1.6 },   // zones: where a spawn area sits relative to the hero (distance), how wide it is, how long one area keeps taking critters before a fresh one is picked
+    zone: { min: 10.5, max: 13, radius: 3, batch: 1.6 },
+    gate: { radius: 2.6 },                          // gates (walled stages): the size of the halo on the pocket outside an open gate   // zones: where a spawn area sits relative to the hero (distance), how wide it is, how long one area keeps taking critters before a fresh one is picked
     unlock: { zones: 1, ring: 3, cluster: 5, line: 99, scatter: 99 },   // first wave each pattern can appear in. Zones and the ring follow the hero; the old edge line and random scatter are off (scatter is only the last-resort fallback)
   },
   ramp: {                   // how the game climbs (Iteration 7): every wave the critters are faster and tougher, some pounce, and the pauses shrink

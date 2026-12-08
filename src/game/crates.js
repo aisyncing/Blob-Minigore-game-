@@ -9,6 +9,7 @@ export function createCrates({ rand = Math.random, rules = RULES.crate } = {}) {
   killsLeft = nextKills();
   const clear = (w, x, y, r) => {
     if (x < w.bounds.minX + 2 || x > w.bounds.maxX - 2 || y < w.bounds.minY + 2 || y > w.bounds.maxY - 2) return false;
+    for (const q of w.pockets || []) if (x > q.x0 - r && x < q.x1 + r && y > q.y0 - r && y < q.y1 + r) return false;      // never in a gate pocket
     for (const c of w.circles) if (Math.hypot(x - c.x, y - c.y) < c.r + r) return false;
     for (const b of w.boxes) { const qx = Math.max(b.x - b.hw, Math.min(b.x + b.hw, x)), qy = Math.max(b.y - b.hh, Math.min(b.y + b.hh, y)); if (Math.hypot(x - qx, y - qy) < r) return false; }
     return true;

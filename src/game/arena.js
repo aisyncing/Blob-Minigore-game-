@@ -8,13 +8,18 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { toon, paintCanvas, facet, R2 } from '../engine/stage.js';
 import { BOUNDS, SPAWN, LAYOUT, buildWorld } from './layout.js';
+import { STAGES } from './stages.js';
 
 export { SPAWN };
 
-export function createArena(stage) {
+/** Both stages are drawn once; setStage(name) shows one of them and swaps the shared `world` (collision) and `spawn` over to it.
+ *  'range' is the practice arena above (movement zones + training board); 'courtyard' is the walled graveyard with four corner gates (src/game/stages.js). */
+export function createArena(stage, stages = STAGES) {
   const { scene } = stage;
   const group = new THREE.Group(); scene.add(group);
-  const world = buildWorld();
+  const world = { bounds: BOUNDS, circles: [], boxes: [], pockets: [] };       // one object for the whole session: setStage fills it in, so everything holding a reference sees the current stage
+  const rangeGroup = new THREE.Group(), yardGroup = new THREE.Group(); group.add(rangeGroup, yardGroup);
+  let cur = rangeGroup;                                                       // the group the add* helpers below put things in
   const B = BOUNDS, W = B.maxX - B.minX, H = B.maxY - B.minY;
 
   /* ---------- textures ---------- */
@@ -41,37 +46,37 @@ export function createArena(stage) {
 
   /* ---------- ground ---------- */
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(W + 2, H + 2), toon('#ffffff', { map: grass }));
-  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; group.add(ground);
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; rangeGroup.add(ground);
   const outer = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), toon('#27472a')); outer.rotation.x = -Math.PI / 2; outer.position.y = -0.03; outer.receiveShadow = true; group.add(outer);
   // painted start circle so you can always see where "home" is
   const start = new THREE.Mesh(new THREE.RingGeometry(1.4, 1.7, 40), new THREE.MeshBasicMaterial({ color: '#c9bc98', transparent: true, opacity: 0.7 }));
-  start.rotation.x = -Math.PI / 2; start.position.set(SPAWN.x, 0.02, SPAWN.y); group.add(start);
+  start.rotation.x = -Math.PI / 2; start.position.set(SPAWN.x, 0.02, SPAWN.y); rangeGroup.add(start);
 
   /* ---------- props (each adds both a mesh and a collider) ---------- */
   const stoneMat = toon('#ffffff', { map: stone }), woodMat = toon('#ffffff', { map: wood });
   function addWall(x, y, hw, hh, height = 1.5) {
     const mesh = new THREE.Mesh(new RoundedBoxGeometry(hw * 2, height, hh * 2, 3, Math.min(0.25, hh * 0.8)), stoneMat);
-    mesh.position.set(x, height / 2, y); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
+    mesh.position.set(x, height / 2, y); mesh.castShadow = mesh.receiveShadow = true; cur.add(mesh);
   }
   function addCrate(x, y, s = 1.2) {
-    const mesh = new THREE.Mesh(new RoundedBoxGeometry(s, s, s, 3, 0.1), woodMat); mesh.position.set(x, s / 2, y); mesh.rotation.y = R2(-0.05, 0.05); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
+    const mesh = new THREE.Mesh(new RoundedBoxGeometry(s, s, s, 3, 0.1), woodMat); mesh.position.set(x, s / 2, y); mesh.rotation.y = R2(-0.05, 0.05); mesh.castShadow = mesh.receiveShadow = true; cur.add(mesh);
   }
   function addPost(x, y) {
     const g = new THREE.Group(); g.position.set(x, 0, y);
     const log = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.4, 1.6, 9), woodMat); log.position.y = 0.8; log.castShadow = true; g.add(log);
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.22, 9), toon('#d9463e')); cap.position.y = 1.55; cap.castShadow = true; g.add(cap);
-    group.add(g);
+    cur.add(g);
   }
   function addRock(x, y, s) {
     const geo = facet(new THREE.DodecahedronGeometry(s, 0));
-    const m = new THREE.Mesh(geo, toon(['#6c7787', '#5d697b', '#7b8697'][(Math.random() * 3) | 0])); m.scale.y = R2(0.7, 0.95); m.position.set(x, s * 0.55, y); m.rotation.set(R2(0, 3), R2(0, 3), R2(0, 3)); m.castShadow = m.receiveShadow = true; group.add(m);
+    const m = new THREE.Mesh(geo, toon(['#6c7787', '#5d697b', '#7b8697'][(Math.random() * 3) | 0])); m.scale.y = R2(0.7, 0.95); m.position.set(x, s * 0.55, y); m.rotation.set(R2(0, 3), R2(0, 3), R2(0, 3)); m.castShadow = m.receiveShadow = true; cur.add(m);
   }
   function addPillar(x, y, r) {
     const g = new THREE.Group(); g.position.set(x, 0, y);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, 0.5, 20), stoneMat); base.position.y = 0.25; base.castShadow = base.receiveShadow = true; g.add(base);
     const col = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.82, r * 0.88, 2.4, 20), stoneMat); col.position.y = 1.7; col.castShadow = col.receiveShadow = true; g.add(col);
     const top = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.0, r * 0.88, 0.4, 20), stoneMat); top.position.y = 3.1; top.castShadow = true; g.add(top);
-    group.add(g);
+    cur.add(g);
   }
   const leaf = ['#2f7d4a', '#3b8c40', '#276b45', '#4a9638'];
   function addTree(x, y) {
@@ -82,13 +87,14 @@ export function createArena(stage) {
       const geo = facet(new THREE.ConeGeometry(r, h, 7));
       const m = new THREE.Mesh(geo, toon(col)); m.position.y = yy; m.castShadow = true; g.add(m);
     });
-    group.add(g);
+    cur.add(g);
   }
   function addBush(x, y, s) {
     const geo = facet(new THREE.IcosahedronGeometry(s, 1));
-    const m = new THREE.Mesh(geo, toon(leaf[(Math.random() * 4) | 0])); m.position.set(x, s * 0.7, y); m.scale.y = 0.85; m.castShadow = true; group.add(m);
+    const m = new THREE.Mesh(geo, toon(leaf[(Math.random() * 4) | 0])); m.position.set(x, s * 0.7, y); m.scale.y = 0.85; m.castShadow = true; cur.add(m);
   }
 
+  cur = rangeGroup;
   LAYOUT.posts.forEach(([x, y]) => addPost(x, y));
   LAYOUT.pillars.forEach(p => addPillar(p.x, p.y, p.r));
   LAYOUT.rocks.forEach(r => addRock(r.x, r.y, r.s));
@@ -102,17 +108,17 @@ export function createArena(stage) {
   { const tu = new THREE.InstancedMesh(new THREE.ConeGeometry(0.09, 0.5, 4), toon('#ffffff'), 700), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3(), c = new THREE.Color();
     const cols = ['#3b7a2a', '#468a30', '#2f6a24', '#58a038'];
     for (let i = 0; i < 700; i++) { e.set(R2(-0.35, 0.35), R2(0, 6), R2(-0.35, 0.35)); q.setFromEuler(e); p.set(R2(B.minX, B.maxX), 0.22, R2(B.minY, B.maxY)); sc.setScalar(R2(0.7, 1.5)); m4.compose(p, q, sc); tu.setMatrixAt(i, m4); tu.setColorAt(i, c.set(cols[i & 3])); }
-    group.add(tu); }
+    rangeGroup.add(tu); }
 
   /* ---------- training range: a board that keeps pellet marks ---------- */
   const rb = LAYOUT.range.board, boardMesh = new THREE.Mesh(new RoundedBoxGeometry(rb.hw * 2, rb.height, rb.hh * 2, 3, 0.08), woodMat);
-  boardMesh.position.set(rb.x, rb.height / 2, rb.y); boardMesh.castShadow = boardMesh.receiveShadow = true; group.add(boardMesh);
+  boardMesh.position.set(rb.x, rb.height / 2, rb.y); boardMesh.castShadow = boardMesh.receiveShadow = true; rangeGroup.add(boardMesh);
   { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 112; const g = cv.getContext('2d'); g.fillStyle = '#e8d6b0'; g.fillRect(0, 0, 512, 112);
     g.strokeStyle = '#6b4a22'; g.lineWidth = 3; for (let x = 0; x <= 512; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 112); g.stroke(); } g.beginPath(); g.moveTo(0, 56); g.lineTo(512, 56); g.stroke();
     g.fillStyle = '#e85d5d'; g.font = '400 32px "SF Fedora", Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PATTERN BOARD', 256, 22);
     const face = new THREE.Mesh(new THREE.PlaneGeometry(rb.hw * 2 - 0.2, 0.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true }));
-    face.position.set(rb.x, rb.height - 0.4, rb.y + rb.hh + 0.012); group.add(face); }
-  const marks = Array.from({ length: 140 }, () => { const m = new THREE.Mesh(new THREE.CircleGeometry(0.055, 8), new THREE.MeshBasicMaterial({ color: '#2a1b0e' })); m.visible = false; m.userData.mark = true; group.add(m); return m; });
+    face.position.set(rb.x, rb.height - 0.4, rb.y + rb.hh + 0.012); rangeGroup.add(face); }
+  const marks = Array.from({ length: 140 }, () => { const m = new THREE.Mesh(new THREE.CircleGeometry(0.055, 8), new THREE.MeshBasicMaterial({ color: '#2a1b0e' })); m.visible = false; m.userData.mark = true; rangeGroup.add(m); return m; });
   let markI = 0;
   /** Stamp a pellet hole where a pellet hit the board (x along the board; height is random since the sim is 2D). */
   function boardMark(x) { const m = marks[markI++ % marks.length]; m.position.set(x, 0.25 + Math.random() * (rb.height - 0.95), rb.y + rb.hh + 0.015); m.visible = true; }
@@ -121,17 +127,98 @@ export function createArena(stage) {
   /* ---------- warm lights against the cool ambient ---------- */
   const lamps = [];
   for (const [x, y] of LAYOUT.lamps) {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 2.6, 6), toon('#3a2c22')); pole.position.set(x, 1.3, y); pole.castShadow = true; group.add(pole);
-    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.45, 0.4), new THREE.MeshBasicMaterial({ color: '#ffd27a' })); lamp.position.set(x, 2.75, y); group.add(lamp);
-    const L = new THREE.PointLight('#ffb347', 55, 17, 2); L.position.set(x, 2.8, y); group.add(L); lamps.push(L);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 2.6, 6), toon('#3a2c22')); pole.position.set(x, 1.3, y); pole.castShadow = true; rangeGroup.add(pole);
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.45, 0.4), new THREE.MeshBasicMaterial({ color: '#ffd27a' })); lamp.position.set(x, 2.75, y); rangeGroup.add(lamp);
+    const L = new THREE.PointLight('#ffb347', 55, 17, 2); L.position.set(x, 2.8, y); rangeGroup.add(L); lamps.push(L);
   }
 
-  /* ---------- debug: collider outlines ---------- */
-  const debug = new THREE.Group(); debug.visible = false; group.add(debug);
-  const lineMat = new THREE.LineBasicMaterial({ color: '#ffd23f' });
-  for (const c of world.circles) { const pts = []; for (let i = 0; i <= 32; i++) pts.push(new THREE.Vector3(c.x + Math.cos(i / 32 * 6.2832) * c.r, 0.08, c.y + Math.sin(i / 32 * 6.2832) * c.r)); debug.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat)); }
-  for (const b of world.boxes) { const pts = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([sx, sy]) => new THREE.Vector3(b.x + sx * b.hw, 0.08, b.y + sy * b.hh)); debug.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat)); }
-  { const pts = [[B.minX, B.minY], [B.maxX, B.minY], [B.maxX, B.maxY], [B.minX, B.maxY], [B.minX, B.minY]].map(([x, y]) => new THREE.Vector3(x, 0.08, y)); debug.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat)); }
+  /* ---------- the courtyard: a walled graveyard, four gates in the corners, a golden idol on its monument ---------- */
+  cur = yardGroup;
+  const Y = stages.courtyard, boxKind = k => Y.layout.walls.filter(w => w.kind === k);
+  const cobble = paintCanvas(256, 256, (g, w, h) => {
+    g.fillStyle = '#7d8590'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const ox = (y % 2) * 16; g.fillStyle = ['#8a929d', '#767e89', '#838b96', '#6f7782'][(x * 3 + y * 5) % 4]; g.beginPath(); g.roundRect(x * 32 + ox + 2, y * 32 + 2, 28, 28, 7); g.fill(); }
+    g.fillStyle = 'rgba(88,140,80,.28)'; for (let i = 0; i < 14; i++) { g.beginPath(); g.ellipse(R2(0, w), R2(0, h), R2(4, 12), R2(3, 7), 0, 0, 7); g.fill(); }
+  });
+  const cobbleMat = toon('#ffffff', { map: cobble }), blockMat = toon('#8d99ad', { map: stone }), capMat = toon('#9aa6b8'), gold = toon('#ffc93c', { emissive: new THREE.Color('#6b4a00') });
+  const yardGrass = new THREE.Mesh(new THREE.PlaneGeometry(W + 2, H + 2), toon('#ffffff', { map: grass }));
+  yardGrass.rotation.x = -Math.PI / 2; yardGrass.receiveShadow = true; yardGroup.add(yardGrass);
+  function flat(x, y, w, d, mat, lift = 0.012) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = -Math.PI / 2; m.position.set(x, lift, y); m.receiveShadow = true; yardGroup.add(m); return m; }
+  for (const gt of Y.gates) { const r = gt.rect, m = flat((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, r.x1 - r.x0, r.y1 - r.y0, cobbleMat); m.material = cobbleMat; cobble.repeat.set(1, 1); }
+  { const plaza = new THREE.Mesh(new THREE.CircleGeometry(5.2, 40), cobbleMat); plaza.rotation.x = -Math.PI / 2; plaza.position.set(-0.5 + 0.5 * 0, 0.014, -0.5 + 0.5 * 0); plaza.receiveShadow = true; yardGroup.add(plaza);
+    const hub = boxKind('monument')[0]; if (hub) plaza.position.set(hub.x, 0.014, hub.y); }
+  const yardStart = new THREE.Mesh(new THREE.RingGeometry(1.4, 1.7, 40), new THREE.MeshBasicMaterial({ color: '#c9bc98', transparent: true, opacity: 0.7 })); yardStart.rotation.x = -Math.PI / 2; yardStart.position.set(Y.spawn.x, 0.02, Y.spawn.y); yardGroup.add(yardStart);
+  // ring wall: a low stone wall with a row of merlons along its top
+  const merlon = new THREE.BoxGeometry(0.55, 0.38, 0.55);
+  for (const w of boxKind('wall')) {
+    const wall = new THREE.Mesh(new RoundedBoxGeometry(w.hw * 2, 1.5, w.hh * 2, 2, 0.08), stoneMat); wall.position.set(w.x, 0.75, w.y); wall.castShadow = wall.receiveShadow = true; yardGroup.add(wall);
+    const alongX = w.hw >= w.hh, len = (alongX ? w.hw : w.hh) * 2;
+    for (let i = 0; i < Math.floor(len); i += 2) { const t = -len / 2 + i + 0.5, m = new THREE.Mesh(merlon, capMat); m.position.set(w.x + (alongX ? t : 0), 1.69, w.y + (alongX ? 0 : t)); m.castShadow = true; yardGroup.add(m); }
+  }
+  // outer blocks: the tall buildings beyond the wall (they close in the view and hide nothing that matters)
+  for (const w of boxKind('block')) { const m = new THREE.Mesh(new RoundedBoxGeometry(w.hw * 2, 2.0, w.hh * 2, 2, 0.12), blockMat); m.position.set(w.x, 1.0, w.y); m.castShadow = m.receiveShadow = true; yardGroup.add(m); }
+  // tombstones: each stone cell is a low plinth topped with an arched headstone, leaning a little
+  const plinth = new THREE.BoxGeometry(0.96, 0.32, 0.96), headstone = new THREE.CylinderGeometry(0.34, 0.34, 0.34, 14);
+  for (const w of boxKind('stone')) {
+    const alongX = w.hw >= w.hh, n = Math.round((alongX ? w.hw : w.hh) * 2);
+    for (let i = 0; i < n; i++) {
+      const t = -n / 2 + i + 0.5, x = w.x + (alongX ? t : 0), y = w.y + (alongX ? 0 : t);
+      const base = new THREE.Mesh(plinth, stoneMat); base.position.set(x, 0.16, y); base.castShadow = base.receiveShadow = true; yardGroup.add(base);
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.78, 0.34), stoneMat), arch = new THREE.Mesh(headstone, stoneMat);
+      const g = new THREE.Group(); g.position.set(x, 0.32, y); g.rotation.y = (alongX ? 0 : Math.PI / 2) + R2(-0.12, 0.12); g.rotation.z = R2(-0.05, 0.05);
+      slab.position.y = 0.39; arch.rotation.x = Math.PI / 2; arch.position.y = 0.78;
+      slab.castShadow = arch.castShadow = true; g.add(slab, arch); yardGroup.add(g);
+    }
+  }
+  // the monument: stepped plinth, an obelisk, and the golden idol on top
+  for (const w of boxKind('monument')) {
+    const step1 = new THREE.Mesh(new RoundedBoxGeometry(w.hw * 2, 0.5, w.hh * 2, 2, 0.1), stoneMat); step1.position.set(w.x, 0.25, w.y);
+    const step2 = new THREE.Mesh(new RoundedBoxGeometry(w.hw * 1.5, 0.5, w.hh * 1.5, 2, 0.1), stoneMat); step2.position.set(w.x, 0.75, w.y);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.85, 3.2, 8), stoneMat); shaft.position.set(w.x, 2.6, w.y);
+    const idol = new THREE.Mesh(facet(new THREE.IcosahedronGeometry(0.62, 0)), gold); idol.position.set(w.x, 4.6, w.y); idol.scale.y = 1.25; idol.userData.idol = true;
+    for (const m of [step1, step2, shaft, idol]) { m.castShadow = m.receiveShadow = true; yardGroup.add(m); }
+  }
+  Y.layout.rocks.forEach(r => addRock(r.x, r.y, r.s)); Y.layout.crates.forEach(c => addCrate(c.x, c.y, c.s)); Y.layout.trees.forEach(([x, y]) => addTree(x, y));
+  // a torch on each side of every gate, and one warm light per gate so the way in reads in the dark
+  const torches = [];
+  for (const gt of Y.gates) {
+    const px = -gt.dir.y, py = gt.dir.x;
+    for (const side of [-1, 1]) {
+      const x = gt.mouth.x + px * side * 3.0 - gt.dir.x * 0.4, y = gt.mouth.y + py * side * 3.0 - gt.dir.y * 0.4;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 1.5, 6), toon('#3a2c22')); pole.position.set(x, 1.55, y); pole.castShadow = true; yardGroup.add(pole);
+      const fire = new THREE.Mesh(facet(new THREE.ConeGeometry(0.22, 0.55, 5)), new THREE.MeshBasicMaterial({ color: '#ffb347' })); fire.position.set(x, 2.55, y); yardGroup.add(fire);
+    }
+    const L = new THREE.PointLight('#ffb347', 40, 13, 2); L.position.set(gt.mouth.x - gt.dir.x * 0.8, 2.6, gt.mouth.y - gt.dir.y * 0.8); yardGroup.add(L); torches.push(L);
+  }
+  // bushes and grass crowd the view edges, outside the wall
+  for (let t = B.minX - 1; t <= B.maxX + 1; t += 2.2) { addBush(t + R2(-0.3, 0.3), B.minY - 0.9, R2(1.1, 1.7)); addBush(t + R2(-0.3, 0.3), B.maxY + 0.9, R2(1.1, 1.7)); }
+  for (let t = B.minY; t <= B.maxY; t += 2.2) { addBush(B.minX - 0.9, t + R2(-0.3, 0.3), R2(1.1, 1.7)); addBush(B.maxX + 0.9, t + R2(-0.3, 0.3), R2(1.1, 1.7)); }
+  { const tu = new THREE.InstancedMesh(new THREE.ConeGeometry(0.09, 0.5, 4), toon('#ffffff'), 500), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3(), c = new THREE.Color();
+    const cols = ['#3b7a2a', '#468a30', '#2f6a24', '#58a038'], inside = (x, y) => !Y.layout.walls.some(w => Math.abs(x - w.x) < w.hw + 0.3 && Math.abs(y - w.y) < w.hh + 0.3) && !Y.pockets.some(r => x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1);
+    for (let i = 0; i < 500; i++) { let x, y, n = 0; do { x = R2(B.minX, B.maxX); y = R2(B.minY, B.maxY); } while (!inside(x, y) && ++n < 12); e.set(R2(-0.35, 0.35), R2(0, 6), R2(-0.35, 0.35)); q.setFromEuler(e); p.set(x, 0.22, y); sc.setScalar(R2(0.7, 1.5)); m4.compose(p, q, sc); tu.setMatrixAt(i, m4); tu.setColorAt(i, c.set(cols[i & 3])); }
+    yardGroup.add(tu); }
 
-  return { group, world, debug, boardMark, clearMarks, setVisible: v => { group.visible = v; } };
+  /* ---------- debug: collider outlines (one set per stage) and switching stages ---------- */
+  const debug = new THREE.Group(); debug.visible = false; group.add(debug);
+  const lineMat = new THREE.LineBasicMaterial({ color: '#ffd23f' }), pocketMat = new THREE.LineBasicMaterial({ color: '#5ad1ff' });
+  const built = {};
+  for (const [name, st] of Object.entries(stages)) {
+    const w = buildWorld(st.layout, BOUNDS, st.pockets), dg = new THREE.Group(); dg.visible = false; debug.add(dg);
+    for (const c of w.circles) { const pts = []; for (let i = 0; i <= 32; i++) pts.push(new THREE.Vector3(c.x + Math.cos(i / 32 * 6.2832) * c.r, 0.08, c.y + Math.sin(i / 32 * 6.2832) * c.r)); dg.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat)); }
+    for (const b of w.boxes) { const pts = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([sx, sy]) => new THREE.Vector3(b.x + sx * b.hw, 0.08, b.y + sy * b.hh)); dg.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat)); }
+    for (const r of st.pockets) { const pts = [[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1], [r.x0, r.y0]].map(([x, y]) => new THREE.Vector3(x, 0.09, y)); dg.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), pocketMat)); }
+    { const pts = [[B.minX, B.minY], [B.maxX, B.minY], [B.maxX, B.maxY], [B.minX, B.maxY], [B.minX, B.minY]].map(([x, y]) => new THREE.Vector3(x, 0.08, y)); dg.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat)); }
+    built[name] = { world: w, debug: dg, stage: st };
+  }
+  const state = { name: null, stage: null, spawn: { x: SPAWN.x, y: SPAWN.y } };
+  /** Show one stage and make it the one that collides. 'courtyard' (survival) or 'range' (practice). */
+  function setStage(name) {
+    const b = built[name]; if (!b) throw new Error(`unknown stage "${name}"`);
+    Object.assign(world, b.world); state.name = name; state.stage = b.stage; state.spawn = b.stage.spawn;
+    rangeGroup.visible = name === 'range'; yardGroup.visible = name === 'courtyard';
+    for (const [k, v] of Object.entries(built)) v.debug.visible = k === name;
+  }
+  setStage('range');
+
+  return { group, world, debug, boardMark, clearMarks, setStage, get stageName() { return state.name; }, get stage() { return state.stage; }, get spawn() { return state.spawn; }, setVisible: v => { group.visible = v; } };
 }

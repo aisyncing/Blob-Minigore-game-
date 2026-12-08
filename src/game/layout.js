@@ -31,7 +31,7 @@ export const TARGET_R = 0.55;
 export const POST_R = 0.42, TREE_R = 0.6, LAMP_R = 0.3, ROCK_K = 0.92;
 
 /** Collision world derived from the layout. Every collider remembers its group so tests can tell a deliberate cluster from a pocket. */
-export function buildWorld(L = LAYOUT, bounds = BOUNDS) {
+export function buildWorld(L = LAYOUT, bounds = BOUNDS, pockets = []) {
   const circles = [], boxes = [];
   for (const [x, y] of L.posts) circles.push({ x, y, r: POST_R });
   for (const p of L.pillars) circles.push({ x: p.x, y: p.y, r: p.r });
@@ -40,8 +40,8 @@ export function buildWorld(L = LAYOUT, bounds = BOUNDS) {
   for (const [x, y] of L.lamps) circles.push({ x, y, r: LAMP_R });
   for (const w of L.walls) boxes.push({ x: w.x, y: w.y, hw: w.hw, hh: w.hh, group: w.group });
   for (const c of L.crates) boxes.push({ x: c.x, y: c.y, hw: c.s / 2, hh: c.s / 2, group: c.group });
-  boxes.push({ x: L.range.board.x, y: L.range.board.y, hw: L.range.board.hw, hh: L.range.board.hh, kind: 'board' });
-  return { bounds, circles, boxes };
+  if (L.range) boxes.push({ x: L.range.board.x, y: L.range.board.y, hw: L.range.board.hw, hh: L.range.board.hh, kind: 'board' });
+  return { bounds, circles, boxes, pockets };       // pockets: rectangles (gate pockets) where nothing but critters should be dropped
 }
 
 /** Everything the range adds that is NOT a static collider: still dummies and the patrol zone, for clearance tests. */
