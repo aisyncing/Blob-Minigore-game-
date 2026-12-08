@@ -18,7 +18,7 @@ console.log('ok finding 6: respawn stable at 60/30/10 fps, 100 ms frames and mix
 
 // ---------- finding 8
 const snapshot = () => page.evaluate(() => { const H = __hero; return { shots: H.stats.shots, pellets: H.stats.pellets, hits: H.stats.hits, damage: H.stats.damage, kills: H.stats.kills, inflight: H.pellets.pellets.length, last: H.stats.last, recent: H.stats.recent.size,
-  hp: H.targets.map(t => t.alive ? t.hp : -1), maxhp: H.targets.map(t => t.maxHp), pend: H.targets.map(t => (t.dmgAcc || 0)), marks: H.arena.group.children.filter(o => o.userData && o.userData.mark && o.visible).length, numbers: window.__numbers.length, stat: document.querySelector('#shotStat').textContent }; });
+  hp: H.targets.map(t => t.alive ? t.hp : -1), maxhp: H.targets.map(t => t.maxHp), pend: H.targets.map(t => (t.dmgAcc || 0)), marks: H.arena.group.children.flatMap(c => c.children).filter(o => o.userData && o.userData.mark && o.visible).length, numbers: window.__numbers.length, stat: document.querySelector('#shotStat').textContent }; });
 for (const mode of ['pellets in flight', 'pending damage numbers']) {
   await scene(page, { hero: 0, px: 0, py: 6, aim: [0, -1], dummy: mode === 'pellets in flight' ? { x: 0, y: -2 } : { x: 0, y: 3.6 } });
   await page.evaluate(() => { const H = __hero; window.__numbers = []; const n = H.fx.number.bind(H.fx); H.fx.number = (...a) => { window.__numbers.push(a); return n(...a); }; });
@@ -37,7 +37,7 @@ for (const mode of ['pellets in flight', 'pending damage numbers']) {
 }
 { // board marks
   await scene(page, { hero: 0, px: -2, py: -6, aim: [0, -1] });
-  const vis = () => page.evaluate(() => __hero.arena.group.children.filter(o => o.userData && o.userData.mark && o.visible).length);
+  const vis = () => page.evaluate(() => __hero.arena.group.children.flatMap(c => c.children).filter(o => o.userData && o.userData.mark && o.visible).length);
   await page.evaluate(() => { __hero.arena.boardMark(-4); __hero.arena.boardMark(-3); }); assert.equal(await vis(), 2, 'marks exist before the reset');
   await page.evaluate(() => document.querySelector('#bRange').click()); assert.equal(await vis(), 0, 'reset clears the board marks'); console.log('ok finding 8: board marks');
 }

@@ -1,7 +1,7 @@
 // The Minigore-style weapons in the real game loop: the machine gun never runs dry, crates give a shotgun / grenade launcher, two crates dual-wield, more upgrade.
 import assert from 'node:assert/strict';
 import { openGame, freeze } from './harness.mjs';
-const g = await openGame({ practice: false, query: '?tutorial=off' }); const { page } = g;
+const g = await openGame({ practice: false, query: '?tutorial=off&stage=range' }); const { page } = g;
 await page.waitForTimeout(400); await page.evaluate(() => document.querySelector('#bStart')?.click());
 await page.evaluate(() => { const H = __hero; H.setMode('play'); H.choose(0); }); await page.waitForTimeout(300); await freeze(page);
 const run = fn => page.evaluate(fn);

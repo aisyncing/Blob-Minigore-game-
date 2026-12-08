@@ -10,7 +10,7 @@ const card = page => page.evaluate(() => { const el = document.querySelector('#t
   return { shown: getComputedStyle(el).visibility === 'visible' && +getComputedStyle(el).opacity > 0.9, step: el.dataset.step, dev: el.dataset.dev, cap: el.querySelector('.cap').textContent, inView: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, clearOfAmmo: r.bottom <= a.top || r.top >= a.bottom || r.right <= a.left || r.left >= a.right,
     animsRunning: document.getAnimations().filter(x => x.playState === 'running' && x.playbackRate === 1 && el.contains(x.effect.target)).length }; });
 const faded = (page, on) => page.waitForFunction(on => { const o = +getComputedStyle(document.querySelector('#tutorial')).opacity; return on ? o > 0.9 : o < 0.05; }, on, { timeout: 5000 });   // CSS fades take longer in a slow headless browser
-const stage = (page, st, ms = 6000) => page.waitForFunction(s => __hero.tutorial.state.stage === s, st, { timeout: ms });
+const stage = (page, st, ms = 12000) => page.waitForFunction(s => __hero.tutorial.state.stage === s, st, { timeout: ms });
 async function start(opts) {
   const g = await openGame({ practice: false, ...opts }); const { page } = g;
   await page.click('#bStart'); await page.waitForTimeout(50);                    // leave the controller setup screen

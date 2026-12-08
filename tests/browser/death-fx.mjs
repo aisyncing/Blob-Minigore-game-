@@ -1,7 +1,7 @@
 // A killed critter dies with a show: it stays on screen while the death animation plays (pop, fling, flatten, shrink), throws chunks, leaves a splat, and only then is removed.
 import assert from 'node:assert/strict';
 import { openGame } from './harness.mjs';
-const g = await openGame({ practice: false, query: '?tutorial=off' }); const { page } = g;
+const g = await openGame({ practice: false, query: '?tutorial=off&stage=range' }); const { page } = g;
 await page.waitForTimeout(500); await page.evaluate(() => document.querySelector('#bStart')?.click());
 await page.evaluate(() => { const H = __hero; H.choose(0); H.setMode('play'); }); await page.waitForTimeout(400);
 await page.evaluate(() => { window.requestAnimationFrame = () => 0; }); await page.waitForTimeout(100);

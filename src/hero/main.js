@@ -71,7 +71,7 @@ const measure = () => { const r = canvas.getBoundingClientRect(); view.left = r.
 addEventListener('resize', measure); measure();
 const arena = createArena(stage);
 const navs = {}, routes = new Proxy({}, { get: (_, k) => { const n = navs[arena.stageName], v = n[k]; return typeof v === 'function' ? v.bind(n) : v; } });   // critters' route map round the walls (src/game/nav.js), one per stage; `routes` is whichever stage is showing
-function showStage(name) { if (arena.stageName === name) return; arena.setStage(name); navs[name] ||= createNav(arena.world); }
+function showStage(name) { if (arena.stageName !== name) arena.setStage(name); navs[name] ||= createNav(arena.world); }
 showStage('range');
 const spawner = createSpawner({ world: arena.world, nav: routes, stage: { get gates() { return arena.stage.gates; } } });   // where and how critters arrive (src/game/spawn.js): through the stage's gates
 const halos = createHaloView(stage.scene, spawner);                   // the halo on the ground that announces each spawn area
@@ -155,7 +155,7 @@ let tutEnemy = null, tutSpeed = 0, tutRing = 0;
 function spawnTutorialEnemy() {
   const ax = player.hasAim ? player.aimX : 0, ay = player.hasAim ? player.aimY : -1, base = Math.atan2(ay, ax), side = Math.random() < 0.5 ? 1 : -1;
   const g = spawner.gateSpot('small', player, { aimX: ax, aimY: ay });            // on a stage with gates the lesson's enemy walks in through one, off to one side of where the gun points
-  if (g) { tutEnemy = addCritter(new Critter({ tier: 'small', x: g.x, y: g.y, warn: 1.0, rise: 0.45, speedK: 0.9 })); tutSpeed = tutEnemy.speed; tutorial.expectKill(); return; }
+  if (g) { tutEnemy = addCritter(new Critter({ tier: 'small', x: g.x, y: g.y, warn: 1.0, rise: 0.45, speedK: 1.35 })); tutSpeed = tutEnemy.speed; tutorial.expectKill(); return; }
   for (const da of [1.1, -1.1, 0.8, -0.8, 1.6, -1.6, 2.2, -2.2, 0.5, -0.5].map((a, i) => a * (i % 2 ? -side : side))) for (const d of [10, 11, 12]) {
     const x = player.x + Math.cos(base + da) * d, y = player.y + Math.sin(base + da) * d;
     if (spawner.valid('small', x, y, player)) { tutEnemy = addCritter(new Critter({ tier: 'small', x, y, warn: 1.0, rise: 0.45, speedK: 0.9 })); tutSpeed = tutEnemy.speed; tutorial.expectKill(); return; }
@@ -185,7 +185,7 @@ function clearCritters() { tutEnemy = null; for (const c of critters) { views.ge
 function setDummies(on) { for (const t of dummies) { t.alive = on; t.hp = t.maxHp; t.respawnT = on ? 2.5 : 1e9; t.deadFor = 0; views.get(t).group.visible = on; if (on) views.get(t).respawn(); } }
 function resetPlayer() { player.x = arena.spawn.x; player.y = arena.spawn.y; player.v.x = player.v.y = 0; player.kb.x = player.kb.y = 0; player.speed = 0; gun.reset(); pellets.clear(); }
 function startRun() {
-  pendingNote = ''; showStage(run.mode === 'run' ? 'courtyard' : 'range');       // survival is played in the walled courtyard, practice on the open training range
+  pendingNote = ''; showStage(run.mode === 'run' && !/[?&]stage=range/.test(location.search) ? 'courtyard' : 'range');       // survival is played in the walled courtyard, practice on the open training range (?stage=range keeps survival on the range: the old mechanics tests rely on its layout)
   beastMode.reset(); clovers.reset(); cloverView.clear(); loadout.reset(); camp.reset(); flame.clear(); grenades.clear(); grenadeView.clear(); crates.reset(); crateView.clear(); director.setSurge(false); wasBeast = false;
   clearCritters(); spawner.halos.length = 0; director.reset(); health.reset(); score.reset(); run.state = run.mode === 'run' ? 'playing' : 'idle'; run.overT = 0; run.time = 0; hud.reset();
   resetPlayer(); pauseT = 0;

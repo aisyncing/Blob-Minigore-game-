@@ -140,7 +140,7 @@ export function createArena(stage, stages = STAGES) {
     for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const ox = (y % 2) * 16; g.fillStyle = ['#8a929d', '#767e89', '#838b96', '#6f7782'][(x * 3 + y * 5) % 4]; g.beginPath(); g.roundRect(x * 32 + ox + 2, y * 32 + 2, 28, 28, 7); g.fill(); }
     g.fillStyle = 'rgba(88,140,80,.28)'; for (let i = 0; i < 14; i++) { g.beginPath(); g.ellipse(R2(0, w), R2(0, h), R2(4, 12), R2(3, 7), 0, 0, 7); g.fill(); }
   });
-  const cobbleMat = toon('#ffffff', { map: cobble }), blockMat = toon('#8d99ad', { map: stone }), capMat = toon('#9aa6b8'), gold = toon('#ffc93c', { emissive: new THREE.Color('#6b4a00') });
+  const cobbleMat = toon('#ffffff', { map: cobble }), blockMat = toon('#55617a'), capMat = toon('#9aa6b8'), gold = toon('#ffc93c', { emissive: new THREE.Color('#6b4a00') });
   const yardGrass = new THREE.Mesh(new THREE.PlaneGeometry(W + 2, H + 2), toon('#ffffff', { map: grass }));
   yardGrass.rotation.x = -Math.PI / 2; yardGrass.receiveShadow = true; yardGroup.add(yardGrass);
   function flat(x, y, w, d, mat, lift = 0.012) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = -Math.PI / 2; m.position.set(x, lift, y); m.receiveShadow = true; yardGroup.add(m); return m; }
@@ -156,7 +156,7 @@ export function createArena(stage, stages = STAGES) {
     for (let i = 0; i < Math.floor(len); i += 2) { const t = -len / 2 + i + 0.5, m = new THREE.Mesh(merlon, capMat); m.position.set(w.x + (alongX ? t : 0), 1.69, w.y + (alongX ? 0 : t)); m.castShadow = true; yardGroup.add(m); }
   }
   // outer blocks: the tall buildings beyond the wall (they close in the view and hide nothing that matters)
-  for (const w of boxKind('block')) { const m = new THREE.Mesh(new RoundedBoxGeometry(w.hw * 2, 2.0, w.hh * 2, 2, 0.12), blockMat); m.position.set(w.x, 1.0, w.y); m.castShadow = m.receiveShadow = true; yardGroup.add(m); }
+  for (const w of boxKind('block')) { const m = new THREE.Mesh(new RoundedBoxGeometry(w.hw * 2, 1.5, w.hh * 2, 2, 0.12), blockMat); m.position.set(w.x, 0.75, w.y); m.castShadow = m.receiveShadow = true; yardGroup.add(m); }
   // tombstones: each stone cell is a low plinth topped with an arched headstone, leaning a little
   const plinth = new THREE.BoxGeometry(0.96, 0.32, 0.96), headstone = new THREE.CylinderGeometry(0.34, 0.34, 0.34, 14);
   for (const w of boxKind('stone')) {
