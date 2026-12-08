@@ -12,7 +12,6 @@ import { reloadPose, crossed } from './reload.js';
 import { toon, clamp, R2 } from '../engine/stage.js';
 import { createBeast } from './beast.js';
 import { buildSmg, torsoToGunRoot } from './smgModel.js';
-import { createTorch } from './torch.js';
 import { buildShotgun, buildLauncher, buildFlamethrower } from './gunModels.js';
 
 const _v = new THREE.Vector3();
@@ -25,7 +24,6 @@ export class Hero {
     this.root = new THREE.Group(); stage.scene.add(this.root);
     this.legs = new THREE.Group(); this.root.add(this.legs); for (const f of this.d.feet) this.legs.add(f);
     this.torso = new THREE.Group(); this.root.add(this.torso);
-    this.torch = createTorch(); this.torso.add(this.torch.group);              // the void stage's one light, held in the free hand (off elsewhere)
     this.pivot = new THREE.Group(); this.torso.add(this.pivot); this.pivot.add(this.d.body);
     // authored arms + shotgun + shells; the three clips are scrubbed by hand so they stay locked to the gun's real state
     this.rig = cloneRig(rig, this.d.armColor); this.torso.add(this.rig);
@@ -95,7 +93,6 @@ export class Hero {
    * Positions are world X and world Z (called y in the 2D sim).
    */
   update(dt, s, p) {
-    this.torch.update(dt);
     this.t += dt;
     const moving = s.speed > 0.6, moveYaw = Math.atan2(s.vx, s.vy);
     if (moving) this.legYaw += angDiff(this.legYaw, moveYaw) * smooth(p.legsFollow, dt);

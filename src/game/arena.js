@@ -24,7 +24,7 @@ export function createArena(stage, stages = STAGES) {
   const { scene } = stage;
   const group = new THREE.Group(); scene.add(group);
   const world = { bounds: BOUNDS, circles: [], boxes: [], pockets: [] };       // one object for the whole session: setStage fills it in, so everything holding a reference sees the current stage
-  const rangeGroup = new THREE.Group(), yardGroup = new THREE.Group(), voidGroup = new THREE.Group(), ruinsGroup = new THREE.Group(); group.add(rangeGroup, yardGroup, voidGroup, ruinsGroup);
+  const rangeGroup = new THREE.Group(), yardGroup = new THREE.Group(), voidGroup = new THREE.Group(), fieldGroup = new THREE.Group(), ruinsGroup = new THREE.Group(); group.add(rangeGroup, yardGroup, voidGroup, ruinsGroup, fieldGroup);
   { const floor = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), toon('#08080a')); floor.receiveShadow = false; floor.rotation.x = -Math.PI / 2; voidGroup.add(floor); }      // the void: a near-black floor, nothing else (just dark enough for the torch's pool of light to show)
   let cur = rangeGroup;                                                       // the group the add* helpers below put things in
   const B = BOUNDS, W = B.maxX - B.minX, H = B.maxY - B.minY;
@@ -59,6 +59,8 @@ export function createArena(stage, stages = STAGES) {
   const start = new THREE.Mesh(new THREE.RingGeometry(1.4, 1.7, 40), new THREE.MeshBasicMaterial({ color: '#c9bc98', transparent: true, opacity: 0.7 }));
   start.rotation.x = -Math.PI / 2; start.position.set(SPAWN.x, 0.02, SPAWN.y); rangeGroup.add(start);
 
+  // the open field (survival): the same grass and nothing else, no props, no colliders
+  { const fg = new THREE.Mesh(new THREE.PlaneGeometry(W + 2, H + 2), toon('#ffffff', { map: grass })); fg.rotation.x = -Math.PI / 2; fg.receiveShadow = true; fieldGroup.add(fg); }
   /* ---------- props (each adds both a mesh and a collider) ---------- */
   const stoneMat = toon('#ffffff', { map: stone }), woodMat = toon('#ffffff', { map: wood });
   function addWall(x, y, hw, hh, height = 1.5) {
@@ -316,7 +318,7 @@ export function createArena(stage, stages = STAGES) {
   function setStage(name) {
     const b = built[name]; if (!b) throw new Error(`unknown stage "${name}"`);
     Object.assign(world, b.world); world.bounds = b.world.bounds; state.name = name; state.stage = b.stage; state.spawn = b.stage.spawn;
-    rangeGroup.visible = name === 'range'; yardGroup.visible = name === 'courtyard'; voidGroup.visible = name === 'void'; ruinsGroup.visible = name === 'ruins'; outer.visible = name !== 'void';
+    rangeGroup.visible = name === 'range'; yardGroup.visible = name === 'courtyard'; voidGroup.visible = name === 'void'; ruinsGroup.visible = name === 'ruins'; fieldGroup.visible = name === 'field'; outer.visible = name !== 'void';
     for (const l of scene.children) if (l.isHemisphereLight || l.isDirectionalLight) { l.visible = name !== 'void'; l.userData.i0 ??= l.intensity; l.intensity = l.userData.i0 * (name === 'ruins' ? 0.55 : 1); }      // the void has no light but the hero's torch
     scene.background = new THREE.Color(name === 'void' ? '#000000' : '#0c1512'); scene.fog.color.set(name === 'void' ? '#000000' : '#0e1a17');
     for (const [k, v] of Object.entries(built)) v.debug.visible = k === name;

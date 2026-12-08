@@ -185,7 +185,7 @@ function clearCritters() { tutEnemy = null; for (const c of critters) { views.ge
 function setDummies(on) { for (const t of dummies) { t.alive = on; t.hp = t.maxHp; t.respawnT = on ? 2.5 : 1e9; t.deadFor = 0; views.get(t).group.visible = on; if (on) views.get(t).respawn(); } }
 function resetPlayer() { player.x = arena.spawn.x; player.y = arena.spawn.y; player.v.x = player.v.y = 0; player.kb.x = player.kb.y = 0; player.speed = 0; gun.reset(); pellets.clear(); }
 function startRun() {
-  pendingNote = ''; showStage(run.mode === 'run' ? (['ruins', 'void', 'courtyard'].find(n => new RegExp('[?&]stage=' + n).test(location.search)) || 'range') : 'range'); for (const h of heroes) h.torch.setOn(arena.stageName === 'void' || arena.stageName === 'ruins', arena.stageName === 'ruins' ? 55 : 170);       // survival is played in the walled courtyard, practice on the open training range (survival defaults to the empty black void; ?stage=range keeps it on the range, which the old mechanics tests rely on, and ?stage=courtyard loads the walled courtyard)
+  pendingNote = ''; showStage(run.mode === 'run' ? (['ruins', 'void', 'courtyard', 'range'].find(n => new RegExp('[?&]stage=' + n).test(location.search)) || 'field') : 'range');       // survival is played in the walled courtyard, practice on the open training range (survival defaults to the empty black void; ?stage=range keeps it on the range, which the old mechanics tests rely on, and ?stage=courtyard loads the walled courtyard)
   beastMode.reset(); clovers.reset(); cloverView.clear(); loadout.reset(); camp.reset(); flame.clear(); grenades.clear(); grenadeView.clear(); crates.reset(); crateView.clear(); director.setSurge(false); wasBeast = false;
   clearCritters(); spawner.halos.length = 0; director.reset(); health.reset(); score.reset(); run.state = run.mode === 'run' ? 'playing' : 'idle'; run.overT = 0; run.time = 0; hud.reset();
   resetPlayer(); pauseT = 0;
@@ -509,7 +509,7 @@ function setMode(m) {
   arena.setVisible(m === 'play'); turntable.setVisible(m === 'compare'); shotViz.setVisible(m === 'play');
   heroes.forEach((h, k) => { h.setVisible(m === 'compare' || k === selected); h.reloadPrev = -1; });
   if (m === 'play') { resetPlayer(); turntable.release(); startRun(); }
-  if (m === 'compare') { for (const h of heroes) h.torch.setOn(false); tutorial.cancel(); clearCritters(); run.state = 'idle'; hud.hideOver(); setDummies(true); }
+  if (m === 'compare') { tutorial.cancel(); clearCritters(); run.state = 'idle'; hud.hideOver(); setDummies(true); }
   document.body.classList.toggle('in-run', m === 'play');
   if (m === 'compare') $('#panel').classList.add('collapsed');            // the tuning panel only opens when asked for
   $('#bPlayNow').style.display = m === 'compare' ? 'block' : 'none'; hud.setVisible(false); halos.setVisible(m === 'play'); cloverView.setVisible(m === 'play'); crateView.setVisible(m === 'play');

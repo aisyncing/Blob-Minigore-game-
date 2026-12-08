@@ -149,6 +149,7 @@ export const RUINS_ART = {
 /** The void: nothing but a huge black floor (the user's call: no level art, no props, no gates; the game itself is unchanged). Critters use the open-arena spawn patterns. */
 export const VOID_BOUNDS = { minX: -45, maxX: 45, minY: -45, maxY: 45 };
 export const STAGES = {
+  field: { name: 'Open field', layout: { posts: [], pillars: [], rocks: [], walls: [], crates: [], trees: [], lamps: [] }, spawn: RANGE_SPAWN, gates: [], pockets: [], theme: 'field' },
   void: { name: 'Void', layout: { posts: [], pillars: [], rocks: [], walls: [], crates: [], trees: [], lamps: [] }, spawn: { x: 0, y: 0 }, gates: [], pockets: [], bounds: VOID_BOUNDS, theme: 'void' },
   ruins: { name: 'Jungle ruins', layout: RUINS.layout, spawn: RUINS.spawn, gates: RUINS.gates, pockets: RUINS.pockets, theme: 'ruins', art: RUINS_ART },
   courtyard: { name: 'Courtyard', layout: COURTYARD.layout, spawn: COURTYARD.spawn, gates: COURTYARD.gates, pockets: COURTYARD.pockets, theme: 'courtyard' },

@@ -89,3 +89,6 @@ The brass/parchment style (Dead in Vinland) was tried and rejected; the kit in s
 
 ## Iteration 27 — Back to the original map
 - On the user's request the default survival stage is the original arena again (`range`, as before the courtyard) with the original camera distance (24; zoom keys/wheel kept). The courtyard, void and jungle ruins remain behind `?stage=courtyard`, `?stage=void`, `?stage=ruins`.
+
+## Iteration 28 — Open field, no torch
+- Survival now runs on `field`: the original grass and bounds with no props, walls, crates, posts, rocks, trees or water, and no colliders. The hero's torch (torch.js, torch.json) is removed. Practice keeps the range with its board; `?stage=range|ruins|void|courtyard` still load the other stages.
