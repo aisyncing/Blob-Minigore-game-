@@ -92,3 +92,6 @@ The brass/parchment style (Dead in Vinland) was tried and rejected; the kit in s
 
 ## Iteration 28 — Open field, no torch
 - Survival now runs on `field`: the original grass and bounds with no props, walls, crates, posts, rocks, trees or water, and no colliders. The hero's torch (torch.js, torch.json) is removed. Practice keeps the range with its board; `?stage=range|ruins|void|courtyard` still load the other stages.
+
+## Iteration 29 — Result numbers fit their boxes
+- Thinner outlines on the big score and tile numbers; numbers never wrap; `fitNumbers()` (hud.js) shrinks any number wider than its box (game over card, home "Last run" card); thousands separators fixed to commas (en-US); top-right score box spacing fixed so the label no longer touches the digits.

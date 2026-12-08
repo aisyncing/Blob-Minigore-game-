@@ -19,7 +19,16 @@ const IDOL = '<svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="4.2"/><path d="
 /** The final score card: what you came for (the score) first and biggest, then three labelled tiles, readable in one second. */
 export function resultHtml({ title = '', wave, kills, points, best, isBest }) {
   const tile = (label, v, cls = '') => `<div class="fs-tile ${cls}"><small>${label}</small><span class="v">${v}</span></div>`;
-  return `${title ? `<div class="fs-title">${title}</div>` : ''}<div class="fs"><div class="fs-top">Final score</div><div class="fs-big">${points.toLocaleString()}</div>${isBest ? '<div class="fs-new">New best!</div>' : ''}<div class="fs-row">${tile('Wave', wave)}${tile('Kills', kills.toLocaleString())}${tile('Best', best.toLocaleString(), isBest ? 'gold' : '')}</div></div>`;
+  return `${title ? `<div class="fs-title">${title}</div>` : ''}<div class="fs"><div class="fs-top">Final score</div><div class="fs-big">${points.toLocaleString('en-US')}</div>${isBest ? '<div class="fs-new">New best!</div>' : ''}<div class="fs-row">${tile('Wave', wave)}${tile('Kills', kills.toLocaleString('en-US'))}${tile('Best', best.toLocaleString('en-US'), isBest ? 'gold' : '')}</div></div>`;
+}
+
+/** Shrink any number on the result card that is wider than the box it sits in, so a long score never spills over or touches the border. Call once the card is on screen. */
+export function fitNumbers(root) {
+  for (const n of root.querySelectorAll('.fs-big, .fs-tile .v')) {
+    n.style.fontSize = ''; n.style.width = 'max-content'; const box = n.parentElement; if (!box.clientWidth) { n.style.width = ''; continue; } const avail = box.clientWidth - (n.classList.contains('v') ? 20 : 24); let px = parseFloat(getComputedStyle(n).fontSize);
+    for (let i = 0; i < 40 && n.getBoundingClientRect().width > avail && px > 12; i++) { px -= 2; n.style.fontSize = px + 'px'; }
+    n.style.width = '';
+  }
 }
 
 export function createHud(camera) {
@@ -116,7 +125,7 @@ export function createHud(camera) {
     },
     banner(title, sub = '') { const b = el.banner; b.querySelector('b').textContent = title; b.querySelector('small').textContent = sub; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); },
     /** The game-over card: the screen edge goes red (the same red as a hit, but it stays) and two choices appear. */
-    showOver(result) { el.overStats.innerHTML = resultHtml(result); el.over.classList.add('show'); el.vig.classList.add('dead'); el.banner.classList.remove('show'); this.overSelect(0); },
+    showOver(result) { el.overStats.innerHTML = resultHtml(result); el.over.classList.add('show'); fitNumbers(el.overStats); el.vig.classList.add('dead'); el.banner.classList.remove('show'); this.overSelect(0); },
     hideOver() { el.over.classList.remove('show'); el.vig.classList.remove('dead'); },
     /** Highlight one of the two game-over choices (0 = Play again, 1 = Main menu). */
     overSelect(i) { el.opts.forEach((b, k) => { b.classList.toggle('sel', k === i); }); },

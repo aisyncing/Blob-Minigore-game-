@@ -41,7 +41,7 @@ import { Critter } from '../game/critters.js';
 import { PAGE, $ } from './page.js';
 import { createTurntable } from './turntable.js';
 import { createShotVisuals } from './shotViz.js';
-import { createHud, resultHtml } from './hud.js';
+import { createHud, resultHtml, fitNumbers } from './hud.js';
 import { createHaloView } from './spawnHalo.js';
 import { createCloverView } from './cloverView.js';
 import { createCrateView } from './crateView.js';
@@ -200,7 +200,7 @@ function endRun() {
   run.state = 'over'; run.overT = 0; overSel = 0; audio.sfx.over(); haptics.play('hurt');
   const pts = score.state.points, isBest = pts > run.best; if (isBest) { run.best = pts; try { localStorage.setItem(bestKey, String(pts)); } catch { /* ignore */ } }
   const result = { wave: Math.max(1, director.state.wave), kills: score.state.kills, points: pts, best: run.best, isBest };
-  $('#runBody').innerHTML = resultHtml({ ...result, title: 'Last run' }); $('#runLine').classList.add('has'); heroes[selected].root.visible = true;
+  $('#runBody').innerHTML = resultHtml({ ...result, title: 'Last run' }); $('#runLine').classList.add('has'); fitNumbers($('#runBody')); heroes[selected].root.visible = true;
   hud.showOver({ ...result, title: 'Game over' });
 }
 function hurtPlayer(c) {
@@ -509,7 +509,7 @@ function setMode(m) {
   arena.setVisible(m === 'play'); turntable.setVisible(m === 'compare'); shotViz.setVisible(m === 'play');
   heroes.forEach((h, k) => { h.setVisible(m === 'compare' || k === selected); h.reloadPrev = -1; });
   if (m === 'play') { resetPlayer(); turntable.release(); startRun(); }
-  if (m === 'compare') { tutorial.cancel(); clearCritters(); run.state = 'idle'; hud.hideOver(); setDummies(true); }
+  if (m === 'compare') { requestAnimationFrame(() => fitNumbers($('#runBody'))); tutorial.cancel(); clearCritters(); run.state = 'idle'; hud.hideOver(); setDummies(true); }
   document.body.classList.toggle('in-run', m === 'play');
   if (m === 'compare') $('#panel').classList.add('collapsed');            // the tuning panel only opens when asked for
   $('#bPlayNow').style.display = m === 'compare' ? 'block' : 'none'; hud.setVisible(false); halos.setVisible(m === 'play'); cloverView.setVisible(m === 'play'); crateView.setVisible(m === 'play');

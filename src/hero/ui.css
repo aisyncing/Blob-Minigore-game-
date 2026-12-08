@@ -47,15 +47,15 @@ button:focus-visible{outline:3px solid var(--yellow);outline-offset:5px}
 .fscard{background:radial-gradient(ellipse at 50% 0%,rgba(255,255,255,.4),transparent 70%),var(--cyan);border:5px solid #fff;border-radius:18px;box-shadow:0 0 0 3px var(--navy),0 9px 0 3px var(--navy),0 22px 34px rgba(0,0,0,.45);padding:16px 30px 16px;text-align:center;color:var(--navy)}
 .fs-title{font-family:var(--display);font-size:clamp(30px,5vw,44px);line-height:1;letter-spacing:.06em;text-transform:uppercase;color:#fff;-webkit-text-stroke:9px var(--navy);paint-order:stroke fill;text-shadow:0 4px 0 var(--navy);margin:0 0 12px}
 .fs-top{font-family:var(--deco);font-weight:700;font-size:14px;letter-spacing:.34em;text-transform:uppercase;color:var(--navy)}
-.fs-big{font-family:var(--display);font-size:clamp(56px,10vw,92px);line-height:1.15;letter-spacing:.02em;color:var(--yellow);-webkit-text-stroke:14px var(--navy);paint-order:stroke fill;text-shadow:0 6px 0 var(--navy);margin:16px 0 6px;font-variant-numeric:tabular-nums}
+.fs-big{font-family:var(--display);font-size:clamp(56px,10vw,92px);line-height:1.15;letter-spacing:.02em;color:var(--yellow);-webkit-text-stroke:9px var(--navy);paint-order:stroke fill;text-shadow:0 5px 0 var(--navy);margin:14px 0 6px;padding:0 .12em;white-space:nowrap;font-variant-numeric:tabular-nums}
 .fs-new{display:inline-block;font-family:var(--deco);font-weight:700;font-size:14px;letter-spacing:.2em;text-transform:uppercase;color:#fff;background:var(--fgpink);border:3px solid #fff;border-radius:6px;box-shadow:0 0 0 3px var(--navy);padding:3px 14px;transform:rotate(-3deg);margin:2px 0 6px}
 .fs-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:10px}
-.fs-tile{background:rgba(255,255,255,.4);border:3px solid #fff;border-radius:12px;padding:8px 10px 6px}
+.fs-tile{background:rgba(255,255,255,.4);border:3px solid #fff;border-radius:12px;padding:8px 6px 8px;min-width:0;overflow:hidden}
 .fs-tile small{display:block;font-family:var(--deco);font-weight:700;font-size:12px;letter-spacing:.28em;text-transform:uppercase;color:var(--navy);margin-bottom:9px}
-.fs-tile .v{display:block;font-family:var(--display);font-size:34px;line-height:1.05;color:#fff;-webkit-text-stroke:7px var(--navy);paint-order:stroke fill;text-shadow:0 3px 0 var(--navy);font-variant-numeric:tabular-nums}
+.fs-tile .v{display:block;font-family:var(--display);font-size:32px;line-height:1.15;color:#fff;-webkit-text-stroke:5px var(--navy);paint-order:stroke fill;text-shadow:0 3px 0 var(--navy);white-space:nowrap;padding:0 .1em;font-variant-numeric:tabular-nums}
 .fs-tile.gold .v{color:var(--yellow)}
 #runLine{padding:12px 24px 12px;top:max(54px,5.5%);text-align:center;min-width:min(520px,90vw)}
-#runLine .fs-title{font-size:26px;-webkit-text-stroke:7px var(--navy);margin-bottom:10px} #runLine .fs-big{font-size:clamp(44px,6vw,60px);-webkit-text-stroke:11px var(--navy)} #runLine .fs-tile .v{font-size:26px}
+#runLine .fs-title{font-size:26px;-webkit-text-stroke:7px var(--navy);margin-bottom:10px} #runLine .fs-big{font-size:clamp(44px,6vw,60px);-webkit-text-stroke:8px var(--navy)} #runLine .fs-tile .v{font-size:26px;-webkit-text-stroke:4px var(--navy)}
 
 /* ---------- game over ---------- */
 #over{background:rgba(40,6,40,.42)}

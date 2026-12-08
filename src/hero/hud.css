@@ -66,10 +66,10 @@ body:not(.in-run) #smgBar{display:none!important}
 #waveV::before{display:none}
 
 /* ---- right: the score (small, quiet: it is for the end of the run) ---- */
-#scoreBox{display:inline-flex;flex-direction:column;align-items:flex-end;padding:calc(var(--u)*.4) calc(var(--u)*1.6) calc(var(--u)*.3);gap:0;-webkit-text-stroke:0;text-shadow:none;margin:0;opacity:.92}
+#scoreBox{display:inline-flex;flex-direction:column;align-items:flex-end;padding:calc(var(--u)*.4) calc(var(--u)*1.8) calc(var(--u)*.2);gap:0;min-width:calc(var(--u)*9);-webkit-text-stroke:0;text-shadow:none;margin:0;opacity:.92}
 #scoreBox::before{display:none}
-#scoreBox small{font:700 calc(var(--u)*.95)/1.2 'Josefin Sans',sans-serif;letter-spacing:.28em;text-transform:uppercase;color:var(--red);opacity:1}
-#scoreV{font:400 calc(var(--u)*3)/1.05 'SF Fedora',Georgia,serif;color:var(--ink);-webkit-text-stroke:0;text-shadow:none;display:inline-block;transition:transform .12s;font-variant-numeric:tabular-nums}
+#scoreBox small{font:700 calc(var(--u)*.95)/1.4 'Josefin Sans',sans-serif;letter-spacing:.28em;text-transform:uppercase;color:var(--red);opacity:1}
+#scoreV{font:400 calc(var(--u)*3)/1.3 'SF Fedora',Georgia,serif;color:var(--ink);-webkit-text-stroke:0;text-shadow:none;display:inline-block;transition:transform .12s;font-variant-numeric:tabular-nums}
 #scoreBox.pop #scoreV{transform:scale(1.12)}
 #comboV{display:inline-block;font:700 calc(var(--u)*1.1)/1.2 'Josefin Sans',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--red);-webkit-text-stroke:0;text-shadow:none;border:calc(var(--u)*.2) solid var(--red);border-radius:calc(var(--u)*.3);padding:0 calc(var(--u)*.6);transform:rotate(-3deg);margin-top:calc(var(--u)*.3)} #comboV:empty{display:none}
 
