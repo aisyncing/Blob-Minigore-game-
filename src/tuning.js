@@ -23,7 +23,7 @@ export const DEFS = [
   { key: 'anim.lean',     page: 'hero', group: 'Body', label: 'Lean into motion',      min: 0,   max: 2,   step: 0.05, def: 1 },
   { key: 'anim.bob',      page: 'hero', group: 'Body', label: 'Step bob',              min: 0,   max: 2,   step: 0.05, def: 1 },
   { key: 'anim.stepLen',  page: 'hero', group: 'Body', label: 'Step length (units)',   min: 0.8, max: 2.4, step: 0.05, def: 1.3 },
-  { key: 'cam.dist',      page: 'hero', group: 'Camera', label: 'Distance (zoom)',     min: 9,   max: 56,  step: 0.5,  def: 30 },
+  { key: 'cam.dist',      page: 'hero', group: 'Camera', label: 'Distance (zoom)',     min: 9,   max: 56,  step: 0.5,  def: 24 },
   { key: 'cam.tilt',      page: 'hero', group: 'Camera', label: 'Tilt (degrees)',      min: 35,  max: 80,  step: 1,    def: 58 },
   { key: 'cam.follow',    page: 'hero', group: 'Camera', label: 'Follow speed',        min: 2,   max: 14,  step: 0.5,  def: 6 },
   { key: 'cam.velLead',   page: 'hero', group: 'Camera', label: 'Lead with movement',  min: 0,   max: 0.5, step: 0.01, def: 0.16 },

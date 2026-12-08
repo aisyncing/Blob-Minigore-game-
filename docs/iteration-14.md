@@ -86,3 +86,6 @@ The brass/parchment style (Dead in Vinland) was tried and rejected; the kit in s
 - Painted ground texture generated from the stage data. Dark, moody: ambient cut to 55%, warm campfire and gate lights, the hero's torch at 55 (void keeps 170).
 - Survival now starts here by default; `?stage=void`, `?stage=courtyard`, `?stage=range` still work. Props are simple primitives plus kit pieces (no new assets supplied for truck, tents, boat).
 - Tests: tests/ruins.test.mjs (336 unit tests pass).
+
+## Iteration 27 — Back to the original map
+- On the user's request the default survival stage is the original arena again (`range`, as before the courtyard) with the original camera distance (24; zoom keys/wheel kept). The courtyard, void and jungle ruins remain behind `?stage=courtyard`, `?stage=void`, `?stage=ruins`.
