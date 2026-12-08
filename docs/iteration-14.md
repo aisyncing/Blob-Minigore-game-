@@ -95,3 +95,7 @@ The brass/parchment style (Dead in Vinland) was tried and rejected; the kit in s
 
 ## Iteration 29 — Result numbers fit their boxes
 - Thinner outlines on the big score and tile numbers; numbers never wrap; `fitNumbers()` (hud.js) shrinks any number wider than its box (game over card, home "Last run" card); thousands separators fixed to commas (en-US); top-right score box spacing fixed so the label no longer touches the digits.
+
+## Iteration 31 — Sunlit meadow (from the user's Minigore reference screenshots)
+- New stage `meadow` (stages.js MEADOW_ROWS/MEADOW_ART, arena.js): painted ground (warm yellow-green, soft light pools, leaf-vein swirls, carved slab/spiral patches, stepping stones, edge shading), earth cliffs with grass caps round the edge and two grassy plateaus, teardrop trees with bare branches, cloud bushes, sunflowers, spiky grass tufts, a pond with lily pads and a wooden fence, a scarecrow, rocks and crates. Scene lights unchanged; the ground gets a mild emissive so it keeps its baked warmth. All props are primitive shapes (no copied game art). Survival default; `?stage=field|range|ruins|void|courtyard` still work.
+- Tests: tests/meadow.test.mjs.

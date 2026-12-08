@@ -46,7 +46,7 @@ export const COURTYARD_ROWS = [
   '******************BBBBBBBBBBBBBBBBBBBBBBBBBB****'
 ];
 
-const BOX_KIND = { '#': 'wall', B: 'block', S: 'stone', M: 'monument', F: 'fence', R: 'ruin', V: 'truck', H: 'tent', W: 'watch', g: 'log' };
+const BOX_KIND = { '#': 'wall', B: 'block', S: 'stone', M: 'monument', F: 'fence', R: 'ruin', V: 'truck', H: 'tent', W: 'watch', g: 'log', P: 'water', Q: 'scarecrow' };
 
 /** Parse a stage grid. Returns { layout, spawn, gates, pockets, size }. Throws on a ragged grid, a missing or doubled hero start, or an unknown character. */
 export function parseStage(rows, bounds = BOUNDS) {
@@ -145,12 +145,58 @@ export const RUINS_ART = {
   dummies: [[14, 9.2], [16.4, 6.6]], board: { x: 18.4, y: 6.2 },
 };
 
+/** The sunlit meadow (the user's Minigore reference screenshots): cliff walls round the edge, two grassy plateaus, a pond with a fence, a scarecrow, tree clusters. No gates: enemies come in from the edges.
+ *  P = pond (solid, nothing walks on water), Q = scarecrow. Flowers, bushes, grass tufts, lily pads and the painted ground detail are drawn only (cell-edge coordinates: (24, 16) is the middle). */
+export const MEADOW_ROWS = [
+  'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+  'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+  'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+  'BB..................T...........T.............BB',
+  'BB....T.......T.............T............T....BB',
+  'BB..................................BBBBB.....BB',
+  'BB...T............................BBBBBBBB....BB',
+  'BB.................................BBBBBBB....BB',
+  'BB........o..o.......................BBBB.....BB',
+  'BB.........o..................................BB',
+  'BB..T......................................T..BB',
+  'BB.....o......................c...............BB',
+  'BB...............c............................BB',
+  'BB..O.....................T.........T.........BB',
+  'BB............................................BB',
+  'BB......................@...................T.BB',
+  'BB.T..........................................BB',
+  'BB.............T..............................BB',
+  'BB............................................BB',
+  'BB...T......................F.............T...BB',
+  'BB......BBBBB...............F...PPPP..........BB',
+  'BB....BBBBBBBB..............F..PPPPPP.........BB',
+  'BB....BBBBBBBB......c.......F.PPPPPPPP........BB',
+  'BB.....BBBBBB...............F.PPPPPPPP.Q......BB',
+  'BB......BBBB................F..PPPPPP.........BB',
+  'BB.T........................F...PPPP........T.BB',
+  'BB............................................BB',
+  'BB...T..........T.............T.........T.....BB',
+  'BB....................T.......................BB',
+  'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+  'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+  'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB'
+];
+export const MEADOW = parseStage(MEADOW_ROWS);
+export const MEADOW_ART = {
+  sun: [[8, 14, 7, 2.6], [15, 16.5, 6, 2.2], [30, 12.5, 7, 2.6], [24, 26, 8, 3.6], [40, 15, 5, 2.4], [16, 7, 5, 2.2], [27, 5.5, 6, 2.5]],
+  bushes: [[5, 8, 5, 2.2], [12, 5, 4, 2.0], [7, 17.5, 4, 1.8], [18, 19.5, 4, 1.8], [24, 4, 5, 3.0], [31, 8.5, 4, 2.0], [43, 7, 4, 1.8], [42, 22, 4, 2.0], [27, 23, 3, 1.5], [14, 27, 5, 2.2], [37, 27, 4, 2.0], [4, 22, 3, 1.5]],
+  tufts: [[9.5, 18, 10, 1.6], [34.5, 16.5, 9, 1.5], [22, 8, 8, 1.4], [27, 20, 7, 1.4], [44, 12, 7, 1.4], [14, 24.5, 8, 1.6]],
+  pond: { x: 34, y: 23, rx: 4.6, ry: 3.3 }, pads: [[33.2, 22.5], [35.6, 24], [32.6, 24.6], [36.4, 22.2]],
+  slabs: { x: 29, y: 12, w: 9, h: 6 },
+};
+
 /** Every stage the game can load. `range` is the old test arena with its training range (the practice mode); it has no gates. */
 /** The void: nothing but a huge black floor (the user's call: no level art, no props, no gates; the game itself is unchanged). Critters use the open-arena spawn patterns. */
 export const VOID_BOUNDS = { minX: -45, maxX: 45, minY: -45, maxY: 45 };
 export const STAGES = {
   field: { name: 'Open field', layout: { posts: [], pillars: [], rocks: [], walls: [], crates: [], trees: [], lamps: [] }, spawn: RANGE_SPAWN, gates: [], pockets: [], theme: 'field' },
   void: { name: 'Void', layout: { posts: [], pillars: [], rocks: [], walls: [], crates: [], trees: [], lamps: [] }, spawn: { x: 0, y: 0 }, gates: [], pockets: [], bounds: VOID_BOUNDS, theme: 'void' },
+  meadow: { name: 'Sunlit meadow', layout: MEADOW.layout, spawn: MEADOW.spawn, gates: [], pockets: [], theme: 'meadow', art: MEADOW_ART },
   ruins: { name: 'Jungle ruins', layout: RUINS.layout, spawn: RUINS.spawn, gates: RUINS.gates, pockets: RUINS.pockets, theme: 'ruins', art: RUINS_ART },
   courtyard: { name: 'Courtyard', layout: COURTYARD.layout, spawn: COURTYARD.spawn, gates: COURTYARD.gates, pockets: COURTYARD.pockets, theme: 'courtyard' },
   range: { name: 'Practice range', layout: LAYOUT, spawn: RANGE_SPAWN, gates: [], pockets: [], theme: 'range' },

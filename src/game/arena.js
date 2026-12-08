@@ -24,7 +24,7 @@ export function createArena(stage, stages = STAGES) {
   const { scene } = stage;
   const group = new THREE.Group(); scene.add(group);
   const world = { bounds: BOUNDS, circles: [], boxes: [], pockets: [] };       // one object for the whole session: setStage fills it in, so everything holding a reference sees the current stage
-  const rangeGroup = new THREE.Group(), yardGroup = new THREE.Group(), voidGroup = new THREE.Group(), fieldGroup = new THREE.Group(), ruinsGroup = new THREE.Group(); group.add(rangeGroup, yardGroup, voidGroup, ruinsGroup, fieldGroup);
+  const rangeGroup = new THREE.Group(), yardGroup = new THREE.Group(), voidGroup = new THREE.Group(), fieldGroup = new THREE.Group(), ruinsGroup = new THREE.Group(), meadowGroup = new THREE.Group(); group.add(meadowGroup, rangeGroup, yardGroup, voidGroup, ruinsGroup, fieldGroup);
   { const floor = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), toon('#08080a')); floor.receiveShadow = false; floor.rotation.x = -Math.PI / 2; voidGroup.add(floor); }      // the void: a near-black floor, nothing else (just dark enough for the torch's pool of light to show)
   let cur = rangeGroup;                                                       // the group the add* helpers below put things in
   const B = BOUNDS, W = B.maxX - B.minX, H = B.maxY - B.minY;
@@ -301,6 +301,68 @@ export function createArena(stage, stages = STAGES) {
     ruinsFires = fires; }
   cur = yardGroup;
 
+  /* ---------- the sunlit meadow (stages.js MEADOW): a painted ground, earth cliffs with grass tops, teardrop trees, cloud bushes, sunflowers, a pond with lily pads, a fence and a scarecrow ---------- */
+  cur = meadowGroup;
+  { const M = stages.meadow, art = M.art, MG = meadowGroup, wk = k => M.layout.walls.filter(w => w.kind === k), gx = c => c - W / 2, gy = r => r - H / 2, S = 32;
+    const ground = paintCanvas(1536, 1024, (g, w, h) => {
+      g.fillStyle = '#a2c23a'; g.fillRect(0, 0, w, h);
+      const pool = (x, y, r, col, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, col.replace('A', a)); gr.addColorStop(1, col.replace('A', 0)); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); };
+      for (const [x, y, r] of [[420, 330, 300], [1050, 260, 260], [760, 600, 340], [1200, 720, 280], [300, 760, 240], [880, 880, 260]]) pool(x, y, r, 'rgba(236,244,120,A)', 0.6);
+      for (const [x, y, r] of [[160, 200, 220], [1380, 150, 220], [600, 900, 200], [1300, 520, 200], [480, 520, 160]]) pool(x, y, r, 'rgba(60,98,34,A)', 0.42);
+      g.lineCap = 'round';
+      for (let i = 0; i < 26; i++) { const x0 = R2(0, w), y0 = R2(0, h), a = R2(0, 6.28), L = R2(160, 420), cx = x0 + Math.cos(a + 1) * L * 0.6, cy = y0 + Math.sin(a + 1) * L * 0.6, x1 = x0 + Math.cos(a) * L, y1 = y0 + Math.sin(a) * L, lw = R2(14, 38);
+        g.strokeStyle = 'rgba(62,96,34,.38)'; g.lineWidth = lw; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(cx, cy, x1, y1); g.stroke();
+        g.strokeStyle = 'rgba(190,210,96,.30)'; g.lineWidth = lw * 0.35; g.beginPath(); g.moveTo(x0 - 6, y0 - 6); g.quadraticCurveTo(cx - 6, cy - 6, x1 - 6, y1 - 6); g.stroke(); }
+      { const s = art.slabs, x0 = s.x * S, y0 = s.y * S, ws = s.w * S, hs = s.h * S; g.save(); g.translate(x0 + ws / 2, y0 + hs / 2); g.rotate(-0.25); g.translate(-ws / 2, -hs / 2);
+        for (let yy = 0; yy < hs; yy += 56) for (let xx = (yy / 56 % 2) * 30; xx < ws; xx += 92) { const rw = R2(66, 86), rh = R2(40, 50); g.fillStyle = ['rgba(182,200,86,.55)', 'rgba(160,184,74,.55)', 'rgba(198,214,104,.5)'][(xx + yy) % 3 | 0]; g.strokeStyle = 'rgba(70,98,30,.55)'; g.lineWidth = 4; g.beginPath(); g.roundRect(xx, yy, rw, rh, 12); g.fill(); g.stroke(); }
+        g.strokeStyle = 'rgba(60,88,28,.6)'; g.lineWidth = 5; for (const [sx, sy] of [[ws * 0.3, hs * 0.4], [ws * 0.65, hs * 0.55]]) { g.beginPath(); let r = 4; g.moveTo(sx, sy); for (let k = 0; k < 14; k++) { const a = k * 0.9; g.lineTo(sx + Math.cos(a) * r, sy + Math.sin(a) * r); r += 2.6; } g.stroke(); }
+        g.restore(); }
+      for (const [x, y] of [[20, 16.6], [21.5, 17.4], [23.2, 17.2], [14, 21], [15.5, 21.6], [13, 12]]) { g.fillStyle = 'rgba(120,128,112,.85)'; g.strokeStyle = 'rgba(52,60,48,.8)'; g.lineWidth = 3; g.beginPath(); g.ellipse(x * S, y * S, R2(26, 34), R2(16, 22), R2(-0.4, 0.4), 0, 7); g.fill(); g.stroke(); }
+      { const p = art.pond; for (const [k, c] of [[1.35, 'rgba(70,56,36,.55)'], [1.18, 'rgba(120,96,60,.7)']]) { g.fillStyle = c; g.beginPath(); g.ellipse(p.x * S, p.y * S, p.rx * S * k, p.ry * S * k, 0, 0, 7); g.fill(); } }
+      g.save(); g.filter = 'blur(10px)'; g.fillStyle = 'rgba(20,34,16,.6)'; for (const b of wk('block')) { if (b.hw > 5) continue; g.fillRect((b.x - b.hw + W / 2 - 0.5) * S, (b.y - b.hh + H / 2) * S, (b.hw * 2 + 1) * S, (b.hh * 2 + 1.2) * S); } g.restore();
+      g.lineWidth = 2.5; g.globalAlpha = 0.5; for (let i = 0; i < 1500; i++) { g.strokeStyle = i % 3 ? '#4d7524' : '#b6cf5e'; const x = R2(0, w), y = R2(0, h); g.beginPath(); g.moveTo(x, y); g.lineTo(x + R2(-3, 3), y - R2(5, 11)); g.stroke(); } g.globalAlpha = 1;
+      const v = g.createRadialGradient(w / 2, h / 2, h * 0.32, w / 2, h / 2, w * 0.62); v.addColorStop(0, 'rgba(24,46,20,0)'); v.addColorStop(1, 'rgba(24,46,20,.6)'); g.fillStyle = v; g.fillRect(0, 0, w, h);
+    });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), toon('#ffffff', { map: ground, emissive: new THREE.Color('#5a5a5a'), emissiveMap: ground })); floor.rotation.x = -Math.PI / 2; floor.position.y = 0.01; floor.receiveShadow = true; MG.add(floor);
+    const earth = toon('#6a4a2c'), earthDark = toon('#4e3520'), grassCap = toon('#5f9a38'), add = (geo, mat, x, y, z, o = {}) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (o.ry) m.rotation.y = o.ry; if (o.rx) m.rotation.x = o.rx; if (o.rz) m.rotation.z = o.rz; if (o.sc) m.scale.set(...o.sc); m.castShadow = o.cast !== false; m.receiveShadow = true; MG.add(m); return m; };
+    const box = (w, h, d) => new THREE.BoxGeometry(w, h, d), cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, n);
+    // cliffs: earth sides with a grass cap that overhangs a little; the edge ones are taller
+    for (const w of wk('block')) { const tall = w.hw > 5; add(new RoundedBoxGeometry(w.hw * 2, tall ? 1.6 : 1.1, w.hh * 2, 2, 0.15), earth, w.x, tall ? 0.8 : 0.55, w.y); add(new RoundedBoxGeometry(w.hw * 2 - 0.1, 0.3, w.hh * 2 - 0.1, 2, 0.12), earthDark, w.x, tall ? 0.15 : 0.15, w.y).castShadow = false; add(new RoundedBoxGeometry(w.hw * 2 + 0.3, 0.32, w.hh * 2 + 0.3, 2, 0.16), grassCap, w.x, tall ? 1.66 : 1.16, w.y); }
+    // the pond: water, a lighter rim, lily pads with flowers
+    { const p = art.pond, X = gx(p.x), Y = gy(p.y); const water = new THREE.Mesh(new THREE.CircleGeometry(1, 36), toon('#74aeb8')); water.scale.set(p.rx, p.ry, 1); water.rotation.x = -Math.PI / 2; water.position.set(X, 0.06, Y); water.receiveShadow = true; MG.add(water);
+      const rim = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 36), toon('#b7d6d8')); rim.scale.set(p.rx, p.ry, 1); rim.rotation.x = -Math.PI / 2; rim.position.set(X, 0.075, Y); MG.add(rim);
+      for (const [a, b] of art.pads) { const x = gx(a), y = gy(b); add(cyl(0.5, 0.5, 0.04, 14), toon('#5aa23c'), x, 0.1, y, { cast: false }); if ((a * 3 | 0) % 2) { add(new THREE.SphereGeometry(0.13, 8, 6), toon('#ffffff'), x + 0.1, 0.2, y); add(new THREE.SphereGeometry(0.06, 6, 5), toon('#f4c20d'), x + 0.1, 0.3, y); } } }
+    // the fence: light wooden posts and two rails
+    for (const w of wk('fence')) { const alongX = w.hw >= w.hh, n = Math.round((alongX ? w.hw : w.hh) * 2), wood = toon('#c9a566');
+      for (let i = 0; i <= n; i++) { const t = -n / 2 + i; add(box(0.16, 1.15, 0.16), wood, w.x + (alongX ? t : 0), 0.57, w.y + (alongX ? 0 : t), { ry: R2(-0.2, 0.2) }); }
+      for (const h of [0.5, 0.95]) add(box(alongX ? n : 0.1, 0.1, alongX ? 0.1 : n), wood, w.x, h, w.y); }
+    // the scarecrow: a post, an arm, a body and a big floppy straw hat
+    for (const w of wk('scarecrow')) { const x = w.x, y = w.y; add(cyl(0.08, 0.1, 2.0), toon('#7a5a38'), x, 1.0, y); add(box(1.6, 0.12, 0.12), toon('#7a5a38'), x, 1.55, y); add(box(0.7, 0.8, 0.45), toon('#8a6a3a'), x, 1.25, y); add(new THREE.SphereGeometry(0.28, 10, 8), toon('#e6cf9c'), x, 1.95, y); add(new THREE.ConeGeometry(0.75, 0.45, 12), toon('#d8bb7e'), x, 2.35, y); add(cyl(0.9, 0.9, 0.06, 14), toon('#d8bb7e'), x, 2.14, y); }
+    // teardrop trees: a pale green blob on a short trunk, dark bare branches drawn over it
+    const treeCols = ['#9ccf86', '#8fc98e', '#a6d38a', '#86c28a'], dark = toon('#2f3a2e');
+    function teardrop(x, y, k = 1, dim = 0) { const c = dim ? ['#4f8a5e', '#467d58', '#58945f'][(Math.random() * 3) | 0] : treeCols[(Math.random() * 4) | 0], h = R2(2.6, 3.4) * k; add(cyl(0.12 * k, 0.17 * k, 0.8 * k), dark, x, 0.4 * k, y);
+      const body = add(new THREE.SphereGeometry(1, 14, 12), toon(c), x, 0.7 * k + h * 0.5, y, { sc: [0.78 * k, h * 0.5, 0.78 * k] });
+      for (const [dx, a] of [[-0.15, 0.3], [0.2, -0.35], [0, 0.0]]) { const len = h * 0.6, br = add(cyl(0.035 * k, 0.05 * k, len, 5), dark, x + dx * k, 0.7 * k + h * 0.45, y + 0.62 * k, { rz: a, rx: 0.12, cast: false }); br.position.y += 0.1; }
+      for (const s of [-1, 1]) { const br = add(cyl(0.03 * k, 0.04 * k, h * 0.3, 5), dark, x + s * 0.25 * k, 0.7 * k + h * 0.62, y + 0.6 * k, { rz: s * 0.8, rx: 0.12, cast: false }); br.position.y += 0.1; } return body; }
+    M.layout.trees.forEach(([x, y]) => teardrop(x, y, 1));
+    // cloud bushes: three flattened scoops stacked, dark green
+    function cloud(x, y, s) { const cols = ['#2d5a30', '#3a6b3a', '#4a7d42']; for (let i = 0; i < 3; i++) add(new THREE.SphereGeometry(1, 10, 6), toon(cols[i]), x + R2(-0.08, 0.08), 0.16 + i * 0.2 * s, y + (i - 1) * 0.05, { sc: [(1.25 - i * 0.28) * s, 0.3 * s, (0.85 - i * 0.18) * s], cast: false }); }
+    for (const [a, b, n, r] of art.bushes) for (let i = 0; i < n; i++) { const ang = R2(0, 6.28), d = Math.sqrt(Math.random()) * r; cloud(gx(a) + Math.cos(ang) * d, gy(b) + Math.sin(ang) * d * 0.8, R2(0.75, 1.3)); }
+    // sunflowers (instanced stems, petals and centres), pale spiky grass tufts (instanced cones)
+    { const spots = []; for (const [a, b, n, r] of art.sun) for (let i = 0; i < n; i++) { const ang = R2(0, 6.28), d = Math.sqrt(Math.random()) * r; spots.push([gx(a) + Math.cos(ang) * d, gy(b) + Math.sin(ang) * d * 0.8, R2(0.85, 1.2)]); }
+      const stems = new THREE.InstancedMesh(cyl(0.03, 0.04, 1, 5), toon('#3f7a2a'), spots.length), pet = new THREE.InstancedMesh(cyl(0.36, 0.36, 0.05, 12), toon('#f7c21b'), spots.length), cen = new THREE.InstancedMesh(cyl(0.21, 0.21, 0.09, 12), toon('#c43c1a'), spots.length);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.75, 0, 0)), q0 = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3();
+      spots.forEach(([x, y, k], i) => { m4.compose(p.set(x, 0.45 * k, y), q0, sc.set(1, 0.9 * k, 1)); stems.setMatrixAt(i, m4); m4.compose(p.set(x, 0.95 * k, y + 0.05), q, sc.set(k, 1, k)); pet.setMatrixAt(i, m4); m4.compose(p.set(x, 0.99 * k, y + 0.09), q, sc.set(k, 1, k)); cen.setMatrixAt(i, m4); });
+      stems.castShadow = pet.castShadow = true; MG.add(stems, pet, cen);
+      const cones = []; for (const [a, b, n, r] of art.tufts) for (let i = 0; i < n; i++) { const ang = R2(0, 6.28), d = Math.sqrt(Math.random()) * r, tx = gx(a) + Math.cos(ang) * d, ty = gy(b) + Math.sin(ang) * d * 0.8; for (let k = 0; k < 9; k++) cones.push([tx, ty, R2(0, 6.28), R2(0.35, 0.8), R2(0.5, 1.1)]); }
+      const tf = new THREE.InstancedMesh(new THREE.ConeGeometry(0.07, 1, 4), toon('#cdd877'), cones.length), e = new THREE.Euler(); cones.forEach(([x, y, a, lean, hh], i) => { e.set(Math.sin(a) * lean, 0, Math.cos(a) * lean); m4.compose(p.set(x, 0.45 * hh, y), new THREE.Quaternion().setFromEuler(e), sc.set(1, hh, 1)); tf.setMatrixAt(i, m4); }); MG.add(tf); }
+    M.layout.rocks.forEach(r => addRock(r.x, r.y, r.s)); M.layout.crates.forEach(c => addCrate(c.x, c.y, c.s));
+    // trees all round outside the cliffs
+    for (const off of [1.2, 3.4]) { for (let t = B.minX - off; t <= B.maxX + off; t += 2.6) { teardrop(t + R2(-0.5, 0.5), B.minY - off - R2(0, 0.6), 1.5, 1); teardrop(t + R2(-0.5, 0.5), B.maxY + off + 0.6, 0.55, 1); }
+      for (let t = B.minY; t <= B.maxY; t += 2.6) { teardrop(B.minX - off - R2(0, 0.6), t + R2(-0.5, 0.5), 1.3, 1); teardrop(B.maxX + off + R2(0, 0.6), t + R2(-0.5, 0.5), 1.3, 1); } }
+  }
+  cur = yardGroup;
+
   /* ---------- debug: collider outlines (one set per stage) and switching stages ---------- */
   const debug = new THREE.Group(); debug.visible = false; group.add(debug);
   const lineMat = new THREE.LineBasicMaterial({ color: '#ffd23f' }), pocketMat = new THREE.LineBasicMaterial({ color: '#5ad1ff' });
@@ -318,7 +380,7 @@ export function createArena(stage, stages = STAGES) {
   function setStage(name) {
     const b = built[name]; if (!b) throw new Error(`unknown stage "${name}"`);
     Object.assign(world, b.world); world.bounds = b.world.bounds; state.name = name; state.stage = b.stage; state.spawn = b.stage.spawn;
-    rangeGroup.visible = name === 'range'; yardGroup.visible = name === 'courtyard'; voidGroup.visible = name === 'void'; ruinsGroup.visible = name === 'ruins'; fieldGroup.visible = name === 'field'; outer.visible = name !== 'void';
+    rangeGroup.visible = name === 'range'; yardGroup.visible = name === 'courtyard'; voidGroup.visible = name === 'void'; ruinsGroup.visible = name === 'ruins'; fieldGroup.visible = name === 'field'; meadowGroup.visible = name === 'meadow'; outer.visible = name !== 'void';
     for (const l of scene.children) if (l.isHemisphereLight || l.isDirectionalLight) { l.visible = name !== 'void'; l.userData.i0 ??= l.intensity; l.intensity = l.userData.i0 * (name === 'ruins' ? 0.55 : 1); }      // the void has no light but the hero's torch
     scene.background = new THREE.Color(name === 'void' ? '#000000' : '#0c1512'); scene.fog.color.set(name === 'void' ? '#000000' : '#0e1a17');
     for (const [k, v] of Object.entries(built)) v.debug.visible = k === name;
