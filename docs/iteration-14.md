@@ -76,3 +76,7 @@ The brass/parchment style (Dead in Vinland) was tried and rejected; the kit in s
 - User's call: remove all level art. Survival now runs on the `void` stage (src/game/stages.js): a 90 x 90 m world with nothing in it but a black, unlit floor (no walls, props, gates, lamps, textures, torches). Spawning uses the open-arena patterns (zones, ring, line...). The courtyard and its kit are still in the code, `?stage=courtyard`; the practice range is unchanged.
 - Camera default distance 24 -> 30 (zoom: mouse wheel, - / +, or the Distance slider, now 9 to 56).
 - The spawner reads `world.bounds` live, since the bounds change with the stage.
+
+## Iteration 25 — Black floor, one light: the hero's torch
+- The void stage now has no lights except a **torch** the hero holds on the side opposite the gun (`src/hero/torch.js`). Handle mesh from the user-supplied `torch.fbx` (credit: supplied by user), converted once to `src/assets/torch.json` (668 tris, non-indexed); the flame is small emissive cubes; one flickering warm point light.
+- Torch is on only in the void run; off in range/courtyard/compare. It is attached to the torso (turns with aim), not solved to a hand bone.

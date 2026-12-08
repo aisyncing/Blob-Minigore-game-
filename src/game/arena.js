@@ -25,7 +25,7 @@ export function createArena(stage, stages = STAGES) {
   const group = new THREE.Group(); scene.add(group);
   const world = { bounds: BOUNDS, circles: [], boxes: [], pockets: [] };       // one object for the whole session: setStage fills it in, so everything holding a reference sees the current stage
   const rangeGroup = new THREE.Group(), yardGroup = new THREE.Group(), voidGroup = new THREE.Group(); group.add(rangeGroup, yardGroup, voidGroup);
-  { const floor = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshBasicMaterial({ color: '#000000' })); floor.rotation.x = -Math.PI / 2; voidGroup.add(floor); }      // the void: a black floor, nothing else (unlit, so no lights touch it)
+  { const floor = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), toon('#08080a')); floor.receiveShadow = false; floor.rotation.x = -Math.PI / 2; voidGroup.add(floor); }      // the void: a near-black floor, nothing else (just dark enough for the torch's pool of light to show)
   let cur = rangeGroup;                                                       // the group the add* helpers below put things in
   const B = BOUNDS, W = B.maxX - B.minX, H = B.maxY - B.minY;
 
@@ -233,6 +233,7 @@ export function createArena(stage, stages = STAGES) {
     const b = built[name]; if (!b) throw new Error(`unknown stage "${name}"`);
     Object.assign(world, b.world); world.bounds = b.world.bounds; state.name = name; state.stage = b.stage; state.spawn = b.stage.spawn;
     rangeGroup.visible = name === 'range'; yardGroup.visible = name === 'courtyard'; voidGroup.visible = name === 'void'; outer.visible = name !== 'void';
+    for (const l of scene.children) if (l.isHemisphereLight || l.isDirectionalLight) l.visible = name !== 'void';      // the void has no light but the hero's torch
     scene.background = new THREE.Color(name === 'void' ? '#000000' : '#0c1512'); scene.fog.color.set(name === 'void' ? '#000000' : '#0e1a17');
     for (const [k, v] of Object.entries(built)) v.debug.visible = k === name;
   }
