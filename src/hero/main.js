@@ -31,7 +31,7 @@ import { createInput } from '../input/source.js';
 import { createMenuNav, menuCommands } from '../input/menu.js';
 import { createHaptics } from '../input/haptics.js';
 import { createDualSense } from '../input/dualsense.js';
-import { tuning } from '../tuning.js';
+import { tuning, DEFS } from '../tuning.js';
 import { DESIGNS } from './designs.js';
 import { Hero } from './hero.js';
 import { loadRig } from './rigAsset.js';
@@ -515,7 +515,7 @@ function setMode(m) {
   $('#bPlayNow').style.display = m === 'compare' ? 'block' : 'none'; hud.setVisible(false); halos.setVisible(m === 'play'); cloverView.setVisible(m === 'play'); crateView.setVisible(m === 'play');
   document.body.classList.toggle('mode-compare', m === 'compare');
   $('#hint').innerHTML = m === 'compare' ? ''
-    : '<b>WASD</b> move, mouse aims, <b>click</b> fires, <b>R</b> reloads, <b>C</b> compare, <b>1</b><b>2</b><b>3</b> switch design. The training range is in the north-west corner.<br>Controller: sticks move and aim, <b>RT</b> fires, <b>X</b> reloads, <b>B</b> back to the designs.';
+    : '<b>WASD</b> move, mouse aims, <b>click</b> fires, <b>R</b> reloads, <b>C</b> compare, <b>1</b><b>2</b><b>3</b> switch design, <b>-</b> / <b>+</b> or the mouse wheel zoom the camera.<br>Controller: sticks move and aim, <b>RT</b> fires, <b>X</b> reloads, <b>B</b> back to the designs.';
 }
 $('#bPractice').onclick = () => { run.mode = run.mode === 'run' ? 'practice' : 'run'; if (mode === 'play') startRun(); else { $('#bPractice').textContent = run.mode === 'run' ? 'Practice range' : 'Back to survival'; } };
 $('#bRetry').onclick = () => { if (run.overT > RUN.retryClickAfter) overGo(0); };
@@ -524,8 +524,13 @@ $('#bRetry').onmouseenter = () => overPick(0); $('#bMenu').onmouseenter = () => 
 $('#bMode').onclick = () => setMode(mode === 'compare' ? 'play' : 'compare');
 $('#bPlayNow').onclick = () => setMode('play');
 const setupUp = () => !$('#focus').classList.contains('off');
+/** Camera zoom: mouse wheel, or - and + on the keyboard (also the Distance slider in the settings panel). Saved with the other settings. */
+const zoomBy = d => { const def = DEFS.find(q => q.key === 'cam.dist'); tuning.set('cam.dist', Math.max(def.min, Math.min(def.max, Math.round((tuning.get('cam.dist') + d) * 2) / 2))); };
+canvas.addEventListener('wheel', e => { if (mode !== 'play' || setupUp()) return; e.preventDefault(); zoomBy(e.deltaY > 0 ? 1.5 : -1.5); }, { passive: false });
 addEventListener('keydown', e => {
-  if (e.repeat) return; audio.unlock();
+  if (e.repeat && e.code !== 'Minus' && e.code !== 'Equal') return; audio.unlock();
+  if (mode === 'play' && !setupUp() && (e.code === 'Minus' || e.code === 'NumpadSubtract')) { zoomBy(1); return; }
+  if (mode === 'play' && !setupUp() && (e.code === 'Equal' || e.code === 'NumpadAdd')) { zoomBy(-1); return; }
   if (setupUp()) { if (e.code === 'Enter' && !e.target.closest?.('button,input,select,summary')) startFocus(); return; }    // the setup screen is left on purpose: Start, A, or Enter
   if (mode === 'play' && run.state === 'over') {                 // the game-over card: arrows choose, Enter selects
     if (e.code === 'ArrowLeft' || e.code === 'ArrowUp') overPick(0); else if (e.code === 'ArrowRight' || e.code === 'ArrowDown' || e.code === 'Tab') { overPick(1); e.preventDefault(); }
