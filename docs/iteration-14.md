@@ -99,3 +99,8 @@ The brass/parchment style (Dead in Vinland) was tried and rejected; the kit in s
 ## Iteration 31 — Sunlit meadow (from the user's Minigore reference screenshots)
 - New stage `meadow` (stages.js MEADOW_ROWS/MEADOW_ART, arena.js): painted ground (warm yellow-green, soft light pools, leaf-vein swirls, carved slab/spiral patches, stepping stones, edge shading), earth cliffs with grass caps round the edge and two grassy plateaus, teardrop trees with bare branches, cloud bushes, sunflowers, spiky grass tufts, a pond with lily pads and a wooden fence, a scarecrow, rocks and crates. Scene lights unchanged; the ground gets a mild emissive so it keeps its baked warmth. All props are primitive shapes (no copied game art). Survival default; `?stage=field|range|ruins|void|courtyard` still work.
 - Tests: tests/meadow.test.mjs.
+
+## Iteration 32 — Life in the meadow
+- Trees, shrubs and grass are now the user's Low Poly Nature Pack (`tools/extract-nature.py` -> `src/assets/nature.json`, 21 vertex-coloured pieces: oak, sakura and spruce trees, azalea/boxwood/juniper shrubs, meadow/dry grass). Their upper parts sway in a vertex-shader wind (`windMat` in arena.js; slow lean plus quick leaf shiver, phase by position, trunks and roots stay still).
+- Wooden crate props break: each pellet hit shakes it, 7 hits (or any grenade blast in range) smash it, its collider goes, nav is rebuilt (`nav.rebuild()`), splinters fly, and 30% of the time it leaves a heart (`src/game/pickups.js`, `src/hero/pickupView.js`) that heals one when walked over while hurt (stays 25 s). A new run restores every crate.
+- Tests: tests/pickups.test.mjs, tests/browser/crates-break.mjs.

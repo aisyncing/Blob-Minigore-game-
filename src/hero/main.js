@@ -51,6 +51,8 @@ import { createLoadout, weaponStats } from '../game/loadout.js';
 import { GrenadeSim, blastDamage } from '../game/grenades.js';
 import { createGrenadeView } from './grenadeView.js';
 import { createCrates } from '../game/crates.js';
+import { createPickups } from '../game/pickups.js';
+import { createPickupView } from './pickupView.js';
 import { createCamp } from '../game/camp.js';
 import { deathStyle, KILLERS, KILLER_NAMES } from '../game/deathStyle.js';
 let DEATH_STYLES = __DEATH_STYLES__;          // true only in the death-lab build until the per-enemy, per-weapon deaths are approved
@@ -78,7 +80,7 @@ const halos = createHaloView(stage.scene, spawner);                   // the hal
 const rig = await loadRig();                                  // arms authored in Blender, plus the machine gun, shotgun and launcher models
 const heroes = DESIGNS.map(d => new Hero(d, stage, fx, rig));
 const clovers = createClovers(), beastMode = createBeast(), cloverView = createCloverView(stage.scene);   // Iteration 6: dropped clovers, the meter and beast mode (src/game/clovers.js)
-const loadout = createLoadout(), crates = createCrates(), crateView = createCrateView(stage.scene, rig), pulseState = {};   // the crate weapons in hand, airdrops, the root pulse's timer
+const pickups = createPickups(), pickupView = createPickupView(stage.scene), loadout = createLoadout(), crates = createCrates(), crateView = createCrateView(stage.scene, rig), pulseState = {};   // the crate weapons in hand, airdrops, the root pulse's timer
 const camp = createCamp(); let campRing = 0; const autoGate = createAutoGate(RULES.aim.auto);          // standing still is punished (src/game/camp.js); the gate: Auto-aim is only on while you move
 const flame = createFlame(stage.scene, stage.camera);          // the realistic flamethrower (docs/flamethrower-research.md, option D)
 const grenades = new GrenadeSim(), grenadeView = createGrenadeView(stage.scene);
@@ -186,7 +188,7 @@ function setDummies(on) { for (const t of dummies) { t.alive = on; t.hp = t.maxH
 function resetPlayer() { player.x = arena.spawn.x; player.y = arena.spawn.y; player.v.x = player.v.y = 0; player.kb.x = player.kb.y = 0; player.speed = 0; gun.reset(); pellets.clear(); }
 function startRun() {
   pendingNote = ''; showStage(run.mode === 'run' ? (['ruins', 'void', 'courtyard', 'range', 'field'].find(n => new RegExp('[?&]stage=' + n).test(location.search)) || 'meadow') : 'range');       // survival is played in the walled courtyard, practice on the open training range (survival defaults to the empty black void; ?stage=range keeps it on the range, which the old mechanics tests rely on, and ?stage=courtyard loads the walled courtyard)
-  beastMode.reset(); clovers.reset(); cloverView.clear(); loadout.reset(); camp.reset(); flame.clear(); grenades.clear(); grenadeView.clear(); crates.reset(); crateView.clear(); director.setSurge(false); wasBeast = false;
+  beastMode.reset(); clovers.reset(); cloverView.clear(); loadout.reset(); camp.reset(); flame.clear(); grenades.clear(); grenadeView.clear(); crates.reset(); crateView.clear(); arena.resetCrates(); pickups.reset(); pickupView.clear(); navs[arena.stageName]?.rebuild(); director.setSurge(false); wasBeast = false;
   clearCritters(); spawner.halos.length = 0; director.reset(); health.reset(); score.reset(); run.state = run.mode === 'run' ? 'playing' : 'idle'; run.overT = 0; run.time = 0; hud.reset();
   resetPlayer(); pauseT = 0;
   tutorial.cancel(); if (run.mode === 'run' && !tutorialOff) tutorial.begin();      // a run that is still in the lesson starts it over; a finished lesson stays finished
@@ -329,6 +331,7 @@ function grenadeBlast(g) {                                    // a grenade came 
   fx.ring(g.x, g.y, g.radius, '#ffb347', 0.5); fx.ring(g.x, g.y, g.radius * 0.6, '#fff2c4', 0.3); fx.sheet('explosion', g.x, 1.2, g.y, g.radius * 2.2, 0.6);
   for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, sp = R2(3, 9); fx.emit(g.x, 0.5, g.y, Math.cos(a) * sp, R2(1, 6), Math.sin(a) * sp, R2(0.4, 0.8), R2(0.08, 0.18), i % 3 ? '#ffb347' : '#6b5a48', { g: 12, op: 1 }); }
   camera.shake(0.45 * clamp(1 - Math.hypot(g.x - player.x, g.y - player.y) / 20, 0.3, 1)); audio.sfx.boom(); haptics.play('hurt');
+  for (const c of arena.blastCrates(g.x, g.y, g.radius)) crateBroken(c);
   for (const t of targets.slice()) {
     if (!t.alive) continue; const dx = t.x - g.x, dy = t.y - g.y, d = Math.hypot(dx, dy) || 1, amount = blastDamage(d, g.radius, g.damage, t.r || 0); if (amount <= 0) continue;
     hurtTarget(t, t.kind === 'critter' ? t.hp + 1 : amount, dx / d, dy / d, { knock: 18, killer: 'grenade' });       // everything inside the blast radius dies, not just what the grenade lands on
@@ -377,6 +380,13 @@ function shoot(_barrel, ammoLeft = 1) {
   const px = -ay, py = ax; fx.casing(_m.x - ax * (h.muzzleReach - 0.55) + px * 0.18, 0.85, _m.z - ay * (h.muzzleReach - 0.55) + py * 0.18, px * R2(1.4, 2.4), R2(3, 4.5), py * R2(1.4, 2.4), true);
   audio.sfx.mg(); haptics.shot(ammoLeft, P.capacity);
 }
+/** A wooden crate prop was smashed: splinters, a thud, the ground is open again for walking and routes, and now and then it leaves a heart. */
+function crateBroken(c) {
+  for (let i = 0; i < 16; i++) { const a = Math.random() * 6.28, sp = R2(2, 6); fx.emit(c.x, 0.5, c.y, Math.cos(a) * sp, R2(1.5, 5), Math.sin(a) * sp, R2(0.5, 0.9), R2(0.1, 0.2), ['#a8743c', '#7a4f26', '#c99a5a'][i % 3], { g: 12, op: 1 }); }
+  fx.ring(c.x, c.y, 1.6, '#d9b36a', 0.3); audio.sfx.hit(1); camera.shake(0.12);
+  navs[arena.stageName]?.rebuild();
+  if (run.mode === 'run' && run.state === 'playing') pickups.drop(c.x, c.y);
+}
 function onHit(h) {
   const st = stats.recent.get(h.shot);
   if (h.kind === 'target') {
@@ -392,6 +402,7 @@ function onHit(h) {
   } else {
     fx.sparks(h.x, h.y, h.nx, h.ny, '#ffe9a8', 4); fx.emit(h.x, 0.5, h.y, h.nx * 0.5, 0.4, h.ny * 0.5, 0.35, 0.1, '#cdbd9a', { grow: 1.6, op: 0.5 });
     if (h.ref.kind === 'board') arena.boardMark(h.x);
+    if (h.ref.crate) { const r = arena.damageCrate(h.ref); if (r?.destroyed) crateBroken(r); }
   }
 }
 
@@ -456,6 +467,7 @@ function simStep(h) {
       beastMode.step(h);
       if (beastMode.active) { if (hero.key === 'gumdrop') chompStep(h, rad); else if (hero.key === 'sprout') pulseStep(h); }
       for (const ev of crates.step(h, player)) onCrate(ev);
+      for (const ev of pickups.step(h, player, run.mode === 'run' && health.state.hp < health.state.max)) { health.heal(1); audio.sfx.clear(); fx.sheet('aura', ev.x, 1.0, ev.y, 2.2, 0.5); fx.ring(ev.x, ev.y, 1.8, '#ff6b7a', 0.4); }
     }
     burnStep(h);
     if (run.state === 'playing' && !tutorial.active && !__DEATH_LAB__) {                              // standing still: after a couple of seconds the crowd turns on you (src/game/camp.js)
@@ -504,7 +516,7 @@ function choose(i) {
 // the button always names the hero that is selected right now, however it was selected (turntable, 1/2/3, controller)
 function updateModeButton() { $('#bMode').textContent = mode === 'compare' ? `Play as ${heroes[selected].d.name}` : 'Compare designs'; }
 function setMode(m) {
-  beastMode.reset(); clovers.reset(); cloverView.clear(); loadout.reset(); camp.reset(); flame.clear(); grenades.clear(); grenadeView.clear(); crates.reset(); crateView.clear(); director.setSurge(false); wasBeast = false; const was = mode; mode = m; updateModeButton();
+  beastMode.reset(); clovers.reset(); cloverView.clear(); loadout.reset(); camp.reset(); flame.clear(); grenades.clear(); grenadeView.clear(); crates.reset(); crateView.clear(); arena.resetCrates(); pickups.reset(); pickupView.clear(); navs[arena.stageName]?.rebuild(); director.setSurge(false); wasBeast = false; const was = mode; mode = m; updateModeButton();
   if (was === 'compare' && m === 'play') haptics.menuConfirm();   // confirms the pick: a two soft taps
   arena.setVisible(m === 'play'); turntable.setVisible(m === 'compare'); shotViz.setVisible(m === 'play');
   heroes.forEach((h, k) => { h.setVisible(m === 'compare' || k === selected); h.reloadPrev = -1; });
@@ -615,7 +627,7 @@ function frame(now) {
     const inRun = run.mode === 'run';
     hud.update({ inRun, playing: run.state === 'playing', health, score, director, critters, player, crateList: crates.list, hero: heroes[selected].key, special: { id: loadout.active ? loadout.kinds.join('+') : null, frac: loadout.fraction, lob: Math.round(lobDist), hint: snap.source === 'controller' ? 'L1 / R1' : 'Q / E or mouse' }, beast: beastMode.state, dt: dtv });
     tutorialView.update(tutorial.prompt, player, snap);
-    halos.update(player); cloverView.update(dtv, clock, player, clovers.list, beastMode.state); crateView.update(clock, crates.list); grenadeView.update(grenades.list, clock); { const lh = loadout.state.hands.findIndex(x => x && x.kind === 'launcher'), flamingNow = beastMode.active && heroes[selected].key === 'marshmallow'; if (lh >= 0 && mode === 'play' && run.state === 'playing' && !flamingNow) { const T = lobTarget(lh); grenadeView.marker(T.x, T.y, weaponStats('launcher', loadout.state.level.launcher).radius, clock); } else grenadeView.marker(0, 0, 0, clock); }
+    halos.update(player); cloverView.update(dtv, clock, player, clovers.list, beastMode.state); crateView.update(clock, crates.list); pickupView.update(pickups.list, clock); grenadeView.update(grenades.list, clock); { const lh = loadout.state.hands.findIndex(x => x && x.kind === 'launcher'), flamingNow = beastMode.active && heroes[selected].key === 'marshmallow'; if (lh >= 0 && mode === 'play' && run.state === 'playing' && !flamingNow) { const T = lobTarget(lh); grenadeView.marker(T.x, T.y, weaponStats('launcher', loadout.state.level.launcher).radius, clock); } else grenadeView.marker(0, 0, 0, clock); }
     $('#vig').classList.toggle('low', run.mode === 'run' && run.state === 'playing' && health.state.hp === 1);        // the only health cue left: the screen edge stays faintly red on the last heart
     heroes[selected].root.visible = !inRun || !(health.invulnerable && run.state === 'playing' && Math.floor(clock * 14) % 2 === 0);      // the hero flickers while it cannot be hurt
   }
@@ -626,5 +638,5 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // hooks for automated tests (harmless in play)
-window.__hero = { endRun, setLob: v => { lobDist = v; }, getLob: () => lobDist, damageAs: (c, killer) => hurtTarget(c, 1e6, 0, -1, { killer }), flame, rules: RULES, camp, addCritter, crates, loadout, grenades, weaponStats, clovers, beastMode, spawner, tutorial, updateHud: () => hud.update({ inRun: run.mode === 'run', playing: run.state === 'playing', health, score, director, critters, player }), run, health, score, director, critters, startRun, resetRange, menuStep, player, heroes, input, snap, arena, stage, tuning, P, setMode, choose, simStep, gun, pellets, targets, views, stats, shoot, fx, audio, haptics, updatePelletVisuals: () => shotViz.updatePellets(pellets.pellets), state: () => ({ mode, selected }), steps: () => steps };
+window.__hero = { pickups, endRun, setLob: v => { lobDist = v; }, getLob: () => lobDist, damageAs: (c, killer) => hurtTarget(c, 1e6, 0, -1, { killer }), flame, rules: RULES, camp, addCritter, crates, loadout, grenades, weaponStats, clovers, beastMode, spawner, tutorial, updateHud: () => hud.update({ inRun: run.mode === 'run', playing: run.state === 'playing', health, score, director, critters, player }), run, health, score, director, critters, startRun, resetRange, menuStep, player, heroes, input, snap, arena, stage, tuning, P, setMode, choose, simStep, gun, pellets, targets, views, stats, shoot, fx, audio, haptics, updatePelletVisuals: () => shotViz.updatePellets(pellets.pellets), state: () => ({ mode, selected }), steps: () => steps };
 

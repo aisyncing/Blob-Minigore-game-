@@ -22,21 +22,23 @@ export function createNav(world, { cell = 0.5, sizes = TIERS } = {}) {
   const cxOf = k => bd.minX + ((k % W) + 0.5) * cell, cyOf = k => bd.minY + (Math.floor(k / W) + 0.5) * cell;
   const cellOf = (x, y) => { const i = Math.min(W - 1, Math.max(0, Math.floor((x - bd.minX) / cell))), j = Math.min(H - 1, Math.max(0, Math.floor((y - bd.minY) / cell))); return j * W + i; };
 
-  // clearance of every cell centre (computed once)
-  const clearance = new Float32Array(N);
-  for (let k = 0; k < N; k++) {
-    const x = cxOf(k), y = cyOf(k); let d = Math.min(x - bd.minX, bd.maxX - x, y - bd.minY, bd.maxY - y);
-    for (const c of world.circles) d = Math.min(d, Math.hypot(x - c.x, y - c.y) - c.r);
-    for (const b of world.boxes) { const qx = Math.max(b.x - b.hw, Math.min(b.x + b.hw, x)), qy = Math.max(b.y - b.hh, Math.min(b.y + b.hh, y)); d = Math.min(d, Math.hypot(x - qx, y - qy)); if (qx === x && qy === y) d = 0; }
-    clearance[k] = Math.max(0, d);                             // 0 anywhere inside an obstacle
-  }
-
-  // one field per size: walkable cells, the obstacles grown by the radius (for the straight-line test), and the distance field
-  const fields = {};
-  for (const [tier, def] of Object.entries(sizes)) {
-    const r = def.r, pass = new Uint8Array(N); for (let k = 0; k < N; k++) pass[k] = clearance[k] >= r + MARGIN ? 1 : 0;
-    fields[tier] = { r, pass, dist: new Int32Array(N).fill(INF), version: -1, circles: world.circles.map(c => ({ x: c.x, y: c.y, r: c.r + r })), boxes: world.boxes.map(b => ({ x: b.x, y: b.y, hw: b.hw + r, hh: b.hh + r })) };
-  }
+  // clearance of every cell centre (recomputed by rebuild() when a prop is destroyed)
+  const clearance = new Float32Array(N), fields = {};
+  const compute = () => {
+    for (let k = 0; k < N; k++) {
+      const x = cxOf(k), y = cyOf(k); let d = Math.min(x - bd.minX, bd.maxX - x, y - bd.minY, bd.maxY - y);
+      for (const c of world.circles) d = Math.min(d, Math.hypot(x - c.x, y - c.y) - c.r);
+      for (const b of world.boxes) { const qx = Math.max(b.x - b.hw, Math.min(b.x + b.hw, x)), qy = Math.max(b.y - b.hh, Math.min(b.y + b.hh, y)); d = Math.min(d, Math.hypot(x - qx, y - qy)); if (qx === x && qy === y) d = 0; }
+      clearance[k] = Math.max(0, d);                           // 0 anywhere inside an obstacle
+    }
+    // one field per size: walkable cells, the obstacles grown by the radius (for the straight-line test), and the distance field
+    for (const [tier, def] of Object.entries(sizes)) {
+      const r = def.r, f = fields[tier] ||= { r, pass: new Uint8Array(N), dist: new Int32Array(N), version: -1 };
+      for (let k = 0; k < N; k++) f.pass[k] = clearance[k] >= r + MARGIN ? 1 : 0;
+      f.dist.fill(INF); f.version = -1; f.circles = world.circles.map(c => ({ x: c.x, y: c.y, r: c.r + r })); f.boxes = world.boxes.map(b => ({ x: b.x, y: b.y, hw: b.hw + r, hh: b.hh + r }));
+    }
+  };
+  compute();
 
   let goalX = 0, goalY = 0, goalCell = -1, version = 0, builds = 0;
   const buckets = Array.from({ length: RING }, () => []);
@@ -76,6 +78,8 @@ export function createNav(world, { cell = 0.5, sizes = TIERS } = {}) {
   return {
     W, H, cell, clearance, fields,
     get builds() { return builds; },
+    /** A prop was destroyed (world.boxes changed): recompute where critters can walk. */
+    rebuild() { compute(); version++; },
     cellOf, center: k => ({ x: cxOf(k), y: cyOf(k) }),
     /** Tell the map where the player is. Fields are only rebuilt (lazily, per size) once the player has moved to another cell. */
     update(x, y) { goalX = x; goalY = y; const c = cellOf(x, y); if (c !== goalCell) { goalCell = c; version++; } },

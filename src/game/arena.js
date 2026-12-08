@@ -9,7 +9,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { toon, paintCanvas, facet, R2 } from '../engine/stage.js';
 import { BOUNDS, SPAWN, LAYOUT, buildWorld } from './layout.js';
 import { STAGES } from './stages.js';
-import KIT from '../assets/kit.json';      // single objects cut from "Isometric Game Level Low Poly" by Karthik Naidu (CC-BY-4.0): tools/extract-kit.py
+import KIT from '../assets/kit.json';
+import NATURE from '../assets/nature.json';      // single objects cut from "Isometric Game Level Low Poly" by Karthik Naidu (CC-BY-4.0): tools/extract-kit.py
 
 const b64 = (x, T) => { const a = atob(x), u = new Uint8Array(a.length); for (let i = 0; i < a.length; i++) u[i] = a.charCodeAt(i); return new T(u.buffer); };
 const kitGeo = {};
@@ -17,6 +18,29 @@ const kitGeo = {};
 const piece = name => kitGeo[name] ||= (() => { const p = KIT.pieces.find(q => q.name === name), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(b64(p.pos, Float32Array), 3)); g.setIndex(new THREE.BufferAttribute(b64(p.idx, Uint16Array), 1)); const n = facet(g); n.userData.size = p.size; return n; })();
 
 export { SPAWN };
+
+/* ---- the supplied Low Poly Nature Pack (src/assets/nature.json): vertex-coloured trees, shrubs and grass, with a wind sway done in the vertex shader ---- */
+const natGeo = {};
+const nat = name => natGeo[name] ||= (() => { const p = NATURE.pieces.find(q => q.name === name), g = new THREE.BufferGeometry();
+  const pos = b64(p.pos, Int16Array), col = b64(p.col, Uint8Array), P = new Float32Array(pos.length), C = new Float32Array(col.length);
+  for (let i = 0; i < pos.length; i++) P[i] = pos[i] / 8000; for (let i = 0; i < col.length; i++) C[i] = Math.pow(col[i] / 255, 2.2);
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(new THREE.BufferAttribute(b64(p.idx, Uint16Array), 1)); return facet(g); })();
+const natOf = kind => NATURE.pieces.filter(p => p.kind === kind).map(p => p.name);
+const windU = { value: 0 };
+/** A toon material on vertex colours whose upper part sways: H is the piece's height, amp the slow lean, flutter the quick leaf shiver (both grow towards the top, so trunks and roots stay put). */
+function windMat(H, amp, flutter) {
+  const m = toon('#ffffff', { vertexColors: true, emissive: new THREE.Color('#142008') });
+  m.onBeforeCompile = sh => { sh.uniforms.uWind = windU; sh.vertexShader = 'uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    #ifdef USE_INSTANCING
+    vec2 wp = vec2(instanceMatrix[3].x, instanceMatrix[3].z);
+    #else
+    vec2 wp = vec2(modelMatrix[3].x, modelMatrix[3].z);
+    #endif
+    float wh = clamp(position.y / ${H.toFixed(2)}, 0.0, 1.0); float ww = wh * wh;
+    transformed.x += (sin(uWind * 1.7 + wp.x * 0.45 + wp.y * 0.25) * ${amp.toFixed(3)} + sin(uWind * 6.1 + position.x * 7.0 + position.z * 5.0 + wp.x) * ${flutter.toFixed(3)}) * ww;
+    transformed.z += (cos(uWind * 1.4 + wp.y * 0.4 + wp.x * 0.2) * ${(amp * 0.7).toFixed(3)} + cos(uWind * 5.3 + position.z * 6.0 + position.y * 4.0 + wp.y) * ${flutter.toFixed(3)}) * ww;`); };
+  m.customProgramCacheKey = () => `wind${H}-${amp}-${flutter}`; return m;
+}
 
 /** Both stages are drawn once; setStage(name) shows one of them and swaps the shared `world` (collision) and `spawn` over to it.
  *  'range' is the practice arena above (movement zones + training board); 'courtyard' is the walled graveyard with four corner gates (src/game/stages.js). */
@@ -26,6 +50,7 @@ export function createArena(stage, stages = STAGES) {
   const world = { bounds: BOUNDS, circles: [], boxes: [], pockets: [] };       // one object for the whole session: setStage fills it in, so everything holding a reference sees the current stage
   const rangeGroup = new THREE.Group(), yardGroup = new THREE.Group(), voidGroup = new THREE.Group(), fieldGroup = new THREE.Group(), ruinsGroup = new THREE.Group(), meadowGroup = new THREE.Group(); group.add(meadowGroup, rangeGroup, yardGroup, voidGroup, ruinsGroup, fieldGroup);
   { const floor = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), toon('#08080a')); floor.receiveShadow = false; floor.rotation.x = -Math.PI / 2; voidGroup.add(floor); }      // the void: a near-black floor, nothing else (just dark enough for the torch's pool of light to show)
+  const crateList = [], CRATE_HP = 7;                                          // the wooden crate props: each can be shot to pieces
   let cur = rangeGroup;                                                       // the group the add* helpers below put things in
   const B = BOUNDS, W = B.maxX - B.minX, H = B.maxY - B.minY;
 
@@ -69,6 +94,7 @@ export function createArena(stage, stages = STAGES) {
   }
   function addCrate(x, y, s = 1.2) {
     const mesh = new THREE.Mesh(new RoundedBoxGeometry(s, s, s, 3, 0.1), woodMat); mesh.position.set(x, s / 2, y); mesh.rotation.y = R2(-0.05, 0.05); mesh.castShadow = mesh.receiveShadow = true; cur.add(mesh);
+    crateList.push({ x, y, s, mesh, hp: CRATE_HP, shake: 0, alive: true, box: null, stage: cur === rangeGroup ? 'range' : cur === yardGroup ? 'courtyard' : cur === ruinsGroup ? 'ruins' : cur === meadowGroup ? 'meadow' : 'other' });
   }
   function addPost(x, y) {
     const g = new THREE.Group(); g.position.set(x, 0, y);
@@ -338,28 +364,30 @@ export function createArena(stage, stages = STAGES) {
       for (const h of [0.5, 0.95]) add(box(alongX ? n : 0.1, 0.1, alongX ? 0.1 : n), wood, w.x, h, w.y); }
     // the scarecrow: a post, an arm, a body and a big floppy straw hat
     for (const w of wk('scarecrow')) { const x = w.x, y = w.y; add(cyl(0.08, 0.1, 2.0), toon('#7a5a38'), x, 1.0, y); add(box(1.6, 0.12, 0.12), toon('#7a5a38'), x, 1.55, y); add(box(0.7, 0.8, 0.45), toon('#8a6a3a'), x, 1.25, y); add(new THREE.SphereGeometry(0.28, 10, 8), toon('#e6cf9c'), x, 1.95, y); add(new THREE.ConeGeometry(0.75, 0.45, 12), toon('#d8bb7e'), x, 2.35, y); add(cyl(0.9, 0.9, 0.06, 14), toon('#d8bb7e'), x, 2.14, y); }
-    // teardrop trees: a pale green blob on a short trunk, dark bare branches drawn over it
-    const treeCols = ['#9ccf86', '#8fc98e', '#a6d38a', '#86c28a'], dark = toon('#2f3a2e');
-    function teardrop(x, y, k = 1, dim = 0) { const c = dim ? ['#4f8a5e', '#467d58', '#58945f'][(Math.random() * 3) | 0] : treeCols[(Math.random() * 4) | 0], h = R2(2.6, 3.4) * k; add(cyl(0.12 * k, 0.17 * k, 0.8 * k), dark, x, 0.4 * k, y);
-      const body = add(new THREE.SphereGeometry(1, 14, 12), toon(c), x, 0.7 * k + h * 0.5, y, { sc: [0.78 * k, h * 0.5, 0.78 * k] });
-      for (const [dx, a] of [[-0.15, 0.3], [0.2, -0.35], [0, 0.0]]) { const len = h * 0.6, br = add(cyl(0.035 * k, 0.05 * k, len, 5), dark, x + dx * k, 0.7 * k + h * 0.45, y + 0.62 * k, { rz: a, rx: 0.12, cast: false }); br.position.y += 0.1; }
-      for (const s of [-1, 1]) { const br = add(cyl(0.03 * k, 0.04 * k, h * 0.3, 5), dark, x + s * 0.25 * k, 0.7 * k + h * 0.62, y + 0.6 * k, { rz: s * 0.8, rx: 0.12, cast: false }); br.position.y += 0.1; } return body; }
-    M.layout.trees.forEach(([x, y]) => teardrop(x, y, 1));
-    // cloud bushes: three flattened scoops stacked, dark green
-    function cloud(x, y, s) { const cols = ['#2d5a30', '#3a6b3a', '#4a7d42']; for (let i = 0; i < 3; i++) add(new THREE.SphereGeometry(1, 10, 6), toon(cols[i]), x + R2(-0.08, 0.08), 0.16 + i * 0.2 * s, y + (i - 1) * 0.05, { sc: [(1.25 - i * 0.28) * s, 0.3 * s, (0.85 - i * 0.18) * s], cast: false }); }
-    for (const [a, b, n, r] of art.bushes) for (let i = 0; i < n; i++) { const ang = R2(0, 6.28), d = Math.sqrt(Math.random()) * r; cloud(gx(a) + Math.cos(ang) * d, gy(b) + Math.sin(ang) * d * 0.8, R2(0.75, 1.3)); }
-    // sunflowers (instanced stems, petals and centres), pale spiky grass tufts (instanced cones)
+    // trees, bushes and grass come from the supplied Low Poly Nature Pack; their leaves sway in the wind (a vertex shader, see windMat)
+    const oaks = natOf('tree').filter(n => n.includes('oak')), sakuras = natOf('tree').filter(n => n.includes('sakura')), spruces = natOf('spruce'), shrubs = natOf('shrub'), meadowGrass = natOf('grass').filter(n => n.includes('meadow')), dryGrass = natOf('grass').filter(n => n.includes('dry'));
+    const mTree = windMat(3.2, 0.11, 0.07), mSpruce = windMat(3.2, 0.07, 0.04), mShrub = windMat(1.0, 0.04, 0.035), mGrass = windMat(0.5, 0.11, 0.06);
+    const sm4 = new THREE.Matrix4(), sq = new THREE.Quaternion(), sp = new THREE.Vector3(), ss = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    /** Instanced copies of nature-pack pieces: list = [[x, y, scale, spin, nameList?]...]; every piece name in `names` gets its own InstancedMesh. */
+    const scatter = (names, mat, list, cast = true) => { const by = {};
+      for (const it of list) { const nm = (it[4] || names)[(Math.random() * (it[4] || names).length) | 0]; (by[nm] ||= []).push(it); }
+      for (const [nm, arr] of Object.entries(by)) { const im = new THREE.InstancedMesh(nat(nm), mat, arr.length); arr.forEach(([x, y, s, r], i) => { sm4.compose(sp.set(x, 0, y), sq.setFromAxisAngle(up, r), ss.set(s, s, s)); im.setMatrixAt(i, sm4); }); im.castShadow = cast; im.receiveShadow = true; MG.add(im); } };
+    const patch = (list, scaleLo, scaleHi, per = 1) => { const out = []; for (const [a, b, n, r] of list) for (let i = 0; i < n * per; i++) { const ang = R2(0, 6.28), d = Math.sqrt(Math.random()) * r; out.push([gx(a) + Math.cos(ang) * d, gy(b) + Math.sin(ang) * d * 0.8, R2(scaleLo, scaleHi), R2(0, 6.28)]); } return out; };
+    scatter(oaks, mTree, M.layout.trees.map(([x, y]) => [x, y, R2(1.0, 1.35), R2(0, 6.28), Math.random() < 0.15 ? sakuras : oaks]));
+    scatter(shrubs, mShrub, patch(art.bushes, 1.3, 2.1, 1.3));
+    scatter(meadowGrass, mGrass, patch(art.tufts, 1.8, 3.2, 3).map(it => (Math.random() < 0.22 ? [...it, dryGrass] : it)), false);
+    // sunflowers (instanced stems, petals and centres)
     { const spots = []; for (const [a, b, n, r] of art.sun) for (let i = 0; i < n; i++) { const ang = R2(0, 6.28), d = Math.sqrt(Math.random()) * r; spots.push([gx(a) + Math.cos(ang) * d, gy(b) + Math.sin(ang) * d * 0.8, R2(0.85, 1.2)]); }
       const stems = new THREE.InstancedMesh(cyl(0.03, 0.04, 1, 5), toon('#3f7a2a'), spots.length), pet = new THREE.InstancedMesh(cyl(0.36, 0.36, 0.05, 12), toon('#f7c21b'), spots.length), cen = new THREE.InstancedMesh(cyl(0.21, 0.21, 0.09, 12), toon('#c43c1a'), spots.length);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.75, 0, 0)), q0 = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3();
       spots.forEach(([x, y, k], i) => { m4.compose(p.set(x, 0.45 * k, y), q0, sc.set(1, 0.9 * k, 1)); stems.setMatrixAt(i, m4); m4.compose(p.set(x, 0.95 * k, y + 0.05), q, sc.set(k, 1, k)); pet.setMatrixAt(i, m4); m4.compose(p.set(x, 0.99 * k, y + 0.09), q, sc.set(k, 1, k)); cen.setMatrixAt(i, m4); });
       stems.castShadow = pet.castShadow = true; MG.add(stems, pet, cen);
-      const cones = []; for (const [a, b, n, r] of art.tufts) for (let i = 0; i < n; i++) { const ang = R2(0, 6.28), d = Math.sqrt(Math.random()) * r, tx = gx(a) + Math.cos(ang) * d, ty = gy(b) + Math.sin(ang) * d * 0.8; for (let k = 0; k < 9; k++) cones.push([tx, ty, R2(0, 6.28), R2(0.35, 0.8), R2(0.5, 1.1)]); }
-      const tf = new THREE.InstancedMesh(new THREE.ConeGeometry(0.07, 1, 4), toon('#cdd877'), cones.length), e = new THREE.Euler(); cones.forEach(([x, y, a, lean, hh], i) => { e.set(Math.sin(a) * lean, 0, Math.cos(a) * lean); m4.compose(p.set(x, 0.45 * hh, y), new THREE.Quaternion().setFromEuler(e), sc.set(1, hh, 1)); tf.setMatrixAt(i, m4); }); MG.add(tf); }
+      }
     M.layout.rocks.forEach(r => addRock(r.x, r.y, r.s)); M.layout.crates.forEach(c => addCrate(c.x, c.y, c.s));
-    // trees all round outside the cliffs
-    for (const off of [1.2, 3.4]) { for (let t = B.minX - off; t <= B.maxX + off; t += 2.6) { teardrop(t + R2(-0.5, 0.5), B.minY - off - R2(0, 0.6), 1.5, 1); teardrop(t + R2(-0.5, 0.5), B.maxY + off + 0.6, 0.55, 1); }
-      for (let t = B.minY; t <= B.maxY; t += 2.6) { teardrop(B.minX - off - R2(0, 0.6), t + R2(-0.5, 0.5), 1.3, 1); teardrop(B.maxX + off + R2(0, 0.6), t + R2(-0.5, 0.5), 1.3, 1); } }
+    // woods all round outside the cliffs (spruce, small to the south so they never loom over the camera)
+    { const ring = []; for (const off of [1.2, 3.4]) { for (let t = B.minX - off; t <= B.maxX + off; t += 2.2) { ring.push([t + R2(-0.5, 0.5), B.minY - off - R2(0, 0.6), R2(1.5, 2.1), R2(0, 6.28)], [t + R2(-0.5, 0.5), B.maxY + off + 0.6, R2(0.5, 0.8), R2(0, 6.28)]); }
+        for (let t = B.minY; t <= B.maxY; t += 2.2) { ring.push([B.minX - off - R2(0, 0.6), t + R2(-0.5, 0.5), R2(1.3, 1.9), R2(0, 6.28)], [B.maxX + off + R2(0, 0.6), t + R2(-0.5, 0.5), R2(1.3, 1.9), R2(0, 6.28)]); } }
+      scatter(spruces, mSpruce, ring); }
   }
   cur = yardGroup;
 
@@ -375,6 +403,7 @@ export function createArena(stage, stages = STAGES) {
     { const pts = [[bb.minX, bb.minY], [bb.maxX, bb.minY], [bb.maxX, bb.maxY], [bb.minX, bb.maxY], [bb.minX, bb.minY]].map(([x, y]) => new THREE.Vector3(x, 0.08, y)); dg.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat)); }
     built[name] = { world: w, debug: dg, stage: st };
   }
+  for (const c of crateList) c.box = built[c.stage]?.world.boxes.find(b => b.crate && b.x === c.x && b.y === c.y) || null;
   const state = { name: null, stage: null, spawn: { x: SPAWN.x, y: SPAWN.y } };
   /** Show one stage and make it the one that collides. 'courtyard' (survival) or 'range' (practice). */
   function setStage(name) {
@@ -387,6 +416,19 @@ export function createArena(stage, stages = STAGES) {
   }
   setStage('range');
 
-  const tick = t => { for (const q of ruinsFires) { const k = 0.85 + Math.sin(t * 11 + q.ph) * 0.1 + Math.sin(t * 23 + q.ph * 2) * 0.06; q.l.intensity = 22 * k; q.f.scale.set(1, k * 1.15, 1); } };
-  return { tick, group, world, debug, boardMark, clearMarks, setStage, get stageName() { return state.name; }, get stage() { return state.stage; }, get spawn() { return state.spawn; }, setVisible: v => { group.visible = v; } };
+  /** A pellet hit a crate: it shakes, and after CRATE_HP hits it breaks (its collider goes). Returns null if it was not a live crate, else { x, y, destroyed }. */
+  function damageCrate(box, dmg = 1) {
+    const c = crateList.find(q => q.box === box && q.alive); if (!c) return null;
+    c.hp -= dmg; c.shake = 1; if (c.hp > 0) return { x: c.x, y: c.y, destroyed: false };
+    c.alive = false; c.mesh.visible = false; const arr = built[c.stage].world.boxes, i = arr.indexOf(box); if (i >= 0) arr.splice(i, 1);
+    return { x: c.x, y: c.y, destroyed: true };
+  }
+  /** A blast: every live crate of the current stage within r of (x, y) is smashed. Returns the broken ones as [{x, y, destroyed}]. */
+  function blastCrates(x, y, r) { const out = []; for (const c of crateList.slice()) if (c.alive && c.stage === state.name && Math.hypot(c.x - x, c.y - y) <= r + c.s / 2) { const d = damageCrate(c.box, 99); if (d) out.push(d); } return out; }
+  /** Put every crate back (a new run). */
+  function resetCrates() { for (const c of crateList) { c.alive = true; c.hp = CRATE_HP; c.shake = 0; c.mesh.visible = true; c.mesh.rotation.z = 0; const arr = built[c.stage]?.world.boxes; if (arr && c.box && !arr.includes(c.box)) arr.push(c.box); } }
+  let lastT = 0; const stepCrates = t => { const dt = Math.min(0.1, Math.max(0, t - lastT)); lastT = t; for (const c of crateList) if (c.alive && c.shake > 0) { c.mesh.rotation.z = Math.sin(t * 70) * 0.09 * c.shake; c.mesh.rotation.x = Math.cos(t * 63) * 0.06 * c.shake; c.shake = Math.max(0, c.shake - dt * 4); if (!c.shake) c.mesh.rotation.z = c.mesh.rotation.x = 0; } };
+
+  const tick = t => { windU.value = t; stepCrates(t); for (const q of ruinsFires) { const k = 0.85 + Math.sin(t * 11 + q.ph) * 0.1 + Math.sin(t * 23 + q.ph * 2) * 0.06; q.l.intensity = 22 * k; q.f.scale.set(1, k * 1.15, 1); } };
+  return { tick, damageCrate, blastCrates, resetCrates, group, world, debug, boardMark, clearMarks, setStage, get stageName() { return state.name; }, get stage() { return state.stage; }, get spawn() { return state.spawn; }, setVisible: v => { group.visible = v; } };
 }

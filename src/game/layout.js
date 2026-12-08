@@ -39,7 +39,7 @@ export function buildWorld(L = LAYOUT, bounds = BOUNDS, pockets = []) {
   for (const [x, y] of L.trees) circles.push({ x, y, r: TREE_R });
   for (const [x, y] of L.lamps) circles.push({ x, y, r: LAMP_R });
   for (const w of L.walls) boxes.push({ x: w.x, y: w.y, hw: w.hw, hh: w.hh, group: w.group });
-  for (const c of L.crates) boxes.push({ x: c.x, y: c.y, hw: c.s / 2, hh: c.s / 2, group: c.group });
+  for (const c of L.crates) boxes.push({ x: c.x, y: c.y, hw: c.s / 2, hh: c.s / 2, group: c.group, crate: true });
   if (L.range) boxes.push({ x: L.range.board.x, y: L.range.board.y, hw: L.range.board.hw, hh: L.range.board.hh, kind: 'board' });
   return { bounds, circles, boxes, pockets };       // pockets: rectangles (gate pockets) where nothing but critters should be dropped
 }
