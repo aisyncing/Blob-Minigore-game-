@@ -185,7 +185,7 @@ function clearCritters() { tutEnemy = null; for (const c of critters) { views.ge
 function setDummies(on) { for (const t of dummies) { t.alive = on; t.hp = t.maxHp; t.respawnT = on ? 2.5 : 1e9; t.deadFor = 0; views.get(t).group.visible = on; if (on) views.get(t).respawn(); } }
 function resetPlayer() { player.x = arena.spawn.x; player.y = arena.spawn.y; player.v.x = player.v.y = 0; player.kb.x = player.kb.y = 0; player.speed = 0; gun.reset(); pellets.clear(); }
 function startRun() {
-  pendingNote = ''; showStage(run.mode === 'run' ? (/[?&]stage=range/.test(location.search) ? 'range' : /[?&]stage=courtyard/.test(location.search) ? 'courtyard' : 'void') : 'range'); for (const h of heroes) h.torch.setOn(arena.stageName === 'void');       // survival is played in the walled courtyard, practice on the open training range (survival defaults to the empty black void; ?stage=range keeps it on the range, which the old mechanics tests rely on, and ?stage=courtyard loads the walled courtyard)
+  pendingNote = ''; showStage(run.mode === 'run' ? (/[?&]stage=range/.test(location.search) ? 'range' : /[?&]stage=courtyard/.test(location.search) ? 'courtyard' : /[?&]stage=void/.test(location.search) ? 'void' : 'ruins') : 'range'); for (const h of heroes) h.torch.setOn(arena.stageName === 'void' || arena.stageName === 'ruins', arena.stageName === 'ruins' ? 55 : 170);       // survival is played in the walled courtyard, practice on the open training range (survival defaults to the empty black void; ?stage=range keeps it on the range, which the old mechanics tests rely on, and ?stage=courtyard loads the walled courtyard)
   beastMode.reset(); clovers.reset(); cloverView.clear(); loadout.reset(); camp.reset(); flame.clear(); grenades.clear(); grenadeView.clear(); crates.reset(); crateView.clear(); director.setSurge(false); wasBeast = false;
   clearCritters(); spawner.halos.length = 0; director.reset(); health.reset(); score.reset(); run.state = run.mode === 'run' ? 'playing' : 'idle'; run.overT = 0; run.time = 0; hud.reset();
   resetPlayer(); pauseT = 0;
@@ -589,7 +589,7 @@ function updateBeast() {
 let last = performance.now(), acc = 0, clock = 0, labSlow = 1, labFire = false;
 function frame(now) {
   const raw = Math.max(0, now - last); last = now; if (raw > 0) { ft.push(raw); if (ft.length > 120) ft.shift(); }
-  const realDt = Math.min(0.1, raw / 1000);
+  const realDt = Math.min(0.1, raw / 1000); arena.tick(now / 1000);
   let dt = realDt * tutorial.timeScale * (__DEATH_LAB__ ? labSlow : 1);                                          // the lesson slows the game, never the input or the page
   if (pauseT > 0) { pauseT -= realDt; dt = 0; }                                    // hit pause: freeze the world for a few frames
   clock += dt; acc += dt;

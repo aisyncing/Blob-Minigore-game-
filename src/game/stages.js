@@ -4,6 +4,7 @@
 //   .  floor            #  ring wall (low stone, crenellated)     B  outer block (tall buildings outside the wall)
 //   S  tombstone cover (runs of S become one solid stretch)      M  monument (the big landmark)
 //   o  rock             O  big rock     c  crate     T  tree     L  lamp     @  where the hero starts
+//   F  wooden palisade   R  ruined temple stone   V  wrecked truck   H  tent   W  watchtower   g  fallen log      (jungle ruins level)
 //   *  gate pocket: the floor outside a gate where critters queue and rise. Each connected patch of * is one gate.
 //
 // Row 0 is the north edge (y = -16), column 0 the west edge (x = -24); cell (c, r) is centred on x = c - 24 + 0.5, y = r - 16 + 0.5.
@@ -45,7 +46,7 @@ export const COURTYARD_ROWS = [
   '******************BBBBBBBBBBBBBBBBBBBBBBBBBB****'
 ];
 
-const BOX_KIND = { '#': 'wall', B: 'block', S: 'stone', M: 'monument' };
+const BOX_KIND = { '#': 'wall', B: 'block', S: 'stone', M: 'monument', F: 'fence', R: 'ruin', V: 'truck', H: 'tent', W: 'watch', g: 'log' };
 
 /** Parse a stage grid. Returns { layout, spawn, gates, pockets, size }. Throws on a ragged grid, a missing or doubled hero start, or an unknown character. */
 export function parseStage(rows, bounds = BOUNDS) {
@@ -93,11 +94,63 @@ export function parseStage(rows, bounds = BOUNDS) {
 
 export const COURTYARD = parseStage(COURTYARD_ROWS);
 
+
+/** The jungle ruins (the user's reference painting): two gates (north and south), the idol in the middle, a ruined temple, a watchtower and firing range, a fenced pen, a market of crates and tents, a pond and a creek.
+ *  Paths, water and the little props that do not block anything are drawn only (grid coordinates in cell edges: (24, 16) is the middle of the arena). */
+export const RUINS_ROWS = [
+  'BBBBBBBBBBBBBBBBBBBBB******BBBBBBBBBBBBBBBBBBBBB',
+  'BBBBBBBBBBBBBBBBBBBBB******BBBBBBBBBBBBBBBBBBBBB',
+  'BBBBBBBBBBBBBBBBBBBBB******BBBBBBBBBBBBBBBBBBBBB',
+  'BBBBBBBBBBBBBBBBBBBBB******BBBBBBBBBBBBBBBBBBBBB',
+  'BBFFFFFFFFFFFFFFFFFFF......FFFFFFFFFFFFFFFFFFFBB',
+  'BB............................................BB',
+  'BB..o.......WW..................RRRRRRR...RRR.BB',
+  'BB..........WW..................RRRRRRR...RRR.BB',
+  'BB.....T........L...o...........RRRRRRR...RRR.BB',
+  'BB............................o.RRRRRRR.......BB',
+  'BB.O....VVVV...............L..................BB',
+  'BB......VVVV..................................BB',
+  'BB..............T.............................BB',
+  'BB...............................T............BB',
+  'BB....gg..............MMMM.........FFF..FFF...BB',
+  'BB....................MMMM.........F......F...BB',
+  'BB....................MMMM.........Fc...c.F...BB',
+  'BB....................MMMM....................BB',
+  'BB.T...............L...........o..........F...BB',
+  'BB...........c.o..................LF....c.F...BB',
+  'BB.................................FF..FFFF...BB',
+  'BB.......c.....HH.T...........T...............BB',
+  'BB...O....HHcc.HH.......@....T................BB',
+  'BB......c.HHc......................ggg........BB',
+  'BB............c...............o.............O.BB',
+  'BB......T.....................................BB',
+  'BB............................................BB',
+  'BBFFFFFFFFFFFFFFFFFFF......FFFFFFFFFFFFFFFFFFFBB',
+  'BBBBBBBBBBBBBBBBBBBBB******BBBBBBBBBBBBBBBBBBBBB',
+  'BBBBBBBBBBBBBBBBBBBBB******BBBBBBBBBBBBBBBBBBBBB',
+  'BBBBBBBBBBBBBBBBBBBBB******BBBBBBBBBBBBBBBBBBBBB',
+  'BBBBBBBBBBBBBBBBBBBBB******BBBBBBBBBBBBBBBBBBBBB'
+];
+export const RUINS = parseStage(RUINS_ROWS);
+export const RUINS_ART = {
+  paths: [
+    { w: 4.2, pts: [[24, 4], [24, 12], [24, 16], [24, 28]] }, { w: 3.2, pts: [[22, 16], [16, 14], [10, 15], [6, 19], [4, 24]] },
+    { w: 3.2, pts: [[26, 16], [31, 14], [34, 11.5], [36, 10]] }, { w: 2.6, pts: [[26, 18], [31, 19.5], [34, 17]] }, { w: 2.6, pts: [[18, 9], [20, 12], [23, 14]] }, { w: 2.4, pts: [[24, 21], [20, 24], [14, 25]] },
+  ],
+  plaza: { x: 24, y: 16, r: 5.2 },
+  water: [{ x: 35.5, y: 23.5, rx: 5.2, ry: 2.6 }, { x: 4, y: 13, rx: 1.4, ry: 5.5, rot: -0.2 }],
+  creek: [[4, 6], [6, 10], [7, 14], [6, 18], [3, 23]],
+  bridge: { x: 6.7, y: 17.3, rot: 0.5 }, boat: { x: 36, y: 23.6 },
+  barrels: [[17, 24], [18.2, 24.6], [8.3, 24.8], [39.5, 15.5], [41, 18.8], [33.5, 17.2]],
+  dummies: [[14, 9.2], [16.4, 6.6]], board: { x: 18.4, y: 6.2 },
+};
+
 /** Every stage the game can load. `range` is the old test arena with its training range (the practice mode); it has no gates. */
 /** The void: nothing but a huge black floor (the user's call: no level art, no props, no gates; the game itself is unchanged). Critters use the open-arena spawn patterns. */
 export const VOID_BOUNDS = { minX: -45, maxX: 45, minY: -45, maxY: 45 };
 export const STAGES = {
   void: { name: 'Void', layout: { posts: [], pillars: [], rocks: [], walls: [], crates: [], trees: [], lamps: [] }, spawn: { x: 0, y: 0 }, gates: [], pockets: [], bounds: VOID_BOUNDS, theme: 'void' },
+  ruins: { name: 'Jungle ruins', layout: RUINS.layout, spawn: RUINS.spawn, gates: RUINS.gates, pockets: RUINS.pockets, theme: 'ruins', art: RUINS_ART },
   courtyard: { name: 'Courtyard', layout: COURTYARD.layout, spawn: COURTYARD.spawn, gates: COURTYARD.gates, pockets: COURTYARD.pockets, theme: 'courtyard' },
   range: { name: 'Practice range', layout: LAYOUT, spawn: RANGE_SPAWN, gates: [], pockets: [], theme: 'range' },
 };

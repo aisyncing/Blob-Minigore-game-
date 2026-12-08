@@ -17,14 +17,14 @@ export function createTorch() {
   const light = new THREE.PointLight('#ff9a3c', 170, 34, 1.4); light.position.y = LEN + 0.35; tilt.add(light);       // the only light in the void
   group.position.set(-0.66, 0.85, 0.3); tilt.rotation.set(0.35, 0, 0.18);                                         // out to the side, leaning a little forward
   group.visible = false;
-  let t = 0;
+  let t = 0, base = 170;
   return {
     group, light,
-    setOn(on) { group.visible = on; },
+    setOn(on, strength = 170) { group.visible = on; base = strength; },
     update(dt) {
       if (!group.visible) return; t += dt;
       for (const m of bits) { const u = m.userData, k = (t * u.sp + u.ph) % 1; m.position.set(Math.sin(t * 7 + u.ph) * u.r * (1 - k), 0.06 + k * 0.5, Math.cos(t * 6 + u.ph) * u.r * (1 - k)); m.scale.setScalar(u.sz * (1 - k * 0.8)); m.rotation.set(k * 4, k * 3, 0); }
-      light.intensity = 170 * (0.9 + Math.sin(t * 13) * 0.04 + Math.sin(t * 5.3 + 1) * 0.06 + Math.sin(t * 31) * 0.02);
+      light.intensity = base * (0.9 + Math.sin(t * 13) * 0.04 + Math.sin(t * 5.3 + 1) * 0.06 + Math.sin(t * 31) * 0.02);
     },
   };
 }

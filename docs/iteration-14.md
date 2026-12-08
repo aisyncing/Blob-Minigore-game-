@@ -80,3 +80,9 @@ The brass/parchment style (Dead in Vinland) was tried and rejected; the kit in s
 ## Iteration 25 — Black floor, one light: the hero's torch
 - The void stage now has no lights except a **torch** the hero holds on the side opposite the gun (`src/hero/torch.js`). Handle mesh from the user-supplied `torch.fbx` (credit: supplied by user), converted once to `src/assets/torch.json` (668 tris, non-indexed); the flame is small emissive cubes; one flickering warm point light.
 - Torch is on only in the void run; off in range/courtyard/compare. It is attached to the torso (turns with aim), not solved to a hand bone.
+
+## Iteration 26 — Jungle ruins level (from the user's reference painting)
+- New stage `ruins` (src/game/stages.js `RUINS_ROWS` + `RUINS_ART`, drawn in arena.js): north and south gates, the idol tower in the middle, ruined temple and shrine (R), watchtower (W), truck (V), fenced pen and palisades (F), tents (H), logs (g), crates, rocks, pines, four campfires. Paths, pond, creek, bridge, boat, barrels, dummies and target are drawn only.
+- Painted ground texture generated from the stage data. Dark, moody: ambient cut to 55%, warm campfire and gate lights, the hero's torch at 55 (void keeps 170).
+- Survival now starts here by default; `?stage=void`, `?stage=courtyard`, `?stage=range` still work. Props are simple primitives plus kit pieces (no new assets supplied for truck, tents, boat).
+- Tests: tests/ruins.test.mjs (336 unit tests pass).
