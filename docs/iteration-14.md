@@ -95,7 +95,3 @@ The brass/parchment style (Dead in Vinland) was tried and rejected; the kit in s
 
 ## Iteration 29 — Result numbers fit their boxes
 - Thinner outlines on the big score and tile numbers; numbers never wrap; `fitNumbers()` (hud.js) shrinks any number wider than its box (game over card, home "Last run" card); thousands separators fixed to commas (en-US); top-right score box spacing fixed so the label no longer touches the digits.
-
-## Iteration 30 — Lighting and rendering pass (toon look kept)
-- Soft shadows (PCFSoftShadowMap), ACES filmic tone mapping (exposure 1.2), exponential fog (FogExp2 0.011), selective bloom (UnrealBloomPass, threshold 0.92, so only flames/muzzle/eyes/lights glow) through EffectComposer with 4x MSAA. `?fx=off` disables bloom. Already in place: hemisphere + shadow-casting sun, no ambient light.
-- Not done on purpose: PBR materials and an HDR environment map. The game is built on 3-band toon materials; PBR would replace the painted look, so it needs a separate approval.
