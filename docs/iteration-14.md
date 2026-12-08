@@ -71,3 +71,8 @@ The brass/parchment style (Dead in Vinland) was tried and rejected; the kit in s
 - The courtyard now uses them: the ruined tower is the central monument (golden idol and a warm light above its open top), pillars with torches flank every gate, pines crowd the view edges outside the wall (kept small on the south side, because the camera looks north and tall trees there would loom over the hero), rock slabs lie broken over the plaza and gate floors. Collision is unchanged (still the grid); these are visuals only.
 - Mood: kept dark and moody (user's call). Still to do: lighting pass, painted cobble ground, tombstone and candle detail from the references (graveyard, torches, glowing gate arches), dead trees.
 - The model's own trunks are long poles that stick out of the foliage, so the game adds short trunks.
+
+## Iteration 24: the void
+- User's call: remove all level art. Survival now runs on the `void` stage (src/game/stages.js): a 90 x 90 m world with nothing in it but a black, unlit floor (no walls, props, gates, lamps, textures, torches). Spawning uses the open-arena patterns (zones, ring, line...). The courtyard and its kit are still in the code, `?stage=courtyard`; the practice range is unchanged.
+- Camera default distance 24 -> 30 (zoom: mouse wheel, - / +, or the Distance slider, now 9 to 56).
+- The spawner reads `world.bounds` live, since the bounds change with the stage.

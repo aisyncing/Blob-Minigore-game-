@@ -94,7 +94,10 @@ export function parseStage(rows, bounds = BOUNDS) {
 export const COURTYARD = parseStage(COURTYARD_ROWS);
 
 /** Every stage the game can load. `range` is the old test arena with its training range (the practice mode); it has no gates. */
+/** The void: nothing but a huge black floor (the user's call: no level art, no props, no gates; the game itself is unchanged). Critters use the open-arena spawn patterns. */
+export const VOID_BOUNDS = { minX: -45, maxX: 45, minY: -45, maxY: 45 };
 export const STAGES = {
+  void: { name: 'Void', layout: { posts: [], pillars: [], rocks: [], walls: [], crates: [], trees: [], lamps: [] }, spawn: { x: 0, y: 0 }, gates: [], pockets: [], bounds: VOID_BOUNDS, theme: 'void' },
   courtyard: { name: 'Courtyard', layout: COURTYARD.layout, spawn: COURTYARD.spawn, gates: COURTYARD.gates, pockets: COURTYARD.pockets, theme: 'courtyard' },
   range: { name: 'Practice range', layout: LAYOUT, spawn: RANGE_SPAWN, gates: [], pockets: [], theme: 'range' },
 };

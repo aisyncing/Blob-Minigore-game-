@@ -24,7 +24,8 @@ export function createArena(stage, stages = STAGES) {
   const { scene } = stage;
   const group = new THREE.Group(); scene.add(group);
   const world = { bounds: BOUNDS, circles: [], boxes: [], pockets: [] };       // one object for the whole session: setStage fills it in, so everything holding a reference sees the current stage
-  const rangeGroup = new THREE.Group(), yardGroup = new THREE.Group(); group.add(rangeGroup, yardGroup);
+  const rangeGroup = new THREE.Group(), yardGroup = new THREE.Group(), voidGroup = new THREE.Group(); group.add(rangeGroup, yardGroup, voidGroup);
+  { const floor = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshBasicMaterial({ color: '#000000' })); floor.rotation.x = -Math.PI / 2; voidGroup.add(floor); }      // the void: a black floor, nothing else (unlit, so no lights touch it)
   let cur = rangeGroup;                                                       // the group the add* helpers below put things in
   const B = BOUNDS, W = B.maxX - B.minX, H = B.maxY - B.minY;
 
@@ -219,19 +220,20 @@ export function createArena(stage, stages = STAGES) {
   const lineMat = new THREE.LineBasicMaterial({ color: '#ffd23f' }), pocketMat = new THREE.LineBasicMaterial({ color: '#5ad1ff' });
   const built = {};
   for (const [name, st] of Object.entries(stages)) {
-    const w = buildWorld(st.layout, BOUNDS, st.pockets), dg = new THREE.Group(); dg.visible = false; debug.add(dg);
+    const bb = st.bounds || BOUNDS, w = buildWorld(st.layout, bb, st.pockets), dg = new THREE.Group(); dg.visible = false; debug.add(dg);
     for (const c of w.circles) { const pts = []; for (let i = 0; i <= 32; i++) pts.push(new THREE.Vector3(c.x + Math.cos(i / 32 * 6.2832) * c.r, 0.08, c.y + Math.sin(i / 32 * 6.2832) * c.r)); dg.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat)); }
     for (const b of w.boxes) { const pts = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([sx, sy]) => new THREE.Vector3(b.x + sx * b.hw, 0.08, b.y + sy * b.hh)); dg.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat)); }
     for (const r of st.pockets) { const pts = [[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1], [r.x0, r.y0]].map(([x, y]) => new THREE.Vector3(x, 0.09, y)); dg.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), pocketMat)); }
-    { const pts = [[B.minX, B.minY], [B.maxX, B.minY], [B.maxX, B.maxY], [B.minX, B.maxY], [B.minX, B.minY]].map(([x, y]) => new THREE.Vector3(x, 0.08, y)); dg.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat)); }
+    { const pts = [[bb.minX, bb.minY], [bb.maxX, bb.minY], [bb.maxX, bb.maxY], [bb.minX, bb.maxY], [bb.minX, bb.minY]].map(([x, y]) => new THREE.Vector3(x, 0.08, y)); dg.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat)); }
     built[name] = { world: w, debug: dg, stage: st };
   }
   const state = { name: null, stage: null, spawn: { x: SPAWN.x, y: SPAWN.y } };
   /** Show one stage and make it the one that collides. 'courtyard' (survival) or 'range' (practice). */
   function setStage(name) {
     const b = built[name]; if (!b) throw new Error(`unknown stage "${name}"`);
-    Object.assign(world, b.world); state.name = name; state.stage = b.stage; state.spawn = b.stage.spawn;
-    rangeGroup.visible = name === 'range'; yardGroup.visible = name === 'courtyard';
+    Object.assign(world, b.world); world.bounds = b.world.bounds; state.name = name; state.stage = b.stage; state.spawn = b.stage.spawn;
+    rangeGroup.visible = name === 'range'; yardGroup.visible = name === 'courtyard'; voidGroup.visible = name === 'void'; outer.visible = name !== 'void';
+    scene.background = new THREE.Color(name === 'void' ? '#000000' : '#0c1512'); scene.fog.color.set(name === 'void' ? '#000000' : '#0e1a17');
     for (const [k, v] of Object.entries(built)) v.debug.visible = k === name;
   }
   setStage('range');

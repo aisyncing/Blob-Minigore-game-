@@ -23,7 +23,7 @@ export const zoneCount = n => (n <= 1 ? 1 : Math.min(4, 1 + Math.ceil(n / 2)));
 
 /** @param stage an object whose `gates` (src/game/stages.js) may change when the game switches stage; no gates means the open-arena patterns */
 export function createSpawner({ world, nav = null, rand = Math.random, rules = RULES.spawn, stage = null } = {}) {
-  const R = rules, bd = world.bounds, TAU = Math.PI * 2, R2 = (a, b) => a + rand() * (b - a);
+  const R = rules, bd = new Proxy({}, { get: (_, k) => world.bounds[k] }), TAU = Math.PI * 2, R2 = (a, b) => a + rand() * (b - a);
   const wave = { n: 0, total: 1, idx: 0, pattern: 'zones', last: null, a0: 0, edge: 0, lineT: 0, centre: null, placed: [], clock: 0, zones: 1, inst: [], gates: [] };
   const gateList = () => (stage && stage.gates) || [];
   const halos = [];          // spawn areas being announced right now: { kind: 'zone'|'ring', x, y, r, born, end } in spawner time (wave.clock); the view draws them
