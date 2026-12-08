@@ -9,6 +9,12 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { toon, paintCanvas, facet, R2 } from '../engine/stage.js';
 import { BOUNDS, SPAWN, LAYOUT, buildWorld } from './layout.js';
 import { STAGES } from './stages.js';
+import KIT from '../assets/kit.json';      // single objects cut from "Isometric Game Level Low Poly" by Karthik Naidu (CC-BY-4.0): tools/extract-kit.py
+
+const b64 = (x, T) => { const a = atob(x), u = new Uint8Array(a.length); for (let i = 0; i < a.length; i++) u[i] = a.charCodeAt(i); return new T(u.buffer); };
+const kitGeo = {};
+/** One piece of the kit as flat-shaded geometry (cached), centred on its base. */
+const piece = name => kitGeo[name] ||= (() => { const p = KIT.pieces.find(q => q.name === name), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(b64(p.pos, Float32Array), 3)); g.setIndex(new THREE.BufferAttribute(b64(p.idx, Uint16Array), 1)); const n = facet(g); n.userData.size = p.size; return n; })();
 
 export { SPAWN };
 
@@ -170,29 +176,39 @@ export function createArena(stage, stages = STAGES) {
       slab.castShadow = arch.castShadow = true; g.add(slab, arch); yardGroup.add(g);
     }
   }
-  // the monument: stepped plinth, an obelisk, and the golden idol on top
+  // the monument: the model's ruined tower on the central plinth, the golden idol hovering over its open top
+  const towerMat = toon('#7f8aa3'), pineMats = ['#2a5a3a', '#244e36', '#31633f'].map(c => toon(c)), flagMat = toon('#6e7790'), trunkMat = toon('#4a3a2e');
   for (const w of boxKind('monument')) {
-    const step1 = new THREE.Mesh(new RoundedBoxGeometry(w.hw * 2, 0.5, w.hh * 2, 2, 0.1), stoneMat); step1.position.set(w.x, 0.25, w.y);
-    const step2 = new THREE.Mesh(new RoundedBoxGeometry(w.hw * 1.5, 0.5, w.hh * 1.5, 2, 0.1), stoneMat); step2.position.set(w.x, 0.75, w.y);
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.85, 3.2, 8), stoneMat); shaft.position.set(w.x, 2.6, w.y);
-    const idol = new THREE.Mesh(facet(new THREE.IcosahedronGeometry(0.62, 0)), gold); idol.position.set(w.x, 4.6, w.y); idol.scale.y = 1.25; idol.userData.idol = true;
-    for (const m of [step1, step2, shaft, idol]) { m.castShadow = m.receiveShadow = true; yardGroup.add(m); }
+    const k = (w.hw * 2 - 0.2) / 5.25, tw = new THREE.Mesh(piece('tower'), towerMat); tw.scale.setScalar(k); tw.position.set(w.x, 0, w.y); tw.rotation.y = Math.PI / 4 * 0; tw.castShadow = tw.receiveShadow = true; yardGroup.add(tw);
+    const top = 8.629 * k, idol = new THREE.Mesh(facet(new THREE.IcosahedronGeometry(0.55, 0)), gold); idol.position.set(w.x, top + 0.9, w.y); idol.scale.y = 1.25; idol.userData.idol = true; idol.castShadow = true; yardGroup.add(idol);
+    const glow = new THREE.PointLight('#ffc03a', 30, 11, 2); glow.position.set(w.x, top + 1.2, w.y); yardGroup.add(glow);
   }
-  Y.layout.rocks.forEach(r => addRock(r.x, r.y, r.s)); Y.layout.crates.forEach(c => addCrate(c.x, c.y, c.s)); Y.layout.trees.forEach(([x, y]) => addTree(x, y));
+  /** a pine from the kit (one of three shapes, a little different every time) */
+  function addPine(x, y, sc = 1) { const k = sc * R2(0.85, 1.2), m = new THREE.Mesh(piece(['pine1', 'pine2', 'pine3'][(Math.random() * 3) | 0]), pineMats[(Math.random() * 3) | 0]); m.scale.setScalar(k); m.rotation.y = R2(0, 6.28); m.position.set(x, 0, y); m.castShadow = true; yardGroup.add(m);
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.1 * k, 0.16 * k, 1.1 * k, 6), trunkMat); tr.position.set(x, 0.55 * k, y); tr.castShadow = true; yardGroup.add(tr); }
+  Y.layout.rocks.forEach(r => addRock(r.x, r.y, r.s)); Y.layout.crates.forEach(c => addCrate(c.x, c.y, c.s)); Y.layout.trees.forEach(([x, y]) => addPine(x, y, 0.9));
   // a torch on each side of every gate, and one warm light per gate so the way in reads in the dark
   const torches = [];
   for (const gt of Y.gates) {
     const px = -gt.dir.y, py = gt.dir.x;
     for (const side of [-1, 1]) {
       const x = gt.mouth.x + px * side * 3.0 - gt.dir.x * 0.4, y = gt.mouth.y + py * side * 3.0 - gt.dir.y * 0.4;
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 1.5, 6), toon('#3a2c22')); pole.position.set(x, 1.55, y); pole.castShadow = true; yardGroup.add(pole);
-      const fire = new THREE.Mesh(facet(new THREE.ConeGeometry(0.22, 0.55, 5)), new THREE.MeshBasicMaterial({ color: '#ffb347' })); fire.position.set(x, 2.55, y); yardGroup.add(fire);
+      const pil = new THREE.Mesh(piece(side < 0 ? 'pillar0' : 'pillar1'), towerMat); pil.scale.setScalar(1.7); pil.position.set(x, 0, y); pil.rotation.y = R2(0, 6.28); pil.castShadow = pil.receiveShadow = true; yardGroup.add(pil);
+      const fire = new THREE.Mesh(facet(new THREE.ConeGeometry(0.24, 0.6, 5)), new THREE.MeshBasicMaterial({ color: '#ffb347' })); fire.position.set(x, 4.6 + 0.25, y); yardGroup.add(fire);
     }
-    const L = new THREE.PointLight('#ffb347', 40, 13, 2); L.position.set(gt.mouth.x - gt.dir.x * 0.8, 2.6, gt.mouth.y - gt.dir.y * 0.8); yardGroup.add(L); torches.push(L);
+    const L = new THREE.PointLight('#ffb347', 45, 14, 2); L.position.set(gt.mouth.x - gt.dir.x * 0.8, 4.0, gt.mouth.y - gt.dir.y * 0.8); yardGroup.add(L); torches.push(L);
   }
-  // bushes and grass crowd the view edges, outside the wall
-  for (let t = B.minX - 1; t <= B.maxX + 1; t += 2.2) { addBush(t + R2(-0.3, 0.3), B.minY - 0.9, R2(1.1, 1.7)); addBush(t + R2(-0.3, 0.3), B.maxY + 0.9, R2(1.1, 1.7)); }
-  for (let t = B.minY; t <= B.maxY; t += 2.2) { addBush(B.minX - 0.9, t + R2(-0.3, 0.3), R2(1.1, 1.7)); addBush(B.maxX + 0.9, t + R2(-0.3, 0.3), R2(1.1, 1.7)); }
+  // a dark pine forest crowds the view edges outside the wall, with a few bushes at its feet
+  for (const off of [1.8, 4.6]) {       // (the camera looks north from the south, so trees there stay small or they would loom over the hero)
+    for (let t = B.minX - off; t <= B.maxX + off; t += 2.4) { addPine(t + R2(-0.5, 0.5), B.minY - off - R2(0, 0.8), 1.25); if (off > 3) addPine(t + R2(-0.5, 0.5), B.maxY + off + R2(0, 0.8), 0.4); }
+    for (let t = B.minY; t <= B.maxY; t += 2.4) { addPine(B.minX - off - R2(0, 0.8), t + R2(-0.5, 0.5), t > 4 ? 0.7 : 1.05); addPine(B.maxX + off + R2(0, 0.8), t + R2(-0.5, 0.5), t > 4 ? 0.7 : 1.05); }
+  }
+  for (let t = B.minX - 1; t <= B.maxX + 1; t += 3.1) { addBush(t + R2(-0.3, 0.3), B.minY - 0.9, R2(1.1, 1.7)); addBush(t + R2(-0.3, 0.3), B.maxY + 0.9, R2(1.1, 1.7)); }
+  // broken flagstones: the model's rock slabs lie scattered over the plaza and the gate floors
+  { const spots = []; const hub = boxKind('monument')[0];
+    if (hub) for (let i = 0; i < 26; i++) { const a = R2(0, 6.28), r = R2(2.9, 5.0); spots.push([hub.x + Math.cos(a) * r, hub.y + Math.sin(a) * r]); }
+    for (const gt of Y.gates) for (let i = 0; i < 12; i++) { const c = gt.cells[(Math.random() * gt.cells.length) | 0]; spots.push([c.x + R2(-0.5, 0.5), c.y + R2(-0.5, 0.5)]); }
+    for (const [x, y] of spots) { const m = new THREE.Mesh(piece('rock' + (3 + ((Math.random() * 3) | 0))), flagMat); m.scale.set(R2(0.4, 0.65), R2(0.4, 0.65), R2(0.4, 0.65)); m.rotation.y = R2(0, 6.28); m.position.set(x, 0.01, y); m.receiveShadow = true; yardGroup.add(m); } }
   { const tu = new THREE.InstancedMesh(new THREE.ConeGeometry(0.09, 0.5, 4), toon('#ffffff'), 500), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3(), c = new THREE.Color();
     const cols = ['#3b7a2a', '#468a30', '#2f6a24', '#58a038'], inside = (x, y) => !Y.layout.walls.some(w => Math.abs(x - w.x) < w.hw + 0.3 && Math.abs(y - w.y) < w.hh + 0.3) && !Y.pockets.some(r => x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1);
     for (let i = 0; i < 500; i++) { let x, y, n = 0; do { x = R2(B.minX, B.maxX); y = R2(B.minY, B.maxY); } while (!inside(x, y) && ++n < 12); e.set(R2(-0.35, 0.35), R2(0, 6), R2(-0.35, 0.35)); q.setFromEuler(e); p.set(x, 0.22, y); sc.setScalar(R2(0.7, 1.5)); m4.compose(p, q, sc); tu.setMatrixAt(i, m4); tu.setColorAt(i, c.set(cols[i & 3])); }

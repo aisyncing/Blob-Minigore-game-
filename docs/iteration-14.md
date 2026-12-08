@@ -65,3 +65,9 @@ The brass/parchment style (Dead in Vinland) was tried and rejected; the kit in s
 - Debug panel outlines now show the active stage's colliders and the gate pockets (blue).
 - Art is still the placeholder pass (toon materials, stone and cobble textures painted at start-up). A painted-ground / castle art pass comes next and needs approval first.
 - Tests: tests/stages.test.mjs (parser, every gate reachable by every size, props don't block gates, spawner arrival at each gate). 332 unit tests.
+
+## Iteration 23: art pass 1, pieces from the supplied model
+- Credit: "Isometric Game Level Low Poly" by Karthik Naidu (https://sketchfab.com/3d-models/isometric-game-level-low-poly-ff26ac263bc746ceab92382ab267199b), CC-BY-4.0, supplied by the user. `tools/extract-kit.py` splits its merged meshes into single objects and writes `src/assets/kit.json` (tower, two gate pillars, pine shapes, flat rock slabs; about 120 KB). Re-run it with the .glb path to regenerate.
+- The courtyard now uses them: the ruined tower is the central monument (golden idol and a warm light above its open top), pillars with torches flank every gate, pines crowd the view edges outside the wall (kept small on the south side, because the camera looks north and tall trees there would loom over the hero), rock slabs lie broken over the plaza and gate floors. Collision is unchanged (still the grid); these are visuals only.
+- Mood: kept dark and moody (user's call). Still to do: lighting pass, painted cobble ground, tombstone and candle detail from the references (graveyard, torches, glowing gate arches), dead trees.
+- The model's own trunks are long poles that stick out of the foliage, so the game adds short trunks.
