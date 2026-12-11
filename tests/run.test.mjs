@@ -118,12 +118,12 @@ test('spawn points are a screen away from the player where the arena allows it',
 });
 test('bigger enemies unlock as time passes', () => {
   const kinds = t => spawnTable(t).map(e => `${e.kind}${e.tier}`);
-  assert.deepEqual(kinds(0), ['furry0']); assert.ok(!kinds(30).includes('furry1') && kinds(45).includes('furry1')); assert.ok(!kinds(50).includes('zip0') && kinds(80).includes('zip0')); assert.ok(!kinds(90).includes('furry2') && kinds(120).includes('furry2'));
+  assert.deepEqual(kinds(0), ['furry1']); assert.ok(!kinds(100).includes('furry0') && kinds(120).includes('furry0')); assert.ok(!kinds(110).includes('zip0') && kinds(150).includes('zip0')); assert.ok(!kinds(130).includes('furry2') && kinds(170).includes('furry2'));
 });
 test('a swarm arrives on schedule, and says so', () => {
   const d = createDirector({ world: empty, bounds: BOUNDS, rng: seeded() }); let swarm = null, t = 0;
   while (!swarm && t < 60) { for (const e of d.update(1 / 60, { player: P(), cost: 99 })) if (e.type === 'swarm') swarm = e; t += 1 / 60; }
-  assert.ok(swarm && t >= DIRECTOR.firstSwarm - 0.1 && t < DIRECTOR.firstSwarm + 1, `t=${t}`); assert.ok(swarm.n >= 5);
+  assert.ok(swarm && t >= DIRECTOR.firstSwarm - 0.1 && t < DIRECTOR.firstSwarm + 1, `t=${t}`); assert.ok(swarm.n >= 3);
 });
 test('the pressure setting scales how much may be alive', () => {
   const a = createDirector({ world: empty, bounds: BOUNDS, pressure: () => 1 }), b = createDirector({ world: empty, bounds: BOUNDS, pressure: () => 2 }); assert.ok(b.cap() > a.cap() * 1.9);
@@ -210,7 +210,7 @@ test('furries start gentle and reach full speed after the ramp', () => {
 test('the first minute is quiet: the opening spawn rate and cap are low', () => {
   const rng = seeded(8), d = createDirector({ world: empty, bounds: BOUNDS, rng }), c = new Crowd(empty, { rng }); let spawned = 0;
   for (let i = 0; i < 60 * 20; i++) for (const e of d.update(1 / 60, { player: P(), cost: c.cost })) if (e.type === 'spawn') { c.spawn(e.kind, e.tier, e.x, e.y); spawned++; }
-  assert.ok(spawned <= 8, `${spawned} spawns in the first 20 seconds`); assert.ok(c.list.every(e => e.tier === 0), 'only the smallest at the start');
+  assert.ok(spawned <= 8, `${spawned} spawns in the first 20 seconds`); assert.ok(c.list.every(e => e.tier === 1), 'only medium furries at the start, no tiny fast ones');
 });
 test('three hits: 3/3, 2/3, 1/3, and the third hit ends the run', () => {
   const r = createRun(); assert.equal(r.hp, 3);

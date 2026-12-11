@@ -16,11 +16,12 @@ export const DIRECTOR = {
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** What may spawn right now, with weights. */
+export const SETTLE_IN = 105;   // seconds (about the first three waves) of medium furries only, so a new player can settle in
 export function spawnTable(t) {
-  const out = [{ kind: 'furry', tier: 0, w: 10 }];
-  if (t >= 35) out.push({ kind: 'furry', tier: 1, w: Math.min(6, (t - 35) * 0.12) });
-  if (t >= 60) out.push({ kind: 'zip', tier: 0, w: Math.min(4, (t - 60) * 0.1) });
-  if (t >= 100) out.push({ kind: 'furry', tier: 2, w: Math.min(2.2, (t - 100) * 0.04) });
+  const out = [{ kind: 'furry', tier: 1, w: 10 }];
+  if (t >= SETTLE_IN) out.push({ kind: 'furry', tier: 0, w: Math.min(6, (t - SETTLE_IN) * 0.12) });
+  if (t >= SETTLE_IN + 10) out.push({ kind: 'zip', tier: 0, w: Math.min(4, (t - SETTLE_IN - 10) * 0.1) });
+  if (t >= 140) out.push({ kind: 'furry', tier: 2, w: Math.min(2.2, (t - 140) * 0.04) });
   return out;
 }
 
@@ -69,14 +70,14 @@ export function createDirector({ world, bounds, rng = Math.random, pressure = ()
       // a swarm: a ring around the player, or a line along one side, on top of the budget
       if (D.t >= D.nextSwarm) {
         D.swarms++; D.nextSwarm = D.t + P.swarmEvery + (rng() * 2 - 1) * P.swarmJitter;
-        const n = Math.round(clamp(5 + D.t / 18, 5, 22)), ring = D.swarms % 2 === 1; ev.push({ type: 'swarm', n, shape: ring ? 'ring' : 'line' });
+        const early = D.t < SETTLE_IN, n = early ? 3 : Math.round(clamp(5 + D.t / 18, 5, 22)), ring = D.swarms % 2 === 1; ev.push({ type: 'swarm', n, shape: ring ? 'ring' : 'line' });
         const side = rng() * Math.PI * 2;
         for (let i = 0; i < n; i++) {
           let x, y;
           if (ring) { const a = i / n * Math.PI * 2 + side, r = 19; x = player.x + Math.cos(a) * r; y = player.y + Math.sin(a) * r; }
           else { const dx = Math.cos(side), dy = Math.sin(side); x = player.x + dx * 20 - dy * (i - n / 2) * 1.5; y = player.y + dy * 20 + dx * (i - n / 2) * 1.5; }
           x = clamp(x, bounds.minX + P.margin, bounds.maxX - P.margin); y = clamp(y, bounds.minY + P.margin, bounds.maxY - P.margin);
-          if (!blocked(x, y, world, 0.6)) announce(ev, 'furry', 0, x, y, P.swarmTelegraph);
+          if (!blocked(x, y, world, 0.6)) announce(ev, 'furry', early ? 1 : 0, x, y, P.swarmTelegraph);
         }
       }
       // steady pressure
